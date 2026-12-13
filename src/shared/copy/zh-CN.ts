@@ -41,6 +41,27 @@ export const zhCN = {
     notFound: "请求的资源不存在",
     invalidUsername: "用户名需为 3–20 位 ASCII 字母、数字或下划线",
   },
+  auth: {
+    loginTitle: "登录 HelloPit",
+    loginDesc: "使用已注册的邮箱与密码登录社区账户。",
+    registerTitle: "注册 HelloPit 账户",
+    registerDesc: "注册后需完成邮箱验证方可参与发帖、回复与社区互动。",
+    resetTitle: "找回或重置密码",
+    resetRequestDesc: "输入您注册时绑定并已验证的邮箱，我们将发送一次性重置链接。",
+    resetConfirmDesc: "请输入新的账户密码；重置成功后所有既有登录会话将立即失效。",
+    emailLabel: "邮箱地址",
+    usernameLabel: "用户名（3–20 位 ASCII 字母、数字或下划线）",
+    passwordLabel: "密码（至少 8 位）",
+    newPasswordLabel: "设置新密码（至少 8 位）",
+    turnstileLabel: "人机验证令牌",
+    submitLogin: "登录",
+    submitRegister: "提交注册",
+    submitResetRequest: "发送重置邮件",
+    submitResetConfirm: "确认重置密码",
+    forgotPasswordLink: "忘记密码？",
+    goToRegister: "还没有账号？去注册",
+    goToLogin: "已有账号？去登录",
+  },
 } as const;
 
 export type ZhCNCopy = typeof zhCN;

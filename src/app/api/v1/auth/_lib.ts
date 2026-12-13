@@ -1,0 +1,113 @@
+import { NextResponse } from "next/server";
+import { ZodError, type z } from "zod";
+import { getIdentityDeps, getSessionContext, IdentityError, type AuthenticatedContext } from "@/modules/identity";
+import { getEnv } from "@/shared/env";
+import {
+  clearSessionCookie,
+  jsonNoStore,
+  NO_STORE_HEADERS,
+  parseCookieHeader,
+  verifyCsrfOrResponse,
+} from "@/shared/security";
+
+export function extractRequestMeta(request: Request): {
+  remoteIp: string;
+  userAgent: string | null;
+} {
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  return {
+    remoteIp: realIp || forwarded || "127.0.0.1",
+    userAgent: request.headers.get("user-agent"),
+  };
+}
+
+export function readSessionTokenFromRequest(request: Request): string | null {
+  const env = getEnv();
+  return parseCookieHeader(request.headers.get("cookie"), env.AUTH_COOKIE_NAME);
+}
+
+export async function requireAuthenticatedSession(
+  request: Request
+): Promise<{ auth: AuthenticatedContext } | { response: NextResponse }> {
+  const rawToken = readSessionTokenFromRequest(request);
+  const auth = await getSessionContext(getIdentityDeps(), rawToken);
+  if (!auth) {
+    const res = jsonNoStore(
+      { error: { code: "UNAUTHORIZED", message: "请先登录后再操作" } },
+      { status: 401 }
+    );
+    if (rawToken) {
+      clearSessionCookie(res);
+    }
+    return { response: res };
+  }
+  return { auth };
+}
+
+export async function parseJsonBody<T>(
+  request: Request,
+  schema: z.ZodType<T>
+): Promise<{ data: T } | { response: NextResponse }> {
+  let raw: unknown;
+  try {
+    raw = await request.json();
+  } catch {
+    return {
+      response: jsonNoStore(
+        { error: { code: "INVALID_JSON", message: "请求体不是有效的 JSON" } },
+        { status: 400 }
+      ),
+    };
+  }
+
+  try {
+    return { data: schema.parse(raw) };
+  } catch (err) {
+    if (err instanceof ZodError) {
+      return {
+        response: jsonNoStore(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: err.issues[0]?.message ?? "请求参数校验失败",
+            },
+          },
+          { status: 400 }
+        ),
+      };
+    }
+    throw err;
+  }
+}
+
+export function enforceCsrf(
+  request: Request,
+  options?: { requireJsonContentType?: boolean }
+): NextResponse | null {
+  return verifyCsrfOrResponse(request, options);
+}
+
+export function handleAuthRouteError(error: unknown): NextResponse {
+  if (error instanceof IdentityError) {
+    return jsonNoStore(
+      {
+        error: {
+          code: error.code,
+          message: error.message,
+        },
+      },
+      { status: error.status }
+    );
+  }
+
+  return NextResponse.json(
+    {
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "服务器内部错误，请稍后重试",
+      },
+    },
+    { status: 500, headers: NO_STORE_HEADERS }
+  );
+}

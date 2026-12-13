@@ -1,2 +1,87 @@
-// Identity 模块独占 Drizzle Schema（后续 M2 切片在此定义账号、邮箱验证、Session 与用户名别名表）
-export {};
+import { sql } from "drizzle-orm";
+import {
+  index,
+  integer,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+  varchar,
+} from "drizzle-orm/pg-core";
+
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    username: varchar("username", { length: 20 }).notNull(),
+    usernameLower: varchar("username_lower", { length: 20 }).notNull().unique(),
+    email: varchar("email", { length: 254 }),
+    emailLower: varchar("email_lower", { length: 254 }),
+    pendingEmail: varchar("pending_email", { length: 254 }),
+    passwordHash: text("password_hash"),
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+    role: varchar("role", { length: 16 }).notNull().default("member"),
+    trustLevel: integer("trust_level").notNull().default(0),
+    manualTrustLevelOverride: integer("manual_trust_level_override"),
+    status: varchar("status", { length: 24 }).notNull().default("active"),
+    bannedUntil: timestamp("banned_until", { withTimezone: true }),
+    usernameChangedAt: timestamp("username_changed_at", { withTimezone: true }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("accounts_email_lower_active_uq")
+      .on(table.emailLower)
+      .where(sql`${table.deletedAt} IS NULL AND ${table.emailLower} IS NOT NULL`),
+    index("accounts_status_idx").on(table.status),
+  ]
+);
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    accountId: integer("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+    userAgent: varchar("user_agent", { length: 512 }),
+    ipAddress: varchar("ip_address", { length: 64 }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("sessions_account_id_idx").on(table.accountId),
+    index("sessions_expires_at_idx").on(table.expiresAt),
+  ]
+);
+
+export const authTokens = pgTable(
+  "auth_tokens",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    purpose: varchar("purpose", { length: 32 }).notNull(),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+    targetEmail: varchar("target_email", { length: 254 }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("auth_tokens_account_purpose_idx").on(table.accountId, table.purpose),
+    index("auth_tokens_expires_at_idx").on(table.expiresAt),
+  ]
+);
+
+export type AccountRow = typeof accounts.$inferSelect;
+export type SessionRow = typeof sessions.$inferSelect;
+export type AuthTokenRow = typeof authTokens.$inferSelect;

@@ -44,12 +44,18 @@ export function SiteShell({
 
           <div className="flex shrink-0 items-center gap-2">
             <ThemeToggle />
-            <span className="hidden rounded border border-neutral-200 px-2 py-1 text-xs text-neutral-500 sm:inline-block dark:border-neutral-700 dark:text-neutral-400">
+            <Link
+              href="/login"
+              className="hidden rounded border border-neutral-200 px-2 py-1 text-xs text-neutral-700 hover:bg-neutral-50 sm:inline-block dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+            >
               {zhCN.nav.login}
-            </span>
-            <span className="hidden rounded bg-neutral-900 px-2 py-1 text-xs font-medium text-white sm:inline-block dark:bg-neutral-100 dark:text-neutral-900">
+            </Link>
+            <Link
+              href="/register"
+              className="hidden rounded bg-neutral-900 px-2 py-1 text-xs font-medium text-white hover:bg-neutral-800 sm:inline-block dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
+            >
               {zhCN.nav.register}
-            </span>
+            </Link>
           </div>
         </div>
       </header>
