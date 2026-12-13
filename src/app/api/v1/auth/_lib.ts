@@ -16,6 +16,8 @@ import {
   verifyCsrfOrResponse,
 } from "@/shared/security";
 
+export const OAUTH_FLOW_COOKIE_NAME = "hellopit_oauth_flow";
+
 export function extractRequestMeta(request: Request): {
   remoteIp: string;
   userAgent: string | null;

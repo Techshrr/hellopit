@@ -82,6 +82,33 @@ export const authTokens = pgTable(
   ]
 );
 
+export const oauthIdentities = pgTable(
+  "oauth_identities",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    provider: varchar("provider", { length: 32 }).notNull(),
+    providerUserId: varchar("provider_user_id", { length: 128 }).notNull(),
+    providerLogin: varchar("provider_login", { length: 128 }),
+    providerEmail: varchar("provider_email", { length: 254 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("oauth_identities_provider_uid_uq").on(
+      table.provider,
+      table.providerUserId
+    ),
+    uniqueIndex("oauth_identities_account_provider_uq").on(
+      table.accountId,
+      table.provider
+    ),
+  ]
+);
+
 export type AccountRow = typeof accounts.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 export type AuthTokenRow = typeof authTokens.$inferSelect;
+export type OAuthIdentityRow = typeof oauthIdentities.$inferSelect;

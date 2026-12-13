@@ -1,0 +1,757 @@
+import crypto from "node:crypto";
+import { and, eq, isNull } from "drizzle-orm";
+import type { GitHubOAuthAdapter, GitHubOAuthUserProfile } from "@/shared/adapters";
+import { systemClock } from "@/shared/clock";
+import { createLogger } from "@/shared/logger";
+import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import {
+  constantTimeEqual,
+  consumeRateLimit,
+  generateOpaqueToken,
+  generatePkcePair,
+  hashPassword,
+  hashSecretToken,
+  verifyPassword,
+} from "@/shared/security";
+import { IdentityError } from "./errors";
+import { accounts, authTokens, oauthIdentities } from "./schema";
+import type { AuthSessionResult, IdentityDeps } from "./service";
+import { createStatefulSession, type AuthenticatedContext } from "./session-store";
+import { assertValidPassword } from "./validators";
+
+const logger = createLogger("identity-oauth");
+
+const OAUTH_STATE_PREFIX = "oauth:state:";
+const REAUTH_KEY_PREFIX = "reauth:sess:";
+const REAUTH_TTL_SECONDS = 300;
+const OAUTH_STATE_TTL_SECONDS = 600;
+
+export type GitHubOAuthIntent = "login" | "bind" | "reauth";
+
+export interface IdentityOAuthDeps extends IdentityDeps {
+  githubOAuthAdapter: GitHubOAuthAdapter;
+}
+
+interface StoredOAuthState {
+  intent: GitHubOAuthIntent;
+  expectedAccountId: number | null;
+  expectedSessionPublicId: string | null;
+  codeVerifier: string;
+  flowSecretHash: string;
+  redirectUri: string;
+}
+
+export type OAuthCallbackOutcome =
+  | ({ intent: "login"; created: boolean } & AuthSessionResult)
+  | { intent: "bind"; githubLogin: string }
+  | { intent: "reauth"; reauthenticated: true };
+
+export interface AccountCredentialsSummary {
+  hasPassword: boolean;
+  github: {
+    connected: boolean;
+    login: string | null;
+    email: string | null;
+  } | null;
+  reauthenticated: boolean;
+}
+
+function oauthStateKey(stateToken: string): string {
+  return `${OAUTH_STATE_PREFIX}${hashSecretToken(stateToken)}`;
+}
+
+function reauthRedisKey(sessionPublicId: string): string {
+  return `${REAUTH_KEY_PREFIX}${sessionPublicId}`;
+}
+
+export async function isSessionReauthenticated(
+  deps: Pick<IdentityDeps, "redis">,
+  sessionPublicId: string
+): Promise<boolean> {
+  const val = await deps.redis.get(reauthRedisKey(sessionPublicId));
+  return val === "1";
+}
+
+export async function markSessionReauthenticated(
+  deps: Pick<IdentityDeps, "redis">,
+  sessionPublicId: string
+): Promise<void> {
+  await deps.redis.set(reauthRedisKey(sessionPublicId), "1", "EX", REAUTH_TTL_SECONDS);
+}
+
+function getDefaultRedirectUri(deps: Pick<IdentityDeps, "appUrl">): string {
+  const base = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
+  return `${base}/api/v1/auth/github/callback`;
+}
+
+function buildSanitizedBaseUsername(login: string): string {
+  let cleaned = login.replace(/[^A-Za-z0-9_]/g, "_").replace(/_+/g, "_");
+  cleaned = cleaned.replace(/^_+|_+$/g, "");
+  if (!cleaned) {
+    cleaned = "gh_member";
+  }
+  if (cleaned.length < 3) {
+    cleaned = `${cleaned}_gh`.slice(0, 20);
+    while (cleaned.length < 3) {
+      cleaned = `${cleaned}0`;
+    }
+  }
+  return cleaned.slice(0, 20);
+}
+
+function makeCollisionSuffix(): string {
+  return crypto.randomBytes(2).toString("hex");
+}
+
+function isPgUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code =
+    (error as { code?: string; cause?: { code?: string } }).code ??
+    (error as { cause?: { code?: string } }).cause?.code;
+  return code === "23505";
+}
+
+export async function startGitHubOAuthFlow(
+  deps: IdentityOAuthDeps,
+  input: {
+    intent: GitHubOAuthIntent;
+    currentSession?: AuthenticatedContext | null;
+    redirectUri?: string;
+  }
+): Promise<{ authorizeUrl: string; state: string; flowSecret: string }> {
+  if (input.intent === "bind" || input.intent === "reauth") {
+    if (!input.currentSession) {
+      throw new IdentityError("UNAUTHORIZED", 401, "请先登录后再执行账号授权操作");
+    }
+    if (!input.currentSession.user.emailVerified) {
+      throw new IdentityError("EMAIL_NOT_VERIFIED", 403, "请先完成邮箱验证后再执行该操作");
+    }
+    if (input.intent === "bind") {
+      const reauthed = await isSessionReauthenticated(
+        deps,
+        input.currentSession.sessionPublicId
+      );
+      if (!reauthed) {
+        throw new IdentityError(
+          "REAUTH_REQUIRED",
+          403,
+          "绑定第三方登录凭据前，请先完成身份重新验证"
+        );
+      }
+    }
+  }
+
+  const state = generateOpaqueToken(24);
+  const flowSecret = generateOpaqueToken(24);
+  const { codeVerifier, codeChallenge } = generatePkcePair();
+  const redirectUri = input.redirectUri ?? getDefaultRedirectUri(deps);
+
+  const stored: StoredOAuthState = {
+    intent: input.intent,
+    expectedAccountId: input.currentSession?.accountId ?? null,
+    expectedSessionPublicId: input.currentSession?.sessionPublicId ?? null,
+    codeVerifier,
+    flowSecretHash: hashSecretToken(flowSecret),
+    redirectUri,
+  };
+
+  await deps.redis.set(
+    oauthStateKey(state),
+    JSON.stringify(stored),
+    "EX",
+    OAUTH_STATE_TTL_SECONDS
+  );
+
+  const authorizeUrl = deps.githubOAuthAdapter.buildAuthorizationUrl({
+    state,
+    codeChallenge,
+    redirectUri,
+  });
+
+  return { authorizeUrl, state, flowSecret };
+}
+
+export async function handleGitHubOAuthCallback(
+  deps: IdentityOAuthDeps,
+  input: {
+    state: string;
+    code: string;
+    flowSecret: string;
+    currentSession?: AuthenticatedContext | null;
+    remoteIp?: string;
+    userAgent?: string | null;
+  }
+): Promise<OAuthCallbackOutcome> {
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+  const ipKey = input.remoteIp?.trim() || "unknown";
+
+  const ipLimit = await consumeRateLimit(deps.redis, `auth:oauth:ip:${ipKey}`, {
+    limit: 30,
+    windowSeconds: 600,
+  });
+  if (!ipLimit.allowed) {
+    throw new IdentityError("RATE_LIMITED", 429, "OAuth 请求过于频繁，请稍后再试");
+  }
+
+  if (!input.state || !input.code || !input.flowSecret) {
+    throw new IdentityError("OAUTH_STATE_INVALID", 400, "缺少 OAuth 状态参数或授权码");
+  }
+
+  // 原子读取并作废一次性 State，防止回调重放
+  const key = oauthStateKey(input.state);
+  const txRes = await deps.redis.multi().get(key).del(key).exec();
+  const rawStored = txRes?.[0]?.[1] as string | null | undefined;
+  if (!rawStored) {
+    throw new IdentityError("OAUTH_STATE_INVALID", 400, "OAuth 状态无效或已过期，请重新发起授权");
+  }
+
+  let stored: StoredOAuthState;
+  try {
+    stored = JSON.parse(rawStored) as StoredOAuthState;
+  } catch {
+    throw new IdentityError("OAUTH_STATE_INVALID", 400, "OAuth 状态数据损坏");
+  }
+
+  if (!constantTimeEqual(hashSecretToken(input.flowSecret), stored.flowSecretHash)) {
+    throw new IdentityError("OAUTH_FLOW_COOKIE_MISMATCH", 400, "OAuth 浏览器绑定校验未通过");
+  }
+
+  if (stored.intent === "bind" || stored.intent === "reauth") {
+    if (
+      !input.currentSession ||
+      input.currentSession.accountId !== stored.expectedAccountId ||
+      input.currentSession.sessionPublicId !== stored.expectedSessionPublicId
+    ) {
+      throw new IdentityError("OAUTH_SESSION_MISMATCH", 403, "当前登录会话与发起授权会话不一致");
+    }
+  }
+
+  let profile: GitHubOAuthUserProfile;
+  try {
+    profile = await deps.githubOAuthAdapter.exchangeCodeForProfile({
+      code: input.code,
+      codeVerifier: stored.codeVerifier,
+      redirectUri: stored.redirectUri,
+    });
+  } catch (error) {
+    throw new IdentityError(
+      "OAUTH_EXCHANGE_FAILED",
+      400,
+      error instanceof Error ? `GitHub 授权验证失败：${error.message}` : "GitHub 授权验证失败"
+    );
+  }
+
+  if (stored.intent === "reauth") {
+    const bound = await deps.db
+      .select({ id: oauthIdentities.id, accountId: oauthIdentities.accountId })
+      .from(oauthIdentities)
+      .where(
+        and(
+          eq(oauthIdentities.provider, "github"),
+          eq(oauthIdentities.providerUserId, profile.githubUserId)
+        )
+      )
+      .limit(1);
+
+    if (!bound[0] || bound[0].accountId !== input.currentSession!.accountId) {
+      throw new IdentityError(
+        "OAUTH_REAUTH_MISMATCH",
+        403,
+        "用于重新验证的 GitHub 账号与当前绑定身份不匹配"
+      );
+    }
+
+    await markSessionReauthenticated(deps, input.currentSession!.sessionPublicId);
+    return { intent: "reauth", reauthenticated: true };
+  }
+
+  if (stored.intent === "bind") {
+    const accountId = input.currentSession!.accountId;
+    const reauthed = await isSessionReauthenticated(deps, input.currentSession!.sessionPublicId);
+    if (!reauthed) {
+      throw new IdentityError(
+        "REAUTH_REQUIRED",
+        403,
+        "重新验证超时，请重新验证身份后再绑定 GitHub"
+      );
+    }
+
+    await deps.db.transaction(async (tx) => {
+      const existingByUid = await tx
+        .select({ accountId: oauthIdentities.accountId })
+        .from(oauthIdentities)
+        .where(
+          and(
+            eq(oauthIdentities.provider, "github"),
+            eq(oauthIdentities.providerUserId, profile.githubUserId)
+          )
+        )
+        .limit(1);
+
+      if (existingByUid[0]) {
+        throw new IdentityError(
+          "OAUTH_ALREADY_BOUND_OTHER",
+          409,
+          "该 GitHub 账号已绑定至其他账户"
+        );
+      }
+
+      const existingForAcct = await tx
+        .select({ id: oauthIdentities.id })
+        .from(oauthIdentities)
+        .where(
+          and(
+            eq(oauthIdentities.accountId, accountId),
+            eq(oauthIdentities.provider, "github")
+          )
+        )
+        .limit(1);
+
+      if (existingForAcct[0]) {
+        throw new IdentityError("OAUTH_ALREADY_BOUND", 409, "当前账户已绑定 GitHub 账号");
+      }
+
+      await tx.insert(oauthIdentities).values({
+        accountId,
+        provider: "github",
+        providerUserId: profile.githubUserId,
+        providerLogin: profile.login,
+        providerEmail: profile.email?.toLowerCase() ?? null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    return { intent: "bind", githubLogin: profile.login };
+  }
+
+  // intent === "login"
+  const existingLink = await deps.db
+    .select({ accountId: oauthIdentities.accountId })
+    .from(oauthIdentities)
+    .where(
+      and(
+        eq(oauthIdentities.provider, "github"),
+        eq(oauthIdentities.providerUserId, profile.githubUserId)
+      )
+    )
+    .limit(1);
+
+  if (existingLink[0]) {
+    const accountRows = await deps.db
+      .select({
+        id: accounts.id,
+        publicId: accounts.publicId,
+        username: accounts.username,
+        emailVerifiedAt: accounts.emailVerifiedAt,
+        role: accounts.role,
+        trustLevel: accounts.trustLevel,
+        manualTrustLevelOverride: accounts.manualTrustLevelOverride,
+        status: accounts.status,
+        bannedUntil: accounts.bannedUntil,
+        deletedAt: accounts.deletedAt,
+      })
+      .from(accounts)
+      .where(eq(accounts.id, existingLink[0].accountId))
+      .limit(1);
+
+    const account = accountRows[0];
+    if (!account || account.deletedAt !== null || account.status === "deleted") {
+      throw new IdentityError("ACCOUNT_DELETED", 403, "关联的账户已注销");
+    }
+    if (
+      account.status === "banned" &&
+      (!account.bannedUntil || account.bannedUntil > now)
+    ) {
+      throw new IdentityError("ACCOUNT_BANNED", 403, "您的账户已被封禁，暂无法登录");
+    }
+
+    await deps.db
+      .update(oauthIdentities)
+      .set({
+        providerLogin: profile.login,
+        providerEmail: profile.email?.toLowerCase() ?? null,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(oauthIdentities.provider, "github"),
+          eq(oauthIdentities.providerUserId, profile.githubUserId)
+        )
+      );
+
+    const session = await createStatefulSession(deps, {
+      accountId: account.id,
+      ipAddress: input.remoteIp,
+      userAgent: input.userAgent,
+    });
+
+    return {
+      intent: "login",
+      created: false,
+      user: {
+        publicId: account.publicId,
+        username: account.username,
+        role: account.role,
+        trustLevel: account.manualTrustLevelOverride ?? account.trustLevel,
+        emailVerified: account.emailVerifiedAt !== null,
+        status: account.status,
+      },
+      sessionPublicId: session.sessionPublicId,
+      rawToken: session.rawToken,
+      expiresAt: session.expiresAt,
+    };
+  }
+
+  // 新建 GitHub OAuth 账号：防未验证本地账号邮箱接管漏洞
+  const emailNormalized = profile.email?.trim() || null;
+  const emailLower = emailNormalized ? emailNormalized.toLowerCase() : null;
+  const isConfirmedVerifiedEmail = Boolean(emailLower && profile.emailVerified);
+  const rawVerifyToken = !isConfirmedVerifiedEmail && emailLower ? generateOpaqueToken(32) : null;
+  const verifyTokenHash = rawVerifyToken ? hashSecretToken(rawVerifyToken) : null;
+  const baseUsername = buildSanitizedBaseUsername(profile.login);
+
+  const createdAccount = await withPublicIdCollisionRetry(async (publicId) => {
+    return deps.db.transaction(async (tx) => {
+      if (emailLower) {
+        const collidingEmail = await tx
+          .select({
+            id: accounts.id,
+            emailVerifiedAt: accounts.emailVerifiedAt,
+          })
+          .from(accounts)
+          .where(and(eq(accounts.emailLower, emailLower), isNull(accounts.deletedAt)))
+          .limit(1);
+
+        if (collidingEmail[0]) {
+          if (collidingEmail[0].emailVerifiedAt === null) {
+            throw new IdentityError(
+              "OAUTH_EMAIL_TAKEOVER_BLOCKED",
+              409,
+              "存在同邮箱但尚未验证的本地账户，严禁自动关联或接管；请先验证原账户后再绑定 GitHub"
+            );
+          }
+          throw new IdentityError(
+            "OAUTH_EMAIL_EXISTS_REQUIRES_LINKING",
+            409,
+            "该邮箱已被已有账户使用，请先使用原方式登录后在设置中绑定 GitHub"
+          );
+        }
+      }
+
+      let candidateUsername = baseUsername;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const exists = await tx
+          .select({ id: accounts.id })
+          .from(accounts)
+          .where(eq(accounts.usernameLower, candidateUsername.toLowerCase()))
+          .limit(1);
+        if (exists.length === 0) {
+          break;
+        }
+        const suffix = `_${makeCollisionSuffix()}`;
+        candidateUsername = `${baseUsername.slice(0, 20 - suffix.length)}${suffix}`;
+      }
+
+      try {
+        const inserted = await tx
+          .insert(accounts)
+          .values({
+            publicId,
+            username: candidateUsername,
+            usernameLower: candidateUsername.toLowerCase(),
+            email: emailNormalized,
+            emailLower,
+            passwordHash: null,
+            emailVerifiedAt: isConfirmedVerifiedEmail ? now : null,
+            role: "member",
+            trustLevel: 0,
+            status: "active",
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning({
+            id: accounts.id,
+            publicId: accounts.publicId,
+            username: accounts.username,
+            role: accounts.role,
+            trustLevel: accounts.trustLevel,
+            emailVerifiedAt: accounts.emailVerifiedAt,
+            status: accounts.status,
+          });
+
+        const account = inserted[0]!;
+
+        await tx.insert(oauthIdentities).values({
+          accountId: account.id,
+          provider: "github",
+          providerUserId: profile.githubUserId,
+          providerLogin: profile.login,
+          providerEmail: emailLower,
+          createdAt: now,
+          updatedAt: now,
+        });
+
+        if (verifyTokenHash && emailLower) {
+          const verifyTtlMin = deps.emailTokenTtlMinutes ?? 60;
+          await tx.insert(authTokens).values({
+            accountId: account.id,
+            purpose: "email_verification",
+            tokenHash: verifyTokenHash,
+            targetEmail: emailLower,
+            expiresAt: new Date(now.getTime() + verifyTtlMin * 60 * 1000),
+            createdAt: now,
+          });
+        }
+
+        return account;
+      } catch (err) {
+        if (isPgUniqueViolation(err)) {
+          throw err;
+        }
+        throw err;
+      }
+    });
+  });
+
+  if (rawVerifyToken && emailNormalized) {
+    const appUrl = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
+    const verifyUrl = `${appUrl}/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
+    try {
+      await deps.mailAdapter.send({
+        to: emailNormalized,
+        subject: "请验证您的 HelloPit 账户邮箱",
+        text: `您好 ${createdAccount.username}，\n\n请访问以下链接完成邮箱验证以激活完整社区权限：\n${verifyUrl}`,
+        idempotencyKey: `oauth-verify-${createdAccount.publicId}-${verifyTokenHash!.slice(0, 12)}`,
+      });
+    } catch (err) {
+      logger.warn("Failed to deliver OAuth fallback verification email", {
+        accountPublicId: createdAccount.publicId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  const session = await createStatefulSession(deps, {
+    accountId: createdAccount.id,
+    ipAddress: input.remoteIp,
+    userAgent: input.userAgent,
+  });
+
+  return {
+    intent: "login",
+    created: true,
+    user: {
+      publicId: createdAccount.publicId,
+      username: createdAccount.username,
+      role: createdAccount.role,
+      trustLevel: createdAccount.trustLevel,
+      emailVerified: createdAccount.emailVerifiedAt !== null,
+      status: createdAccount.status,
+    },
+    sessionPublicId: session.sessionPublicId,
+    rawToken: session.rawToken,
+    expiresAt: session.expiresAt,
+  };
+}
+
+export async function reauthenticateWithPassword(
+  deps: Pick<IdentityDeps, "db" | "redis">,
+  input: { accountId: number; sessionPublicId: string; currentPassword: string }
+): Promise<{ reauthenticated: true; ttlSeconds: number }> {
+  const rows = await deps.db
+    .select({ passwordHash: accounts.passwordHash, deletedAt: accounts.deletedAt })
+    .from(accounts)
+    .where(and(eq(accounts.id, input.accountId), isNull(accounts.deletedAt)))
+    .limit(1);
+
+  const account = rows[0];
+  if (!account || !account.passwordHash) {
+    throw new IdentityError(
+      "PASSWORD_NOT_SET",
+      400,
+      "当前账户尚未设置密码，请使用 GitHub 完成重新验证"
+    );
+  }
+
+  const valid = await verifyPassword(input.currentPassword, account.passwordHash);
+  if (!valid) {
+    throw new IdentityError("INVALID_CREDENTIALS", 401, "当前密码校验未通过");
+  }
+
+  await markSessionReauthenticated(deps, input.sessionPublicId);
+  return { reauthenticated: true, ttlSeconds: REAUTH_TTL_SECONDS };
+}
+
+export async function getAccountCredentialsSummary(
+  deps: Pick<IdentityDeps, "db" | "redis">,
+  input: { accountId: number; sessionPublicId: string }
+): Promise<AccountCredentialsSummary> {
+  const [acctRows, oauthRows, reauthenticated] = await Promise.all([
+    deps.db
+      .select({ passwordHash: accounts.passwordHash })
+      .from(accounts)
+      .where(and(eq(accounts.id, input.accountId), isNull(accounts.deletedAt)))
+      .limit(1),
+    deps.db
+      .select({
+        providerLogin: oauthIdentities.providerLogin,
+        providerEmail: oauthIdentities.providerEmail,
+      })
+      .from(oauthIdentities)
+      .where(
+        and(
+          eq(oauthIdentities.accountId, input.accountId),
+          eq(oauthIdentities.provider, "github")
+        )
+      )
+      .limit(1),
+    isSessionReauthenticated(deps, input.sessionPublicId),
+  ]);
+
+  const gh = oauthRows[0];
+  return {
+    hasPassword: Boolean(acctRows[0]?.passwordHash),
+    github: gh
+      ? {
+          connected: true,
+          login: gh.providerLogin,
+          email: gh.providerEmail,
+        }
+      : null,
+    reauthenticated,
+  };
+}
+
+export async function setAccountPassword(
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock">,
+  input: { accountId: number; sessionPublicId: string; newPassword: string }
+): Promise<{ hasPassword: true }> {
+  const reauthed = await isSessionReauthenticated(deps, input.sessionPublicId);
+  if (!reauthed) {
+    throw new IdentityError("REAUTH_REQUIRED", 403, "设置或修改密码前请先完成身份重新验证");
+  }
+
+  const password = assertValidPassword(input.newPassword);
+  const passwordHash = await hashPassword(password);
+  const now = (deps.clock ?? systemClock).now();
+
+  const updated = await deps.db
+    .update(accounts)
+    .set({ passwordHash, updatedAt: now })
+    .where(and(eq(accounts.id, input.accountId), isNull(accounts.deletedAt)))
+    .returning({ id: accounts.id });
+
+  if (updated.length === 0) {
+    throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "对应账户不存在或已注销");
+  }
+
+  return { hasPassword: true };
+}
+
+export async function unbindPasswordCredential(
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock">,
+  input: { accountId: number; sessionPublicId: string }
+): Promise<{ hasPassword: false }> {
+  const reauthed = await isSessionReauthenticated(deps, input.sessionPublicId);
+  if (!reauthed) {
+    throw new IdentityError("REAUTH_REQUIRED", 403, "解绑密码登录前请先完成身份重新验证");
+  }
+
+  const now = (deps.clock ?? systemClock).now();
+
+  await deps.db.transaction(async (tx) => {
+    const locked = await tx
+      .select({ id: accounts.id, passwordHash: accounts.passwordHash })
+      .from(accounts)
+      .where(and(eq(accounts.id, input.accountId), isNull(accounts.deletedAt)))
+      .for("update")
+      .limit(1);
+
+    const account = locked[0];
+    if (!account) {
+      throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "对应账户不存在");
+    }
+    if (!account.passwordHash) {
+      throw new IdentityError("CREDENTIAL_NOT_BOUND", 404, "当前账户未配置密码登录方式");
+    }
+
+    const oauthRows = await tx
+      .select({ id: oauthIdentities.id })
+      .from(oauthIdentities)
+      .where(eq(oauthIdentities.accountId, input.accountId));
+
+    if (oauthRows.length === 0) {
+      throw new IdentityError(
+        "CANNOT_UNBIND_LAST_CREDENTIAL",
+        409,
+        "至少须保留一种登录方式，绑定 GitHub 后方可移除密码"
+      );
+    }
+
+    await tx
+      .update(accounts)
+      .set({ passwordHash: null, updatedAt: now })
+      .where(eq(accounts.id, input.accountId));
+  });
+
+  return { hasPassword: false };
+}
+
+export async function unbindGitHubCredential(
+  deps: Pick<IdentityDeps, "db" | "redis">,
+  input: { accountId: number; sessionPublicId: string }
+): Promise<{ githubConnected: false }> {
+  const reauthed = await isSessionReauthenticated(deps, input.sessionPublicId);
+  if (!reauthed) {
+    throw new IdentityError("REAUTH_REQUIRED", 403, "解绑 GitHub 前请先完成身份重新验证");
+  }
+
+  await deps.db.transaction(async (tx) => {
+    const locked = await tx
+      .select({ id: accounts.id, passwordHash: accounts.passwordHash })
+      .from(accounts)
+      .where(and(eq(accounts.id, input.accountId), isNull(accounts.deletedAt)))
+      .for("update")
+      .limit(1);
+
+    const account = locked[0];
+    if (!account) {
+      throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "对应账户不存在");
+    }
+
+    const oauthRows = await tx
+      .select({ id: oauthIdentities.id })
+      .from(oauthIdentities)
+      .where(
+        and(
+          eq(oauthIdentities.accountId, input.accountId),
+          eq(oauthIdentities.provider, "github")
+        )
+      );
+
+    if (oauthRows.length === 0) {
+      throw new IdentityError("CREDENTIAL_NOT_BOUND", 404, "当前账户未绑定 GitHub");
+    }
+
+    if (!account.passwordHash) {
+      throw new IdentityError(
+        "CANNOT_UNBIND_LAST_CREDENTIAL",
+        409,
+        "至少须保留一种登录方式，请先设置密码后再解绑 GitHub"
+      );
+    }
+
+    await tx
+      .delete(oauthIdentities)
+      .where(
+        and(
+          eq(oauthIdentities.accountId, input.accountId),
+          eq(oauthIdentities.provider, "github")
+        )
+      );
+  });
+
+  return { githubConnected: false };
+}

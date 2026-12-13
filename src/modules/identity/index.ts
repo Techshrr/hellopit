@@ -3,6 +3,21 @@ export const IDENTITY_MODULE = "identity" as const;
 export { IdentityError } from "./errors";
 export { getIdentityDeps } from "./runtime";
 export {
+  getAccountCredentialsSummary,
+  handleGitHubOAuthCallback,
+  isSessionReauthenticated,
+  markSessionReauthenticated,
+  reauthenticateWithPassword,
+  setAccountPassword,
+  startGitHubOAuthFlow,
+  unbindGitHubCredential,
+  unbindPasswordCredential,
+  type AccountCredentialsSummary,
+  type GitHubOAuthIntent,
+  type IdentityOAuthDeps,
+  type OAuthCallbackOutcome,
+} from "./oauth-service";
+export {
   confirmPasswordReset,
   getSessionContext,
   listActiveSessions,

@@ -22,3 +22,15 @@ export function constantTimeEqual(a: string, b: string): boolean {
   }
   return crypto.timingSafeEqual(bufA, bufB);
 }
+
+/**
+ * 生成 PKCE code_verifier 与对应的 S256 code_challenge（RFC 7636）。
+ */
+export function generatePkcePair(): { codeVerifier: string; codeChallenge: string } {
+  const codeVerifier = generateOpaqueToken(32);
+  const codeChallenge = crypto
+    .createHash("sha256")
+    .update(codeVerifier, "ascii")
+    .digest("base64url");
+  return { codeVerifier, codeChallenge };
+}

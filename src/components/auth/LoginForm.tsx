@@ -93,6 +93,15 @@ export function LoginForm() {
         {submitting ? "登录中..." : zhCN.auth.submitLogin}
       </button>
 
+      <div className="border-t border-neutral-100 pt-3 dark:border-neutral-800">
+        <a
+          href="/api/v1/auth/github/start?intent=login"
+          className="flex w-full items-center justify-center rounded border border-neutral-300 px-4 py-2 text-xs font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+        >
+          {zhCN.auth.githubLoginButton}
+        </a>
+      </div>
+
       <div className="flex items-center justify-between text-xs text-neutral-600 dark:text-neutral-400">
         <Link href="/reset-password" className="hover:underline">
           {zhCN.auth.forgotPasswordLink}

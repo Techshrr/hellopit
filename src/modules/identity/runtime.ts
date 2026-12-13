@@ -1,17 +1,22 @@
-import { createMailAdapter, createTurnstileAdapter } from "@/shared/adapters";
+import {
+  createGitHubOAuthAdapter,
+  createMailAdapter,
+  createTurnstileAdapter,
+} from "@/shared/adapters";
 import { systemClock } from "@/shared/clock";
 import { getDb } from "@/shared/db";
 import { getEnv } from "@/shared/env";
 import { getRedis } from "@/shared/redis";
-import type { IdentityDeps } from "./service";
+import type { IdentityOAuthDeps } from "./oauth-service";
 
-export function getIdentityDeps(): IdentityDeps {
+export function getIdentityDeps(): IdentityOAuthDeps {
   const env = getEnv();
   return {
     db: getDb(),
     redis: getRedis(),
     mailAdapter: createMailAdapter(env),
     turnstileAdapter: createTurnstileAdapter(env),
+    githubOAuthAdapter: createGitHubOAuthAdapter(env),
     clock: systemClock,
     appUrl: env.APP_URL,
     sessionTtlDays: env.SESSION_TTL_DAYS,
