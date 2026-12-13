@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
+import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { TopicListRows, TopicSortBar } from "@/components/discussion/TopicListRows";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { listTopics, type TopicSortMode } from "@/modules/discussion";
+import { listIgnoredTopicIds } from "@/modules/engagement";
 import { getTabBySlug, listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -62,16 +63,21 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const sort = normalizeSort(params.sort);
   const db = getDb();
 
-  const [tabs, activeTab, viewer] = await Promise.all([
+  const [tabs, activeTab, access] = await Promise.all([
     listActiveTabs(db),
     requestedTabSlug ? getTabBySlug(db, requestedTabSlug) : Promise.resolve(null),
-    getVerifiedPublicViewer(),
+    getServerViewerAccess(),
   ]);
+  const viewer = access.state === "verified" ? access.auth.user : null;
+  const excludeTopicIds =
+    access.state === "verified"
+      ? await listIgnoredTopicIds(db, access.auth.accountId)
+      : undefined;
 
   const effectiveTabSlug = activeTab?.slug;
   const [nodes, topicFeed] = await Promise.all([
     listActiveNodes(db, { tabSlug: effectiveTabSlug }),
-    listTopics(db, { sort, tabSlug: effectiveTabSlug }),
+    listTopics(db, { sort, tabSlug: effectiveTabSlug, excludeTopicIds }),
   ]);
 
   const baseHref = effectiveTabSlug

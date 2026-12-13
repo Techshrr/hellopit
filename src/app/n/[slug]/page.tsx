@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
+import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { TopicListRows, TopicSortBar } from "@/components/discussion/TopicListRows";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { listTopics, type TopicSortMode } from "@/modules/discussion";
+import { listIgnoredTopicIds } from "@/modules/engagement";
 import { getNodeBySlug, listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -52,19 +53,25 @@ export default async function NodePage({ params, searchParams }: NodePageProps) 
   const sort = normalizeSort(query.sort);
   const db = getDb();
 
-  const [tabs, node, viewer] = await Promise.all([
+  const [tabs, node, access] = await Promise.all([
     listActiveTabs(db),
     getNodeBySlug(db, decodedSlug),
-    getVerifiedPublicViewer(),
+    getServerViewerAccess(),
   ]);
 
   if (!node) {
     notFound();
   }
 
+  const viewer = access.state === "verified" ? access.auth.user : null;
+  const excludeTopicIds =
+    access.state === "verified"
+      ? await listIgnoredTopicIds(db, access.auth.accountId)
+      : undefined;
+
   const [tabNodes, topicFeed] = await Promise.all([
     listActiveNodes(db, { tabSlug: node.tabSlug }),
-    listTopics(db, { sort, nodeSlug: node.slug }),
+    listTopics(db, { sort, nodeSlug: node.slug, excludeTopicIds }),
   ]);
 
   const baseHref = `/n/${encodeURIComponent(node.slug)}`;

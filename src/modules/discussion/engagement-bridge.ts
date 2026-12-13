@@ -109,3 +109,18 @@ export async function resolveUpvoteTargetIds(
 
   return { topicInternalId, replyMap };
 }
+
+/**
+ * 按公开 ID 解析活跃 Topic 内部主键，供收藏、关注、忽略等受控桥接写入使用。
+ */
+export async function resolveTopicInternalId(
+  db: Pick<Database, "select">,
+  publicId: string
+): Promise<number | null> {
+  const rows = await db
+    .select({ id: topics.id })
+    .from(topics)
+    .where(and(eq(topics.publicId, publicId), eq(topics.status, "active")))
+    .limit(1);
+  return rows[0]?.id ?? null;
+}

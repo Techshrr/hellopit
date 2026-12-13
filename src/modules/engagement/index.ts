@@ -9,6 +9,17 @@ export {
 } from "./policy";
 export { getEngagementDeps } from "./runtime";
 export {
+  getViewerTopicPreferences,
+  listBookmarkedTopics,
+  listIgnoredTopicIds,
+  listIgnoredTopics,
+  listTopicWatcherAccountIds,
+  toggleBookmark,
+  toggleIgnoreTopic,
+  toggleWatch,
+  type ViewerTopicPreferences,
+} from "./preference-service";
+export {
   getAccountCreditSummary,
   listViewerUpvotedTargets,
   performDailyCheckin,

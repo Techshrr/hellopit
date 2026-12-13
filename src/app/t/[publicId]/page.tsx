@@ -7,6 +7,7 @@ import {
   TopicAuthorControls,
 } from "@/components/discussion/TopicAuthorControls";
 import { TopicThreadClient } from "@/components/discussion/TopicThreadClient";
+import { TopicPreferenceBar } from "@/components/engagement/TopicPreferenceBar";
 import { UpvoteButton } from "@/components/engagement/UpvoteButton";
 import { SiteShell } from "@/components/layout/SiteShell";
 import {
@@ -14,7 +15,10 @@ import {
   listTopicReplies,
   resolveFloorPage,
 } from "@/modules/discussion";
-import { listViewerUpvotedTargets } from "@/modules/engagement";
+import {
+  getViewerTopicPreferences,
+  listViewerUpvotedTargets,
+} from "@/modules/engagement";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -104,14 +108,20 @@ export default async function TopicDetailPage({
     }),
   ]);
 
-  const viewerUpvotes = viewerAccountId
-    ? await listViewerUpvotedTargets(db, viewerAccountId, {
-        topicPublicId: topic.publicId,
-        replyPublicIds: replyPage.items
-          .filter((item) => item.status === "active")
-          .map((item) => item.publicId),
-      })
-    : { topicUpvoted: false, upvotedReplyPublicIds: [] };
+  const [viewerUpvotes, viewerPrefs] = viewerAccountId
+    ? await Promise.all([
+        listViewerUpvotedTargets(db, viewerAccountId, {
+          topicPublicId: topic.publicId,
+          replyPublicIds: replyPage.items
+            .filter((item) => item.status === "active")
+            .map((item) => item.publicId),
+        }),
+        getViewerTopicPreferences(db, viewerAccountId, topic.publicId),
+      ])
+    : [
+        { topicUpvoted: false, upvotedReplyPublicIds: [] },
+        { bookmarked: false, watched: false, ignored: false },
+      ];
 
   return (
     <SiteShell
@@ -179,6 +189,12 @@ export default async function TopicDetailPage({
               canVote={Boolean(viewer)}
               isOwnContent={Boolean(viewer && viewer.publicId === topic.author.publicId)}
             />
+            {viewer && topic.status === "active" ? (
+              <TopicPreferenceBar
+                topicPublicId={topic.publicId}
+                initial={viewerPrefs}
+              />
+            ) : null}
           </div>
           <TopicAuthorControls
             topicPublicId={topic.publicId}

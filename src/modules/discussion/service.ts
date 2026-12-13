@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type Redis from "ioredis";
 import { getPublicAuthorsByIds, type PublicAuthorSummary } from "@/modules/identity";
 import { markMediaAssetsReferenced } from "@/modules/media";
@@ -226,6 +226,7 @@ export async function listTopics(
     sort?: TopicSortMode;
     tabSlug?: string;
     nodeSlug?: string;
+    excludeTopicIds?: number[];
     page?: number;
     pageSize?: number;
   } = {}
@@ -240,6 +241,9 @@ export async function listTopics(
   const pageSize = Math.min(50, Math.max(1, options.pageSize ?? 25));
 
   const conditions = [eq(topics.status, "active")];
+  if (options.excludeTopicIds && options.excludeTopicIds.length > 0) {
+    conditions.push(notInArray(topics.id, options.excludeTopicIds));
+  }
 
   if (options.nodeSlug) {
     const node = await getNodeBySlug(db, options.nodeSlug);
@@ -294,6 +298,50 @@ export async function listTopics(
     pageSize,
     hasMore,
   };
+}
+
+/**
+ * 批量按内部主键读取公开 Topic 列表，保持输入 ID 顺序且严控查询次数（零 N+1）。
+ */
+export async function listPublicTopicsByIds(
+  db: Database,
+  topicIds: number[]
+): Promise<TopicListItem[]> {
+  const uniqueIds = Array.from(new Set(topicIds.filter((id) => Number.isInteger(id) && id > 0)));
+  if (uniqueIds.length === 0) {
+    return [];
+  }
+
+  const rows = await db
+    .select()
+    .from(topics)
+    .where(and(inArray(topics.id, uniqueIds), eq(topics.status, "active")));
+
+  if (rows.length === 0) {
+    return [];
+  }
+
+  const [nodesList, authorMap] = await Promise.all([
+    listNodesByIds(
+      db,
+      rows.map((r) => r.nodeId)
+    ),
+    getPublicAuthorsByIds(
+      db,
+      rows.map((r) => r.authorAccountId)
+    ),
+  ]);
+  const nodeMap = new Map(nodesList.map((n) => [n.id, n]));
+  const rowMap = new Map(rows.map((r) => [r.id, r]));
+
+  const ordered: TopicListItem[] = [];
+  for (const id of uniqueIds) {
+    const row = rowMap.get(id);
+    if (row) {
+      ordered.push(toTopicListItem(row, nodeMap, authorMap));
+    }
+  }
+  return ordered;
 }
 
 export async function getPublicTopicByPublicId(
