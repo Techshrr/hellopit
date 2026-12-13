@@ -74,8 +74,9 @@ function buildOrderBy(sort: TopicSortMode) {
     return [desc(topics.createdAt), desc(topics.id)];
   }
   if (sort === "hot") {
-    const hotScore = sql`((${topics.replyCount} * 2.0 + ${topics.upvoteCount} * 3.0 + 1.0) / POWER(GREATEST(EXTRACT(EPOCH FROM (NOW() - ${topics.createdAt})) / 3600.0, 0.0) + 2.0, 1.5))`;
-    return [desc(hotScore), desc(topics.createdAt), desc(topics.id)];
+    const liveFormula = sql`((${topics.replyCount} * 2.0 + ${topics.upvoteCount} * 3.0 + 1.0) / POWER(GREATEST(EXTRACT(EPOCH FROM (NOW() - ${topics.createdAt})) / 3600.0, 0.0) + 2.0, 1.5))`;
+    const effectiveHot = sql`CASE WHEN ${topics.hotScore} > 0 THEN ${topics.hotScore} ELSE ${liveFormula} END`;
+    return [desc(effectiveHot), desc(topics.createdAt), desc(topics.id)];
   }
   return [desc(topics.lastActiveAt), desc(topics.id)];
 }

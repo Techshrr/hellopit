@@ -25,6 +25,10 @@ export const accounts = pgTable(
     role: varchar("role", { length: 16 }).notNull().default("member"),
     trustLevel: integer("trust_level").notNull().default(0),
     manualTrustLevelOverride: integer("manual_trust_level_override"),
+    manualTrustLevelReason: text("manual_trust_level_reason"),
+    manualTrustLevelUpdatedAt: timestamp("manual_trust_level_updated_at", {
+      withTimezone: true,
+    }),
     status: varchar("status", { length: 24 }).notNull().default("active"),
     bannedUntil: timestamp("banned_until", { withTimezone: true }),
     usernameChangedAt: timestamp("username_changed_at", { withTimezone: true }),

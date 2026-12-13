@@ -1,14 +1,33 @@
-import { cleanupOrphanMediaAssets, getMediaDeps } from "@/modules/media";
 import { checkDatabaseHealth, closeSharedDatabase, getDb } from "@/shared/db";
 import { createLogger } from "@/shared/logger";
-import { dispatchPendingOutboxEvents, runWithJobIdempotency } from "@/shared/outbox";
+import { dispatchPendingOutboxEvents } from "@/shared/outbox";
 import { createQueueClient, createWorkerRuntime, DEFAULT_QUEUE_NAME } from "@/shared/queue";
 import { checkRedisHealth, closeSharedRedis } from "@/shared/redis";
 import { ShutdownCoordinator } from "@/shared/shutdown";
+import {
+  HOT_SCORE_RECALC_JOB_NAME,
+  MEDIA_CLEANUP_JOB_NAME,
+  processIdempotentWorkerJob,
+  TRUST_LEVEL_EVAL_JOB_NAME,
+} from "./jobs";
 
-export const MEDIA_CLEANUP_JOB_NAME = "media.cleanup_orphans";
+export {
+  HOT_SCORE_RECALC_JOB_NAME,
+  MEDIA_CLEANUP_JOB_NAME,
+  TRUST_LEVEL_EVAL_JOB_NAME,
+};
 
 const logger = createLogger("worker");
+
+function getHourlyBucket(now: Date): string {
+  return now.toISOString().slice(0, 13);
+}
+
+function getQuarterHourBucket(now: Date): string {
+  const hour = now.toISOString().slice(0, 13);
+  const quarter = Math.floor(now.getUTCMinutes() / 15);
+  return `${hour}-q${quarter}`;
+}
 
 async function startWorker(): Promise<void> {
   const shutdown = new ShutdownCoordinator();
@@ -28,9 +47,9 @@ async function startWorker(): Promise<void> {
 
   const db = getDb();
   const queueClient = createQueueClient<{
-    eventId: number;
-    eventType: string;
-    payload: Record<string, unknown>;
+    eventId?: number;
+    eventType?: string;
+    payload?: Record<string, unknown>;
   }>(DEFAULT_QUEUE_NAME);
   shutdown.register("queue-client", () => queueClient.close());
 
@@ -39,25 +58,24 @@ async function startWorker(): Promise<void> {
     eventType?: string;
     payload?: Record<string, unknown>;
   }>(DEFAULT_QUEUE_NAME, async (job) => {
-    const jobKey = `${DEFAULT_QUEUE_NAME}:${job.id ?? job.name}`;
-    return runWithJobIdempotency(db, jobKey, DEFAULT_QUEUE_NAME, async () => {
-      if (job.name === MEDIA_CLEANUP_JOB_NAME || job.data?.eventType === MEDIA_CLEANUP_JOB_NAME) {
-        const mediaDeps = getMediaDeps();
-        const summary = await cleanupOrphanMediaAssets(mediaDeps);
-        logger.info("Completed orphan media cleanup job", {
-          jobId: job.id,
-          ...summary,
-        });
-        return summary;
+    const { executed, result } = await processIdempotentWorkerJob(
+      db,
+      DEFAULT_QUEUE_NAME,
+      job.id,
+      job.name,
+      {
+        eventType: job.data?.eventType,
+        ...(job.data?.payload ?? {}),
       }
+    );
 
-      logger.info("Processed background job", {
-        jobId: job.id,
-        jobName: job.name,
-        eventId: job.data?.eventId,
-      });
-      return { ok: true };
+    logger.info("Completed background worker job", {
+      jobId: job.id,
+      jobName: job.name,
+      executed,
+      eventId: job.data?.eventId,
     });
+    return result;
   });
   shutdown.register("bullmq-worker", () => workerRuntime.close());
 
@@ -91,15 +109,46 @@ async function startWorker(): Promise<void> {
     }
   };
 
-  logger.info("HelloPit Worker started with BullMQ queue and Outbox dispatcher");
+  let scheduling = false;
+  const schedulePeriodicJobs = async () => {
+    if (scheduling || shutdown.isShuttingDown()) {
+      return;
+    }
+    scheduling = true;
+    try {
+      const now = new Date();
+      await queueClient.enqueue(
+        TRUST_LEVEL_EVAL_JOB_NAME,
+        { eventType: TRUST_LEVEL_EVAL_JOB_NAME },
+        { jobId: `sched-tl-${getHourlyBucket(now)}` }
+      );
+      await queueClient.enqueue(
+        HOT_SCORE_RECALC_JOB_NAME,
+        { eventType: HOT_SCORE_RECALC_JOB_NAME },
+        { jobId: `sched-hot-${getQuarterHourBucket(now)}` }
+      );
+    } catch (error) {
+      logger.error("Periodic job scheduling failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      scheduling = false;
+    }
+  };
+
+  logger.info("HelloPit Worker started with BullMQ queue, Outbox, and TL/HotScore scheduler");
 
   await new Promise<void>((resolve) => {
-    const timer = setInterval(() => {
+    const outboxTimer = setInterval(() => {
       void pollOutbox();
     }, 2_000);
+    const periodicTimer = setInterval(() => {
+      void schedulePeriodicJobs();
+    }, 60_000);
 
     shutdown.register("outbox-poller", () => {
-      clearInterval(timer);
+      clearInterval(outboxTimer);
+      clearInterval(periodicTimer);
       resolve();
     });
 

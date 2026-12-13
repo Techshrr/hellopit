@@ -13,6 +13,7 @@ import {
 } from "@/modules/engagement";
 import {
   getAccountCredentialsSummary,
+  getAccountTrustLevelOverview,
   getIdentityDeps,
   listActiveSessions,
 } from "@/modules/identity";
@@ -47,6 +48,7 @@ export default async function SettingsPage() {
     creditSummary,
     bookmarkedTopics,
     ignoredTopics,
+    tlOverview,
   ] = await Promise.all([
     listActiveTabs(db),
     listActiveNodes(db),
@@ -58,6 +60,7 @@ export default async function SettingsPage() {
     getAccountCreditSummary(db, access.auth.accountId, 20),
     listBookmarkedTopics(db, access.auth.accountId, 50),
     listIgnoredTopics(db, access.auth.accountId, 50),
+    getAccountTrustLevelOverview(db, access.auth.accountId),
   ]);
 
   return (
@@ -88,7 +91,9 @@ export default async function SettingsPage() {
           <div>
             <dt className="text-neutral-500 dark:text-neutral-400">信任等级 / 状态</dt>
             <dd className="mt-0.5 font-medium text-neutral-900 dark:text-neutral-100">
-              TL{access.auth.user.trustLevel} · 已验证邮箱
+              {`TL${access.auth.user.trustLevel} · 已验证邮箱 · ${
+                tlOverview?.manualOverride ? "管理员手动设定" : "自动评估"
+              }`}
             </dd>
           </div>
         </dl>

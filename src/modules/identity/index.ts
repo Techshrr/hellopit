@@ -49,4 +49,14 @@ export {
   type ViewerAccess,
 } from "./service";
 export type { AuthenticatedContext, PublicSessionUser, SessionInfo } from "./session-store";
+export {
+  applyAutomaticTrustLevel,
+  clearManualTrustLevelOverride,
+  getAccountTrustLevelOverview,
+  listAccountsForTrustEvaluation,
+  setManualTrustLevelOverride,
+  type AccountTrustLevelOverview,
+  type ApplyAutomaticTrustLevelResult,
+  type TrustEvaluationAccountItem,
+} from "./trust-level-service";
 export { isValidUsername, USERNAME_REGEX } from "./validators";
