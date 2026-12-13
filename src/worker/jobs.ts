@@ -1,4 +1,7 @@
-import { recalculateActiveTopicHotScores } from "@/modules/discussion";
+import {
+  expireInactiveTradeTopics,
+  recalculateActiveTopicHotScores,
+} from "@/modules/discussion";
 import {
   runTrustLevelEvaluationBatch,
   type TrustLevelPolicyConfig,
@@ -11,6 +14,7 @@ import { runWithJobIdempotency } from "@/shared/outbox";
 export const MEDIA_CLEANUP_JOB_NAME = "media.cleanup_orphans" as const;
 export const TRUST_LEVEL_EVAL_JOB_NAME = "engagement.evaluate_trust_levels" as const;
 export const HOT_SCORE_RECALC_JOB_NAME = "discussion.recalculate_hot_scores" as const;
+export const TRADE_AUTO_EXPIRE_JOB_NAME = "discussion.expire_trade_topics" as const;
 
 export interface WorkerJobOverrides {
   clock?: Clock;
@@ -42,6 +46,12 @@ export async function executeWorkerJobPayload(
 
   if (effectiveName === HOT_SCORE_RECALC_JOB_NAME) {
     return recalculateActiveTopicHotScores(db, {
+      now: overrides.clock?.now(),
+    });
+  }
+
+  if (effectiveName === TRADE_AUTO_EXPIRE_JOB_NAME) {
+    return expireInactiveTradeTopics(db, {
       now: overrides.clock?.now(),
     });
   }

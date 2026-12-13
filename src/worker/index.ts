@@ -8,12 +8,14 @@ import {
   HOT_SCORE_RECALC_JOB_NAME,
   MEDIA_CLEANUP_JOB_NAME,
   processIdempotentWorkerJob,
+  TRADE_AUTO_EXPIRE_JOB_NAME,
   TRUST_LEVEL_EVAL_JOB_NAME,
 } from "./jobs";
 
 export {
   HOT_SCORE_RECALC_JOB_NAME,
   MEDIA_CLEANUP_JOB_NAME,
+  TRADE_AUTO_EXPIRE_JOB_NAME,
   TRUST_LEVEL_EVAL_JOB_NAME,
 };
 
@@ -126,6 +128,11 @@ async function startWorker(): Promise<void> {
         HOT_SCORE_RECALC_JOB_NAME,
         { eventType: HOT_SCORE_RECALC_JOB_NAME },
         { jobId: `sched-hot-${getQuarterHourBucket(now)}` }
+      );
+      await queueClient.enqueue(
+        TRADE_AUTO_EXPIRE_JOB_NAME,
+        { eventType: TRADE_AUTO_EXPIRE_JOB_NAME },
+        { jobId: `sched-trade-expire-${getHourlyBucket(now)}` }
       );
     } catch (error) {
       logger.error("Periodic job scheduling failed", {

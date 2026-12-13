@@ -6,7 +6,10 @@ import {
   getDiscussionDeps,
   listTopics,
   TRADE_KINDS,
+  TRADE_STATUSES,
   type TopicSortMode,
+  type TradeKind,
+  type TradeStatus,
 } from "@/modules/discussion";
 import { TRADE_CURRENCIES } from "@/shared/config/v1-defaults";
 import { listIgnoredTopicIds } from "@/modules/engagement";
@@ -51,6 +54,14 @@ export async function GET(request: Request) {
   const sort = parseSortParam(searchParams.get("sort"));
   const tabSlug = searchParams.get("tab")?.trim() || undefined;
   const nodeSlug = searchParams.get("node")?.trim() || undefined;
+  const rawKind = searchParams.get("tradeKind")?.trim();
+  const tradeKind = TRADE_KINDS.includes(rawKind as TradeKind)
+    ? (rawKind as TradeKind)
+    : undefined;
+  const rawStatus = searchParams.get("tradeStatus")?.trim();
+  const tradeStatus = TRADE_STATUSES.includes(rawStatus as TradeStatus)
+    ? (rawStatus as TradeStatus)
+    : undefined;
   const page = Number(searchParams.get("page") ?? "1") || 1;
   const pageSize = Number(searchParams.get("pageSize") ?? "25") || 25;
 
@@ -68,6 +79,8 @@ export async function GET(request: Request) {
     sort,
     tabSlug,
     nodeSlug,
+    tradeKind,
+    tradeStatus,
     excludeTopicIds,
     page,
     pageSize,

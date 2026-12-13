@@ -26,6 +26,7 @@ export const searchDocuments = pgTable(
     authorUsernameLower: varchar("author_username_lower", { length: 20 }),
     authorDisplayName: varchar("author_display_name", { length: 64 }).notNull().default(""),
     topicType: varchar("topic_type", { length: 16 }).notNull().default("discussion"),
+    tradeKind: varchar("trade_kind", { length: 16 }),
     tradeStatus: varchar("trade_status", { length: 24 }),
     title: text("title").notNull().default(""),
     bodyPlain: text("body_plain").notNull(),
@@ -40,7 +41,11 @@ export const searchDocuments = pgTable(
     index("search_documents_topic_public_id_idx").on(table.topicPublicId),
     index("search_documents_node_slug_idx").on(table.nodeSlug),
     index("search_documents_author_lower_idx").on(table.authorUsernameLower),
-    index("search_documents_topic_type_trade_idx").on(table.topicType, table.tradeStatus),
+    index("search_documents_topic_type_trade_idx").on(
+      table.topicType,
+      table.tradeKind,
+      table.tradeStatus
+    ),
   ]
 );
 

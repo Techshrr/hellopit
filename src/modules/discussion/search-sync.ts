@@ -40,7 +40,10 @@ export async function syncTopicSearchIndex(
       .orderBy(asc(appends.seq)),
     topic.topicType === "trade"
       ? db
-          .select({ tradeStatus: tradeDetails.tradeStatus })
+          .select({
+            tradeKind: tradeDetails.tradeKind,
+            tradeStatus: tradeDetails.tradeStatus,
+          })
           .from(tradeDetails)
           .where(eq(tradeDetails.topicId, topic.id))
           .limit(1)
@@ -59,6 +62,7 @@ export async function syncTopicSearchIndex(
       authorUsernameLower: author?.username ? author.username.toLowerCase() : null,
       authorDisplayName: author?.displayName ?? "已注销用户",
       topicType: topic.topicType,
+      tradeKind: tradeRows[0]?.tradeKind ?? null,
       tradeStatus: tradeRows[0]?.tradeStatus ?? null,
       title: topic.title,
       bodyMarkdown: topic.bodyMarkdown,
@@ -106,7 +110,10 @@ export async function syncReplySearchIndex(
       .orderBy(asc(appends.seq)),
     topic.topicType === "trade"
       ? db
-          .select({ tradeStatus: tradeDetails.tradeStatus })
+          .select({
+            tradeKind: tradeDetails.tradeKind,
+            tradeStatus: tradeDetails.tradeStatus,
+          })
           .from(tradeDetails)
           .where(eq(tradeDetails.topicId, topic.id))
           .limit(1)
@@ -127,6 +134,7 @@ export async function syncReplySearchIndex(
       authorUsernameLower: author?.username ? author.username.toLowerCase() : null,
       authorDisplayName: author?.displayName ?? "已注销用户",
       topicType: topic.topicType,
+      tradeKind: tradeRows[0]?.tradeKind ?? null,
       tradeStatus: tradeRows[0]?.tradeStatus ?? null,
       bodyMarkdown: reply.bodyMarkdown,
       appendMarkdowns: appendRows.map((a) => a.bodyMarkdown),
