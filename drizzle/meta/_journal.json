@@ -50,6 +50,13 @@
       "when": 1797190319300,
       "tag": "0006_calm_blade",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797190566649,
+      "tag": "0007_spooky_pyro",
+      "breakpoints": true
     }
   ]
 }

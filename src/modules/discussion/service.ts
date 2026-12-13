@@ -1,0 +1,333 @@
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import type Redis from "ioredis";
+import { getPublicAuthorsByIds, type PublicAuthorSummary } from "@/modules/identity";
+import { markMediaAssetsReferenced } from "@/modules/media";
+import {
+  getNodeBySlug,
+  listActiveNodes,
+  listNodesByIds,
+  type PublicNode,
+} from "@/modules/taxonomy";
+import { systemClock, type Clock } from "@/shared/clock";
+import type { Database } from "@/shared/db";
+import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import { consumeRateLimit } from "@/shared/security";
+import { DiscussionError } from "./errors";
+import { renderSafeMarkdown } from "./markdown";
+import { topics } from "./schema";
+
+export type TopicSortMode = "active" | "latest" | "hot";
+
+export interface DiscussionDeps {
+  db: Database;
+  redis: Redis;
+  clock?: Clock;
+  appUrl?: string;
+  mediaPublicBaseUrl?: string;
+  tl0TopicLimitPerWindow?: number;
+  tl0TopicWindowSeconds?: number;
+  tl0AllowExternalLinks?: boolean;
+}
+
+export interface TopicListItem {
+  publicId: string;
+  title: string;
+  topicType: string;
+  status: string;
+  replyCount: number;
+  upvoteCount: number;
+  isLocked: boolean;
+  lastActiveAt: string;
+  createdAt: string;
+  node: {
+    slug: string;
+    name: string;
+    tabSlug: string;
+    tabName: string;
+    isTradeEnabled: boolean;
+  };
+  author: PublicAuthorSummary;
+}
+
+export interface TopicDetail extends TopicListItem {
+  bodyMarkdown: string;
+  bodyHtml: string;
+  editedAt: string | null;
+}
+
+export interface CreateTopicInput {
+  authorAccountId: number;
+  authorTrustLevel: number;
+  nodeSlug: string;
+  title: string;
+  bodyMarkdown: string;
+  mediaAssetPublicIds?: string[];
+}
+
+function buildOrderBy(sort: TopicSortMode) {
+  if (sort === "latest") {
+    return [desc(topics.createdAt), desc(topics.id)];
+  }
+  if (sort === "hot") {
+    const hotScore = sql`((${topics.replyCount} * 2.0 + ${topics.upvoteCount} * 3.0 + 1.0) / POWER(GREATEST(EXTRACT(EPOCH FROM (NOW() - ${topics.createdAt})) / 3600.0, 0.0) + 2.0, 1.5))`;
+    return [desc(hotScore), desc(topics.createdAt), desc(topics.id)];
+  }
+  return [desc(topics.lastActiveAt), desc(topics.id)];
+}
+
+function toTopicListItem(
+  row: typeof topics.$inferSelect,
+  nodeMap: Map<number, PublicNode>,
+  authorMap: Map<number, PublicAuthorSummary>
+): TopicListItem {
+  const node = nodeMap.get(row.nodeId);
+  const author = authorMap.get(row.authorAccountId) ?? {
+    accountId: row.authorAccountId,
+    publicId: "unknown00000",
+    username: null,
+    displayName: "已注销用户",
+    trustLevel: 0,
+    deleted: true,
+  };
+
+  return {
+    publicId: row.publicId,
+    title: row.title,
+    topicType: row.topicType,
+    status: row.status,
+    replyCount: row.replyCount,
+    upvoteCount: row.upvoteCount,
+    isLocked: row.isLocked,
+    lastActiveAt: row.lastActiveAt.toISOString(),
+    createdAt: row.createdAt.toISOString(),
+    node: node
+      ? {
+          slug: node.slug,
+          name: node.name,
+          tabSlug: node.tabSlug,
+          tabName: node.tabName,
+          isTradeEnabled: node.isTradeEnabled,
+        }
+      : {
+          slug: "unknown",
+          name: "未知节点",
+          tabSlug: "unknown",
+          tabName: "未知频道",
+          isTradeEnabled: false,
+        },
+    author,
+  };
+}
+
+export async function createTopic(
+  deps: DiscussionDeps,
+  input: CreateTopicInput
+): Promise<TopicDetail> {
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+  const title = input.title.trim();
+  const bodyMarkdown = input.bodyMarkdown.trim();
+
+  if (title.length < 3 || title.length > 160) {
+    throw new DiscussionError("INVALID_TITLE", 400, "Topic 标题长度需在 3 到 160 个字符之间");
+  }
+  if (bodyMarkdown.length < 1 || bodyMarkdown.length > 50_000) {
+    throw new DiscussionError("INVALID_BODY", 400, "正文内容不能为空且不得超过 50,000 字符");
+  }
+
+  const node = await getNodeBySlug(deps.db, input.nodeSlug);
+  if (!node) {
+    throw new DiscussionError("NODE_NOT_FOUND", 404, "目标 Node 不存在或尚未启用");
+  }
+
+  const rendered = renderSafeMarkdown(bodyMarkdown, {
+    appOrigin: deps.appUrl,
+    mediaOrigin: deps.mediaPublicBaseUrl,
+  });
+
+  if (input.authorTrustLevel <= 0) {
+    const allowExternal = deps.tl0AllowExternalLinks ?? false;
+    if (!allowExternal && rendered.externalLinkCount > 0) {
+      throw new DiscussionError(
+        "TL0_EXTERNAL_LINK_RESTRICTED",
+        403,
+        "TL0 新手成员暂不允许发布外部链接，请移除第三方外链或提升信任等级后重试"
+      );
+    }
+
+    const limit = deps.tl0TopicLimitPerWindow ?? 5;
+    const windowSeconds = deps.tl0TopicWindowSeconds ?? 3600;
+    const rl = await consumeRateLimit(
+      deps.redis,
+      `discussion:tl0:topic:${input.authorAccountId}`,
+      { limit, windowSeconds }
+    );
+    if (!rl.allowed) {
+      throw new DiscussionError(
+        "TL0_POST_RATE_LIMITED",
+        429,
+        "TL0 新手发帖频次已达当前时段上限，请稍后再试"
+      );
+    }
+  }
+
+  const inserted = await withPublicIdCollisionRetry(async (publicId) => {
+    const rows = await deps.db
+      .insert(topics)
+      .values({
+        publicId,
+        nodeId: node.id,
+        authorAccountId: input.authorAccountId,
+        title,
+        bodyMarkdown,
+        bodyHtml: rendered.html,
+        topicType: "discussion",
+        status: "active",
+        lastActiveAt: now,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+
+    return rows[0]!;
+  });
+
+  if (input.mediaAssetPublicIds && input.mediaAssetPublicIds.length > 0) {
+    await markMediaAssetsReferenced(deps.db, {
+      assetPublicIds: input.mediaAssetPublicIds,
+      uploaderAccountId: input.authorAccountId,
+      targetType: "topic",
+      targetId: inserted.id,
+    });
+  }
+
+  const authorMap = await getPublicAuthorsByIds(deps.db, [input.authorAccountId]);
+  const nodeMap = new Map([[node.id, node]]);
+
+  return {
+    ...toTopicListItem(inserted, nodeMap, authorMap),
+    bodyMarkdown: inserted.bodyMarkdown,
+    bodyHtml: inserted.bodyHtml,
+    editedAt: inserted.editedAt ? inserted.editedAt.toISOString() : null,
+  };
+}
+
+export async function listTopics(
+  db: Database,
+  options: {
+    sort?: TopicSortMode;
+    tabSlug?: string;
+    nodeSlug?: string;
+    page?: number;
+    pageSize?: number;
+  } = {}
+): Promise<{
+  items: TopicListItem[];
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+}> {
+  const sort = options.sort ?? "active";
+  const page = Math.max(1, options.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, options.pageSize ?? 25));
+
+  const conditions = [eq(topics.status, "active")];
+
+  if (options.nodeSlug) {
+    const node = await getNodeBySlug(db, options.nodeSlug);
+    if (!node) {
+      return { items: [], page, pageSize, hasMore: false };
+    }
+    conditions.push(eq(topics.nodeId, node.id));
+  } else if (options.tabSlug) {
+    const tabNodes = await listActiveNodes(db, { tabSlug: options.tabSlug });
+    if (tabNodes.length === 0) {
+      return { items: [], page, pageSize, hasMore: false };
+    }
+    conditions.push(
+      inArray(
+        topics.nodeId,
+        tabNodes.map((n) => n.id)
+      )
+    );
+  }
+
+  const rows = await db
+    .select()
+    .from(topics)
+    .where(and(...conditions))
+    .orderBy(...buildOrderBy(sort))
+    .limit(pageSize + 1)
+    .offset((page - 1) * pageSize);
+
+  const hasMore = rows.length > pageSize;
+  const pageRows = hasMore ? rows.slice(0, pageSize) : rows;
+
+  if (pageRows.length === 0) {
+    return { items: [], page, pageSize, hasMore: false };
+  }
+
+  // 受控批量查询：仅 2 次 IN 查询即可组装全页 Node 与作者信息，严格消除 N+1
+  const [nodesList, authorMap] = await Promise.all([
+    listNodesByIds(
+      db,
+      pageRows.map((r) => r.nodeId)
+    ),
+    getPublicAuthorsByIds(
+      db,
+      pageRows.map((r) => r.authorAccountId)
+    ),
+  ]);
+  const nodeMap = new Map(nodesList.map((n) => [n.id, n]));
+
+  return {
+    items: pageRows.map((row) => toTopicListItem(row, nodeMap, authorMap)),
+    page,
+    pageSize,
+    hasMore,
+  };
+}
+
+export async function getPublicTopicByPublicId(
+  db: Database,
+  publicId: string
+): Promise<TopicDetail | null> {
+  const rows = await db
+    .select()
+    .from(topics)
+    .where(and(eq(topics.publicId, publicId), eq(topics.status, "active")))
+    .limit(1);
+
+  const row = rows[0];
+  if (!row) {
+    return null;
+  }
+
+  const [nodesList, authorMap] = await Promise.all([
+    listNodesByIds(db, [row.nodeId]),
+    getPublicAuthorsByIds(db, [row.authorAccountId]),
+  ]);
+  const nodeMap = new Map(nodesList.map((n) => [n.id, n]));
+
+  return {
+    ...toTopicListItem(row, nodeMap, authorMap),
+    bodyMarkdown: row.bodyMarkdown,
+    bodyHtml: row.bodyHtml,
+    editedAt: row.editedAt ? row.editedAt.toISOString() : null,
+  };
+}
+
+export async function listActiveTopicsForSitemap(
+  db: Database,
+  limit = 500
+): Promise<Array<{ publicId: string; updatedAt: Date }>> {
+  return db
+    .select({
+      publicId: topics.publicId,
+      updatedAt: topics.updatedAt,
+    })
+    .from(topics)
+    .where(eq(topics.status, "active"))
+    .orderBy(desc(topics.lastActiveAt), desc(topics.id))
+    .limit(limit);
+}

@@ -5,6 +5,7 @@ export {
   getTabBySlug,
   listActiveNodes,
   listActiveTabs,
+  listNodesByIds,
   seedTaxonomy,
   type PublicNode,
   type PublicTab,

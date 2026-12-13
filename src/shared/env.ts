@@ -58,6 +58,11 @@ const envSchema = z.object({
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
   S3_FORCE_PATH_STYLE: optionalBooleanFromEnv,
+
+  // TL0 讨论防刷可配置门槛（不硬编码未批准业务阈值）
+  TL0_TOPIC_LIMIT_PER_WINDOW: z.coerce.number().int().positive().default(5),
+  TL0_TOPIC_WINDOW_SECONDS: z.coerce.number().int().positive().default(3600),
+  TL0_ALLOW_EXTERNAL_LINKS: optionalBooleanFromEnv,
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

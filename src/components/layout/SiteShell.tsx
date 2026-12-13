@@ -50,6 +50,12 @@ export function SiteShell({
             {viewer ? (
               <>
                 <Link
+                  href="/new"
+                  className="rounded bg-neutral-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
+                >
+                  发布 Topic
+                </Link>
+                <Link
                   href="/settings"
                   className="inline-flex items-center gap-1.5 rounded border border-neutral-200 px-2.5 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
                 >
