@@ -2,6 +2,12 @@ export const DISCUSSION_MODULE = "discussion" as const;
 
 export { DiscussionError } from "./errors";
 export {
+  adjustTargetUpvoteCount,
+  getUpvoteTargetMeta,
+  resolveUpvoteTargetIds,
+  type UpvoteTargetMeta,
+} from "./engagement-bridge";
+export {
   createAppend,
   editReply,
   editTopic,

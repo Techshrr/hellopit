@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
+import { getServerViewerAccess } from "@/app/_lib/viewer";
 import {
   AppendTimeline,
   TopicAuthorControls,
 } from "@/components/discussion/TopicAuthorControls";
 import { TopicThreadClient } from "@/components/discussion/TopicThreadClient";
+import { UpvoteButton } from "@/components/engagement/UpvoteButton";
 import { SiteShell } from "@/components/layout/SiteShell";
 import {
   getPublicTopicByPublicId,
   listTopicReplies,
   resolveFloorPage,
 } from "@/modules/discussion";
+import { listViewerUpvotedTargets } from "@/modules/engagement";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -81,11 +83,13 @@ export default async function TopicDetailPage({
     ? resolveFloorPage(requestedFloor, pageSize)
     : (parsePositiveInt(query.page) ?? 1);
 
-  const [tabs, topic, viewer] = await Promise.all([
+  const [tabs, topic, access] = await Promise.all([
     listActiveTabs(db),
     getPublicTopicByPublicId(db, decodedId),
-    getVerifiedPublicViewer(),
+    getServerViewerAccess(),
   ]);
+  const viewer = access.state === "verified" ? access.auth.user : null;
+  const viewerAccountId = access.state === "verified" ? access.auth.accountId : null;
 
   if (!topic) {
     notFound();
@@ -99,6 +103,15 @@ export default async function TopicDetailPage({
       pageSize,
     }),
   ]);
+
+  const viewerUpvotes = viewerAccountId
+    ? await listViewerUpvotedTargets(db, viewerAccountId, {
+        topicPublicId: topic.publicId,
+        replyPublicIds: replyPage.items
+          .filter((item) => item.status === "active")
+          .map((item) => item.publicId),
+      })
+    : { topicUpvoted: false, upvotedReplyPublicIds: [] };
 
   return (
     <SiteShell
@@ -157,6 +170,16 @@ export default async function TopicDetailPage({
 
         <div className="px-4 pb-3">
           <AppendTimeline appends={topic.appends} />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <UpvoteButton
+              targetType="topic"
+              targetPublicId={topic.publicId}
+              initialCount={topic.upvoteCount}
+              initialUpvoted={viewerUpvotes.topicUpvoted}
+              canVote={Boolean(viewer)}
+              isOwnContent={Boolean(viewer && viewer.publicId === topic.author.publicId)}
+            />
+          </div>
           <TopicAuthorControls
             topicPublicId={topic.publicId}
             initialTitle={topic.title}
@@ -176,6 +199,7 @@ export default async function TopicDetailPage({
         topicIsLocked={topic.isLocked}
         canReply={Boolean(viewer)}
         initialReplies={replyPage.items}
+        upvotedReplyPublicIds={viewerUpvotes.upvotedReplyPublicIds}
         page={replyPage.page}
         pageSize={replyPage.pageSize}
         totalFloors={replyPage.totalFloors}
