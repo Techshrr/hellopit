@@ -65,6 +65,12 @@ const envSchema = z.object({
   TL0_ALLOW_EXTERNAL_LINKS: optionalBooleanFromEnv,
   REPLY_SELF_BUMP_COOLDOWN_MINUTES: z.coerce.number().int().nonnegative().default(10),
   REPLY_PAGE_SIZE: z.coerce.number().int().positive().max(100).default(50),
+
+  // 站内搜索 PostgreSQL 全文分词配置（默认 simple，可平滑切换 zhparser / pg_jieba 等扩展）
+  SEARCH_PG_TS_CONFIG: z
+    .string()
+    .regex(/^[a-z0-9_]+$/i, "无效的 PostgreSQL 分词配置名称")
+    .default("simple"),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

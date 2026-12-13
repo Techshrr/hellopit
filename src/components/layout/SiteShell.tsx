@@ -35,15 +35,16 @@ export function SiteShell({
             >
               {zhCN.site.name}
             </Link>
-            <div className="hidden w-64 sm:block">
+            <form action="/search" method="GET" className="hidden w-64 sm:block">
               <input
                 type="search"
+                name="q"
                 data-shortcut-search
                 placeholder={zhCN.nav.searchPlaceholder}
                 aria-label={zhCN.nav.searchPlaceholder}
                 className="h-8 w-full rounded border border-neutral-300 bg-neutral-50 px-2.5 text-xs text-neutral-800 placeholder:text-neutral-400 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
-            </div>
+            </form>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
