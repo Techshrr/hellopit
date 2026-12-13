@@ -1,5 +1,7 @@
-import { checkDatabaseHealth, closeSharedDatabase } from "@/shared/db";
+import { checkDatabaseHealth, closeSharedDatabase, getDb } from "@/shared/db";
 import { createLogger } from "@/shared/logger";
+import { dispatchPendingOutboxEvents, runWithJobIdempotency } from "@/shared/outbox";
+import { createQueueClient, createWorkerRuntime, DEFAULT_QUEUE_NAME } from "@/shared/queue";
 import { checkRedisHealth, closeSharedRedis } from "@/shared/redis";
 import { ShutdownCoordinator } from "@/shared/shutdown";
 
@@ -21,15 +23,70 @@ async function startWorker(): Promise<void> {
     process.exit(1);
   }
 
-  logger.info("HelloPit Worker started and ready (base runtime)");
+  const db = getDb();
+  const queueClient = createQueueClient<{
+    eventId: number;
+    eventType: string;
+    payload: Record<string, unknown>;
+  }>(DEFAULT_QUEUE_NAME);
+  shutdown.register("queue-client", () => queueClient.close());
+
+  const workerRuntime = createWorkerRuntime<{
+    eventId?: number;
+    eventType?: string;
+    payload?: Record<string, unknown>;
+  }>(DEFAULT_QUEUE_NAME, async (job) => {
+    const jobKey = `${DEFAULT_QUEUE_NAME}:${job.id ?? job.name}`;
+    return runWithJobIdempotency(db, jobKey, DEFAULT_QUEUE_NAME, async () => {
+      logger.info("Processed background job", {
+        jobId: job.id,
+        jobName: job.name,
+        eventId: job.data?.eventId,
+      });
+      return { ok: true };
+    });
+  });
+  shutdown.register("bullmq-worker", () => workerRuntime.close());
+
+  let dispatching = false;
+  const pollOutbox = async () => {
+    if (dispatching || shutdown.isShuttingDown()) {
+      return;
+    }
+    dispatching = true;
+    try {
+      await dispatchPendingOutboxEvents(db, async (event) => {
+        await queueClient.enqueue(
+          event.eventType,
+          {
+            eventId: event.id,
+            eventType: event.eventType,
+            payload: event.payload,
+          },
+          {
+            jobId: `outbox-${event.idempotencyKey}`,
+            attempts: event.maxAttempts,
+          }
+        );
+      });
+    } catch (error) {
+      logger.error("Outbox dispatcher cycle failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      dispatching = false;
+    }
+  };
+
+  logger.info("HelloPit Worker started with BullMQ queue and Outbox dispatcher");
 
   await new Promise<void>((resolve) => {
-    const keepAlive = setInterval(() => {
-      // T02 将在此挂载 Redis 队列消费者与 Outbox 定时轮询
-    }, 60_000);
+    const timer = setInterval(() => {
+      void pollOutbox();
+    }, 2_000);
 
-    shutdown.register("worker-loop", () => {
-      clearInterval(keepAlive);
+    shutdown.register("outbox-poller", () => {
+      clearInterval(timer);
       resolve();
     });
 
