@@ -38,7 +38,7 @@
 
 - **LegalDocument**：稳定文档标识、类型、slug、适用范围。
 - **LegalDocumentVersion**：不可变版本、locale、jurisdiction、正文内容/内容哈希、发布日期、生效时间、修订摘要、替代关系、状态。
-- **LegalAcceptance**：Member、文档版本、接受类型、时间、locale、jurisdiction、接受流程版本和最小必要审计元数据。
+- **LegalAcceptance**：Account、文档版本、接受类型、时间、locale、jurisdiction、接受流程版本和最小必要审计元数据；注册期可在 Member 激活前记录，激活后沿用同一 Account。
 - **ConsentRecord**：可选、可撤回的独立 consent；不得与合同接受混用。
 - **PrivacyRequest**：数据访问、更正、导出、删除、限制处理或投诉请求；有身份验证、处理人、期限、状态和结果。
 - **RetentionRule**：数据类别、保留期限、法律保留例外、清理策略及策略版本。
@@ -101,8 +101,8 @@ Transaction 状态：
 - Accepted → InProgress / Cancelled / Expired
 - InProgress → CompletionPending / Cancelled / Disputed / Expired
 - CompletionPending → Completed / InProgress / Disputed
-- Disputed → InProgress / CompletionPending / Completed / Cancelled（必须由有权限的案件处理流程明确恢复，不得由用户绕过）
-- Completed / Declined / Cancelled / Expired 为终态；如需重新交易，应创建新 Transaction。
+- Disputed → InProgress / CompletionPending / Completed / Cancelled（必须由有权限的案件处理流程明确恢复，不得由用户绕过）。Completed 仅可在可配置的完成后争议窗口内由案件流程转入 Disputed。
+- Declined / Cancelled / Expired 为终态；Completed 在争议窗口结束后成为终态。如需重新交易，应创建新 Transaction。
 
 完成规则：
 - 一方提交完成声明后进入 CompletionPending。
