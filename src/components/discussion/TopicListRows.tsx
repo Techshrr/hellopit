@@ -72,6 +72,11 @@ export function TopicListRows({
         >
           <div className="min-w-0 flex-1 space-y-1">
             <h2 className="flex flex-wrap items-center gap-1.5 truncate text-sm font-medium text-neutral-900 dark:text-neutral-100">
+              {item.isPinned ? (
+                <span className="shrink-0 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium text-sky-800 dark:bg-sky-900/60 dark:text-sky-200">
+                  置顶
+                </span>
+              ) : null}
               {item.trade ? (
                 <span
                   className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${

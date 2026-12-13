@@ -51,10 +51,14 @@ export {
 export type { AuthenticatedContext, PublicSessionUser, SessionInfo } from "./session-store";
 export {
   applyAutomaticTrustLevel,
+  assertAccountNotMuted,
   clearManualTrustLevelOverride,
+  getAccountModerationProfile,
   getAccountTrustLevelOverview,
   listAccountsForTrustEvaluation,
+  setAccountMuteUntil,
   setManualTrustLevelOverride,
+  type AccountModerationProfile,
   type AccountTrustLevelOverview,
   type ApplyAutomaticTrustLevelResult,
   type TrustEvaluationAccountItem,

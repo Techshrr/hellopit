@@ -1,0 +1,552 @@
+import { and, desc, eq, inArray } from "drizzle-orm";
+import {
+  getReplyModerationMeta,
+  getTopicModerationMeta,
+  moveTopicNodeSafely,
+  setTopicModerationFlags,
+} from "@/modules/discussion";
+import {
+  getAccountModerationProfile,
+  getPublicAuthorsByIds,
+  setAccountMuteUntil,
+} from "@/modules/identity";
+import { getNodeBySlug } from "@/modules/taxonomy";
+import { systemClock } from "@/shared/clock";
+import type { Database } from "@/shared/db";
+import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import { ModerationError } from "./errors";
+import {
+  assertAdminRole,
+  assertCanModerateAccount,
+  assertCanModerateNode,
+  assertStaffRole,
+  getModeratorNodeScopes,
+  type ModerationActor,
+} from "./permissions";
+import { moderationLogs, nodeModerators, reports } from "./schema";
+
+export interface PublicReportItem {
+  publicId: string;
+  targetType: string;
+  targetPublicId: string;
+  nodeId: number | null;
+  reason: string;
+  status: string;
+  resolutionNote: string;
+  reporterUsername: string | null;
+  reporterDisplayName: string;
+  createdAt: string;
+  handledAt: string | null;
+}
+
+export interface PublicModerationLogItem {
+  publicId: string;
+  actorRole: string;
+  actorUsername: string | null;
+  actorDisplayName: string;
+  action: string;
+  targetType: string;
+  targetPublicId: string;
+  nodeId: number | null;
+  beforeState: string;
+  afterState: string;
+  reason: string;
+  createdAt: string;
+}
+
+export async function appendModerationLog(
+  db: Pick<Database, "insert">,
+  input: {
+    actorAccountId: number;
+    actorRole: "moderator" | "admin";
+    action: string;
+    targetType: "topic" | "reply" | "account" | "report" | "node";
+    targetPublicId: string;
+    nodeId?: number | null;
+    beforeState?: string;
+    afterState?: string;
+    reason: string;
+    now?: Date;
+  }
+): Promise<string> {
+  const now = input.now ?? systemClock.now();
+  return withPublicIdCollisionRetry(async (publicId) => {
+    await db.insert(moderationLogs).values({
+      publicId,
+      actorAccountId: input.actorAccountId,
+      actorRole: input.actorRole,
+      action: input.action,
+      targetType: input.targetType,
+      targetPublicId: input.targetPublicId,
+      nodeId: input.nodeId ?? null,
+      beforeState: input.beforeState ?? "",
+      afterState: input.afterState ?? "",
+      reason: input.reason.trim(),
+      createdAt: now,
+    });
+    return publicId;
+  });
+}
+
+/**
+ * 任何已激活 Member 提交举报（支持 Topic、Reply 与 Trade Topic）。
+ */
+export async function createReport(
+  db: Database,
+  input: {
+    reporterAccountId: number;
+    targetType: "topic" | "reply";
+    targetPublicId: string;
+    reason: string;
+    now?: Date;
+  }
+): Promise<{ publicId: string; status: string }> {
+  const reason = input.reason.trim();
+  if (reason.length < 2 || reason.length > 500) {
+    throw new ModerationError("INVALID_REASON", 400, "举报原因需在 2 到 500 字符之间");
+  }
+
+  const now = input.now ?? systemClock.now();
+  let nodeId: number | null = null;
+
+  if (input.targetType === "topic") {
+    const meta = await getTopicModerationMeta(db, input.targetPublicId);
+    if (!meta || meta.status === "purged") {
+      throw new ModerationError("TARGET_NOT_FOUND", 404, "被举报的 Topic 不存在");
+    }
+    nodeId = meta.nodeId;
+  } else {
+    const meta = await getReplyModerationMeta(db, input.targetPublicId);
+    if (!meta || meta.status === "purged") {
+      throw new ModerationError("TARGET_NOT_FOUND", 404, "被举报的回复不存在");
+    }
+    nodeId = meta.nodeId;
+  }
+
+  return withPublicIdCollisionRetry(async (publicId) => {
+    await db.insert(reports).values({
+      publicId,
+      reporterAccountId: input.reporterAccountId,
+      targetType: input.targetType,
+      targetPublicId: input.targetPublicId,
+      nodeId,
+      reason,
+      status: "pending",
+      createdAt: now,
+      updatedAt: now,
+    });
+    return { publicId, status: "pending" };
+  });
+}
+
+export async function listReports(
+  db: Database,
+  actor: ModerationActor,
+  options: { status?: "pending" | "resolved" | "dismissed"; limit?: number } = {}
+): Promise<PublicReportItem[]> {
+  const staffRole = assertStaffRole(actor);
+  const limit = Math.min(100, Math.max(1, options.limit ?? 50));
+
+  const conditions = [];
+  if (options.status) {
+    conditions.push(eq(reports.status, options.status));
+  }
+
+  if (staffRole === "moderator") {
+    const scopes = await getModeratorNodeScopes(db, actor.accountId);
+    if (scopes !== null) {
+      conditions.push(inArray(reports.nodeId, scopes));
+    }
+  }
+
+  const rows = await db
+    .select()
+    .from(reports)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(desc(reports.createdAt), desc(reports.id))
+    .limit(limit);
+
+  const reporterIds = Array.from(new Set(rows.map((r) => r.reporterAccountId)));
+  const authorMap =
+    reporterIds.length > 0 ? await getPublicAuthorsByIds(db, reporterIds) : new Map();
+
+  return rows.map((row) => {
+    const reporter = authorMap.get(row.reporterAccountId);
+    return {
+      publicId: row.publicId,
+      targetType: row.targetType,
+      targetPublicId: row.targetPublicId,
+      nodeId: row.nodeId,
+      reason: row.reason,
+      status: row.status,
+      resolutionNote: row.resolutionNote,
+      reporterUsername: reporter?.username ?? null,
+      reporterDisplayName: reporter?.displayName ?? "已注销用户",
+      createdAt: row.createdAt.toISOString(),
+      handledAt: row.handledAt ? row.handledAt.toISOString() : null,
+    };
+  });
+}
+
+export async function resolveReport(
+  db: Database,
+  actor: ModerationActor,
+  input: {
+    reportPublicId: string;
+    resolutionStatus: "resolved" | "dismissed";
+    note: string;
+    now?: Date;
+  }
+): Promise<{ publicId: string; status: string }> {
+  const now = input.now ?? systemClock.now();
+  const note = input.note.trim();
+  if (note.length === 0) {
+    throw new ModerationError("INVALID_REASON", 400, "处理举报必须填写审核结论");
+  }
+
+  const existing = await db
+    .select()
+    .from(reports)
+    .where(eq(reports.publicId, input.reportPublicId))
+    .limit(1);
+  const report = existing[0];
+  if (!report) {
+    throw new ModerationError("REPORT_NOT_FOUND", 404, "举报记录不存在");
+  }
+
+  const staffRole =
+    report.nodeId !== null
+      ? await assertCanModerateNode(db, actor, report.nodeId)
+      : assertStaffRole(actor);
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(reports)
+      .set({
+        status: input.resolutionStatus,
+        handledByAccountId: actor.accountId,
+        resolutionNote: note,
+        handledAt: now,
+        updatedAt: now,
+      })
+      .where(eq(reports.id, report.id));
+
+    await appendModerationLog(tx, {
+      actorAccountId: actor.accountId,
+      actorRole: staffRole,
+      action: `report_${input.resolutionStatus}`,
+      targetType: "report",
+      targetPublicId: report.publicId,
+      nodeId: report.nodeId,
+      beforeState: report.status,
+      afterState: input.resolutionStatus,
+      reason: note,
+      now,
+    });
+  });
+
+  return { publicId: report.publicId, status: input.resolutionStatus };
+}
+
+export type TopicFlagModerationAction =
+  | "pin"
+  | "unpin"
+  | "sink"
+  | "unsink"
+  | "lock"
+  | "unlock";
+
+export async function moderateTopicFlag(
+  db: Database,
+  actor: ModerationActor,
+  input: {
+    topicPublicId: string;
+    action: TopicFlagModerationAction;
+    reason: string;
+    now?: Date;
+  }
+): Promise<{ ok: true; action: TopicFlagModerationAction }> {
+  const reason = input.reason.trim();
+  if (!reason) {
+    throw new ModerationError("INVALID_REASON", 400, "治理操作必须填写理由");
+  }
+
+  const meta = await getTopicModerationMeta(db, input.topicPublicId);
+  if (!meta || meta.status === "purged") {
+    throw new ModerationError("TOPIC_NOT_FOUND", 404, "Topic 不存在");
+  }
+
+  const staffRole = await assertCanModerateNode(db, actor, meta.nodeId);
+  const now = input.now ?? systemClock.now();
+
+  const patch =
+    input.action === "pin"
+      ? { isPinned: true }
+      : input.action === "unpin"
+        ? { isPinned: false }
+        : input.action === "sink"
+          ? { isSunk: true }
+          : input.action === "unsink"
+            ? { isSunk: false }
+            : input.action === "lock"
+              ? { isLocked: true }
+              : { isLocked: false };
+
+  const updated = await setTopicModerationFlags(db, {
+    topicPublicId: input.topicPublicId,
+    ...patch,
+    now,
+  });
+
+  await appendModerationLog(db, {
+    actorAccountId: actor.accountId,
+    actorRole: staffRole,
+    action: `topic_${input.action}`,
+    targetType: "topic",
+    targetPublicId: input.topicPublicId,
+    nodeId: updated.nodeId,
+    beforeState: JSON.stringify(updated.before),
+    afterState: JSON.stringify(updated.after),
+    reason,
+    now,
+  });
+
+  return { ok: true, action: input.action };
+}
+
+/**
+ * 移动 Topic 到其他 Node：
+ * 校验操作者在源 Node 与目标 Node 均有权；调用 Discussion.moveTopicNodeSafely 严格保持普通贴/Trade Topic 元数据不变量。
+ */
+export async function moderateMoveTopicNode(
+  db: Database,
+  actor: ModerationActor,
+  input: {
+    topicPublicId: string;
+    targetNodeSlug: string;
+    reason: string;
+    now?: Date;
+  }
+): Promise<{
+  topicPublicId: string;
+  previousNodeId: number;
+  targetNodeId: number;
+  topicType: string;
+}> {
+  const reason = input.reason.trim();
+  if (!reason) {
+    throw new ModerationError("INVALID_REASON", 400, "移动节点必须填写原因");
+  }
+
+  const [meta, targetNode] = await Promise.all([
+    getTopicModerationMeta(db, input.topicPublicId),
+    getNodeBySlug(db, input.targetNodeSlug),
+  ]);
+  if (!meta || meta.status === "purged") {
+    throw new ModerationError("TOPIC_NOT_FOUND", 404, "Topic 不存在");
+  }
+  if (!targetNode) {
+    throw new ModerationError("NODE_NOT_FOUND", 404, "目标 Node 不存在或尚未启用");
+  }
+
+  const staffRole = await assertCanModerateNode(db, actor, meta.nodeId);
+  await assertCanModerateNode(db, actor, targetNode.id);
+
+  const now = input.now ?? systemClock.now();
+  const moved = await moveTopicNodeSafely(db, {
+    topicPublicId: input.topicPublicId,
+    targetNodeId: targetNode.id,
+    now,
+  });
+
+  await appendModerationLog(db, {
+    actorAccountId: actor.accountId,
+    actorRole: staffRole,
+    action: "topic_move_node",
+    targetType: "topic",
+    targetPublicId: input.topicPublicId,
+    nodeId: targetNode.id,
+    beforeState: `node:${moved.previousNodeId}`,
+    afterState: `node:${moved.targetNodeId}`,
+    reason,
+    now,
+  });
+
+  return {
+    topicPublicId: moved.topicPublicId,
+    previousNodeId: moved.previousNodeId,
+    targetNodeId: moved.targetNodeId,
+    topicType: moved.topicType,
+  };
+}
+
+export async function moderateMuteAccount(
+  db: Database,
+  actor: ModerationActor,
+  input: {
+    targetAccountPublicId: string;
+    durationHours: number;
+    reason: string;
+    now?: Date;
+  }
+): Promise<{ targetPublicId: string; mutedUntil: string | null }> {
+  const reason = input.reason.trim();
+  if (!reason) {
+    throw new ModerationError("INVALID_REASON", 400, "禁言操作必须填写理由");
+  }
+  if (!Number.isFinite(input.durationHours) || input.durationHours < 0 || input.durationHours > 24 * 365) {
+    throw new ModerationError("INVALID_DURATION", 400, "禁言时长不合法");
+  }
+
+  const target = await getAccountModerationProfile(db, input.targetAccountPublicId);
+  if (!target) {
+    throw new ModerationError("ACCOUNT_NOT_FOUND", 404, "目标账户不存在");
+  }
+
+  const staffRole = assertCanModerateAccount(actor, target.role, target.accountId);
+  const now = input.now ?? systemClock.now();
+  const nextMutedUntil =
+    input.durationHours === 0
+      ? null
+      : new Date(now.getTime() + Math.round(input.durationHours * 3600 * 1000));
+
+  const updated = await setAccountMuteUntil(db, {
+    accountId: target.accountId,
+    mutedUntil: nextMutedUntil,
+    now,
+  });
+
+  await appendModerationLog(db, {
+    actorAccountId: actor.accountId,
+    actorRole: staffRole,
+    action: input.durationHours === 0 ? "account_unmute" : "account_mute",
+    targetType: "account",
+    targetPublicId: target.publicId,
+    beforeState: updated.previousMutedUntil ? updated.previousMutedUntil.toISOString() : "none",
+    afterState: updated.mutedUntil ? updated.mutedUntil.toISOString() : "none",
+    reason,
+    now,
+  });
+
+  return {
+    targetPublicId: target.publicId,
+    mutedUntil: updated.mutedUntil ? updated.mutedUntil.toISOString() : null,
+  };
+}
+
+export async function assignNodeModerator(
+  db: Database,
+  actor: ModerationActor,
+  input: {
+    targetAccountPublicId: string;
+    nodeSlug: string;
+    revoke?: boolean;
+    reason: string;
+    now?: Date;
+  }
+): Promise<{ ok: true }> {
+  assertAdminRole(actor);
+  const [target, node] = await Promise.all([
+    getAccountModerationProfile(db, input.targetAccountPublicId),
+    getNodeBySlug(db, input.nodeSlug),
+  ]);
+  if (!target) {
+    throw new ModerationError("ACCOUNT_NOT_FOUND", 404, "目标账户不存在");
+  }
+  if (!node) {
+    throw new ModerationError("NODE_NOT_FOUND", 404, "目标 Node 不存在");
+  }
+
+  const now = input.now ?? systemClock.now();
+  if (input.revoke) {
+    await db
+      .delete(nodeModerators)
+      .where(
+        and(
+          eq(nodeModerators.accountId, target.accountId),
+          eq(nodeModerators.nodeId, node.id)
+        )
+      );
+  } else {
+    await db
+      .insert(nodeModerators)
+      .values({
+        accountId: target.accountId,
+        nodeId: node.id,
+        grantedByAccountId: actor.accountId,
+        createdAt: now,
+      })
+      .onConflictDoNothing({
+        target: [nodeModerators.accountId, nodeModerators.nodeId],
+      });
+  }
+
+  await appendModerationLog(db, {
+    actorAccountId: actor.accountId,
+    actorRole: "admin",
+    action: input.revoke ? "node_moderator_revoke" : "node_moderator_grant",
+    targetType: "account",
+    targetPublicId: target.publicId,
+    nodeId: node.id,
+    beforeState: input.revoke ? node.slug : "",
+    afterState: input.revoke ? "" : node.slug,
+    reason: input.reason,
+    now,
+  });
+
+  return { ok: true };
+}
+
+export async function listModerationLogs(
+  db: Database,
+  actor: ModerationActor,
+  options: {
+    targetType?: string;
+    targetPublicId?: string;
+    action?: string;
+    limit?: number;
+  } = {}
+): Promise<PublicModerationLogItem[]> {
+  assertStaffRole(actor);
+  const limit = Math.min(100, Math.max(1, options.limit ?? 50));
+
+  const conditions = [];
+  if (options.targetType?.trim()) {
+    conditions.push(eq(moderationLogs.targetType, options.targetType.trim()));
+  }
+  if (options.targetPublicId?.trim()) {
+    conditions.push(eq(moderationLogs.targetPublicId, options.targetPublicId.trim()));
+  }
+  if (options.action?.trim()) {
+    conditions.push(eq(moderationLogs.action, options.action.trim()));
+  }
+
+  const rows = await db
+    .select()
+    .from(moderationLogs)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(desc(moderationLogs.createdAt), desc(moderationLogs.id))
+    .limit(limit);
+
+  const actorIds = Array.from(new Set(rows.map((r) => r.actorAccountId)));
+  const authorMap =
+    actorIds.length > 0 ? await getPublicAuthorsByIds(db, actorIds) : new Map();
+
+  return rows.map((row) => {
+    const act = authorMap.get(row.actorAccountId);
+    return {
+      publicId: row.publicId,
+      actorRole: row.actorRole,
+      actorUsername: act?.username ?? null,
+      actorDisplayName: act?.displayName ?? "系统管理员",
+      action: row.action,
+      targetType: row.targetType,
+      targetPublicId: row.targetPublicId,
+      nodeId: row.nodeId,
+      beforeState: row.beforeState,
+      afterState: row.afterState,
+      reason: row.reason,
+      createdAt: row.createdAt.toISOString(),
+    };
+  });
+}

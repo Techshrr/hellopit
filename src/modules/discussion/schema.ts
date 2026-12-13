@@ -24,6 +24,7 @@ export const topics = pgTable(
     topicType: varchar("topic_type", { length: 16 }).notNull().default("discussion"),
     status: varchar("status", { length: 24 }).notNull().default("active"),
     isLocked: boolean("is_locked").notNull().default(false),
+    isPinned: boolean("is_pinned").notNull().default(false),
     isSunk: boolean("is_sunk").notNull().default(false),
     maxFloor: integer("max_floor").notNull().default(0),
     replyCount: integer("reply_count").notNull().default(0),
