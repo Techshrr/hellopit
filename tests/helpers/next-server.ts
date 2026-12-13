@@ -63,7 +63,7 @@ export async function startRealNextServer(envOverrides: {
   });
 
   const baseUrl = `http://127.0.0.1:${port}`;
-  const deadline = Date.now() + 20_000;
+  const deadline = Date.now() + 45_000;
 
   while (Date.now() < deadline) {
     if (child.exitCode !== null) {

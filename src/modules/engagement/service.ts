@@ -6,6 +6,7 @@ import {
 } from "@/modules/discussion";
 import { systemClock, type Clock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
+import { enqueueOutboxEvent } from "@/shared/outbox";
 import { EngagementError } from "./errors";
 import { loadCreditPolicy, type CreditPolicyConfig } from "./policy";
 import { creditLedger, dailyCheckins, upvotes } from "./schema";
@@ -242,6 +243,21 @@ export async function toggleUpvote(
       target.internalId,
       1
     );
+
+    await enqueueOutboxEvent(tx, {
+      eventType: "notification.upvote_received",
+      idempotencyKey: `upvote_notify:${upvoteRow.id}`,
+      payload: {
+        targetType: input.targetType,
+        targetPublicId: input.targetPublicId,
+        topicPublicId: target.topicPublicId,
+        floor: target.floor,
+        recipientAccountId: target.authorAccountId,
+        voterAccountId: input.voterAccountId,
+        titleExcerpt: target.titleExcerpt,
+      },
+      clock,
+    });
 
     return {
       upvoted: true,

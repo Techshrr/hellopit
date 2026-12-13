@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { DailyCheckinCard } from "@/components/engagement/DailyCheckinCard";
+import { NotificationBell } from "@/components/notification/NotificationBell";
 import type { PublicSessionUser } from "@/modules/identity";
 import type { PublicNode, PublicTab } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
@@ -51,6 +52,7 @@ export function SiteShell({
             <ThemeToggle />
             {viewer ? (
               <>
+                <NotificationBell />
                 <Link
                   href="/new"
                   className="rounded bg-neutral-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"

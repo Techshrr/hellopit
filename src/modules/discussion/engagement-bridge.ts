@@ -7,6 +7,9 @@ export interface UpvoteTargetMeta {
   authorAccountId: number;
   status: string;
   upvoteCount: number;
+  topicPublicId: string;
+  floor: number | null;
+  titleExcerpt: string;
 }
 
 /**
@@ -24,11 +27,14 @@ export async function getUpvoteTargetMeta(
         authorAccountId: topics.authorAccountId,
         status: topics.status,
         upvoteCount: topics.upvoteCount,
+        topicPublicId: topics.publicId,
+        titleExcerpt: topics.title,
       })
       .from(topics)
       .where(and(eq(topics.publicId, publicId), eq(topics.status, "active")))
       .limit(1);
-    return rows[0] ?? null;
+    const row = rows[0];
+    return row ? { ...row, floor: null } : null;
   }
 
   const rows = await db
@@ -37,8 +43,12 @@ export async function getUpvoteTargetMeta(
       authorAccountId: replies.authorAccountId,
       status: replies.status,
       upvoteCount: replies.upvoteCount,
+      topicPublicId: topics.publicId,
+      floor: replies.floor,
+      titleExcerpt: topics.title,
     })
     .from(replies)
+    .innerJoin(topics, eq(replies.topicId, topics.id))
     .where(and(eq(replies.publicId, publicId), eq(replies.status, "active")))
     .limit(1);
   return rows[0] ?? null;
