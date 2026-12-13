@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from "r
 import { UpvoteButton } from "@/components/engagement/UpvoteButton";
 import { ImageUploadZone, type UploadedImageInfo } from "@/components/media/ImageUploadZone";
 import type { PublicReplyItem } from "@/modules/discussion";
+import type { NotificationStreamSignal } from "@/modules/notification";
 import { AppendTimeline } from "./TopicAuthorControls";
 
 export interface TopicThreadClientProps {
@@ -50,6 +51,44 @@ export function TopicThreadClient({
   const [uploadedAssetIds, setUploadedAssetIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingNewReplyCount, setPendingNewReplyCount] = useState(0);
+
+  // 克制的 SSE 新回复提示：仅展示「有 N 条新回复，点击加载」，绝不自动插入打断阅读或抢占滚动
+  useEffect(() => {
+    if (!canReply) return;
+    const es = new EventSource(
+      `/api/v1/notifications/stream?topicPublicId=${encodeURIComponent(topicPublicId)}`
+    );
+    const onTopicReply = (evt: MessageEvent) => {
+      try {
+        const signal = JSON.parse(String(evt.data)) as NotificationStreamSignal;
+        if (signal.topicPublicId === topicPublicId) {
+          setPendingNewReplyCount((prev) => prev + 1);
+        }
+      } catch {
+        // ignore
+      }
+    };
+    es.addEventListener("topic_reply", onTopicReply as EventListener);
+    return () => {
+      es.removeEventListener("topic_reply", onTopicReply as EventListener);
+      es.close();
+    };
+  }, [canReply, topicPublicId]);
+
+  async function handleLoadNewReplies() {
+    setPendingNewReplyCount(0);
+    const res = await fetch(
+      `/api/v1/topics/${encodeURIComponent(topicPublicId)}/replies?page=${page}&pageSize=${pageSize}`
+    );
+    if (res.ok) {
+      const json = (await res.json()) as { items: PublicReplyItem[] };
+      if (Array.isArray(json.items)) {
+        setReplies(json.items);
+      }
+    }
+    router.refresh();
+  }
 
   // 跨页楼层锚点精准解析（#reply-<floor>）
   useEffect(() => {
@@ -320,6 +359,18 @@ export function TopicThreadClient({
             </div>
           ) : null}
         </header>
+
+        {pendingNewReplyCount > 0 ? (
+          <div className="border-b border-sky-200 bg-sky-50 px-4 py-2 text-xs text-sky-800 dark:border-sky-900/50 dark:bg-sky-950/40 dark:text-sky-200">
+            <button
+              type="button"
+              onClick={() => void handleLoadNewReplies()}
+              className="font-medium underline hover:opacity-80"
+            >
+              {`有 ${pendingNewReplyCount} 条新回复，点击加载`}
+            </button>
+          </div>
+        ) : null}
 
         {replies.length === 0 ? (
           <div className="px-3 py-6 text-center text-xs text-neutral-500 dark:text-neutral-400">

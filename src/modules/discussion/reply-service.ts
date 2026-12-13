@@ -3,6 +3,7 @@ import { getPublicAuthorsByIds, type PublicAuthorSummary } from "@/modules/ident
 import { markMediaAssetsReferenced } from "@/modules/media";
 import { systemClock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
+import { enqueueOutboxEvent } from "@/shared/outbox";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { DiscussionError } from "./errors";
 import { listAppendsByTargets, type PublicAppendItem } from "./lifecycle-service";
@@ -201,6 +202,22 @@ export async function createReply(
           targetId: replyRow.id,
         });
       }
+
+      await enqueueOutboxEvent(tx, {
+        eventType: "notification.reply_created",
+        idempotencyKey: `reply_notify:${replyRow.publicId}`,
+        payload: {
+          topicId: topic.id,
+          topicPublicId: topic.publicId,
+          topicTitle: topic.title,
+          topicAuthorAccountId: topic.authorAccountId,
+          replyPublicId: replyRow.publicId,
+          floor: replyRow.floor,
+          replyAuthorAccountId: input.authorAccountId,
+          bodyMarkdown,
+        },
+        clock,
+      });
 
       return { replyRow, bumped };
     });
