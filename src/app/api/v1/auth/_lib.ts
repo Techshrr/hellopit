@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { ZodError, type z } from "zod";
-import { getIdentityDeps, getSessionContext, IdentityError, type AuthenticatedContext } from "@/modules/identity";
+import {
+  getIdentityDeps,
+  IdentityError,
+  resolveViewerAccess,
+  type AuthenticatedContext,
+} from "@/modules/identity";
+import { zhCN } from "@/shared/copy/zh-CN";
 import { getEnv } from "@/shared/env";
 import {
   clearSessionCookie,
@@ -31,8 +37,8 @@ export async function requireAuthenticatedSession(
   request: Request
 ): Promise<{ auth: AuthenticatedContext } | { response: NextResponse }> {
   const rawToken = readSessionTokenFromRequest(request);
-  const auth = await getSessionContext(getIdentityDeps(), rawToken);
-  if (!auth) {
+  const access = await resolveViewerAccess(getIdentityDeps(), rawToken);
+  if (access.state === "anonymous") {
     const res = jsonNoStore(
       { error: { code: "UNAUTHORIZED", message: "请先登录后再操作" } },
       { status: 401 }
@@ -42,7 +48,43 @@ export async function requireAuthenticatedSession(
     }
     return { response: res };
   }
-  return { auth };
+  return { auth: access.auth };
+}
+
+/**
+ * 正式 Member 守卫：未登录返回 401，未验证邮箱返回 403 EMAIL_NOT_VERIFIED。
+ */
+export async function requireVerifiedMember(
+  request: Request
+): Promise<{ auth: AuthenticatedContext } | { response: NextResponse }> {
+  const rawToken = readSessionTokenFromRequest(request);
+  const access = await resolveViewerAccess(getIdentityDeps(), rawToken);
+  if (access.state === "anonymous") {
+    const res = jsonNoStore(
+      { error: { code: "UNAUTHORIZED", message: "请先登录后再操作" } },
+      { status: 401 }
+    );
+    if (rawToken) {
+      clearSessionCookie(res);
+    }
+    return { response: res };
+  }
+
+  if (access.state === "unverified") {
+    return {
+      response: jsonNoStore(
+        {
+          error: {
+            code: "EMAIL_NOT_VERIFIED",
+            message: zhCN.errors.emailNotVerified,
+          },
+        },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return { auth: access.auth };
 }
 
 export async function parseJsonBody<T>(

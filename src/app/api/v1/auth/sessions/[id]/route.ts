@@ -3,7 +3,7 @@ import { clearSessionCookie, jsonNoStore } from "@/shared/security";
 import {
   enforceCsrf,
   handleAuthRouteError,
-  requireAuthenticatedSession,
+  requireVerifiedMember,
 } from "../../_lib";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export async function DELETE(
   if (csrfError) return csrfError;
 
   try {
-    const authRes = await requireAuthenticatedSession(request);
+    const authRes = await requireVerifiedMember(request);
     if ("response" in authRes) return authRes.response;
 
     const { id } = await context.params;

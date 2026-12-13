@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { getNodeBySlug, listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
@@ -40,9 +41,10 @@ export default async function NodePage({ params }: NodePageProps) {
   const decodedSlug = decodeURIComponent(slug);
   const db = getDb();
 
-  const [tabs, node] = await Promise.all([
+  const [tabs, node, viewer] = await Promise.all([
     listActiveTabs(db),
     getNodeBySlug(db, decodedSlug),
+    getVerifiedPublicViewer(),
   ]);
 
   if (!node) {
@@ -52,7 +54,13 @@ export default async function NodePage({ params }: NodePageProps) {
   const tabNodes = await listActiveNodes(db, { tabSlug: node.tabSlug });
 
   return (
-    <SiteShell tabs={tabs} nodes={tabNodes} activeTabSlug={node.tabSlug} activeNodeSlug={node.slug}>
+    <SiteShell
+      tabs={tabs}
+      nodes={tabNodes}
+      activeTabSlug={node.tabSlug}
+      activeNodeSlug={node.slug}
+      viewer={viewer}
+    >
       <section className="rounded border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
         <header className="border-b border-neutral-200 px-3 py-3 dark:border-neutral-800">
           <div className="flex flex-wrap items-center justify-between gap-2">
