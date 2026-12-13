@@ -61,18 +61,36 @@ function toPublicReplyItem(
     deleted: true,
   };
 
-  if (row.status === "withdrawn") {
+  if (row.status === "withdrawn" || row.status === "hidden" || row.status === "purged") {
+    const bodyHtml =
+      row.status === "withdrawn"
+        ? '<p class="hp-withdrawn">该楼层内容已被作者撤回</p>'
+        : row.status === "hidden"
+          ? '<p class="hp-hidden">该楼层因违规已被隐藏。</p>'
+          : '<p class="hp-purged">该楼层内容已依法清除。</p>';
+    const safeAuthor =
+      row.status === "purged"
+        ? {
+            accountId: 0,
+            publicId: "purged000000",
+            username: null,
+            displayName: "已清除",
+            trustLevel: 0,
+            deleted: true,
+          }
+        : author;
+
     return {
       publicId: row.publicId,
       floor: row.floor,
       status: row.status,
       upvoteCount: row.upvoteCount,
       bodyMarkdown: "",
-      bodyHtml: '<p class="hp-withdrawn">该楼层内容已被作者撤回</p>',
+      bodyHtml,
       editedAt: row.editedAt ? row.editedAt.toISOString() : null,
       withdrawnAt: row.withdrawnAt ? row.withdrawnAt.toISOString() : null,
       createdAt: row.createdAt.toISOString(),
-      author,
+      author: safeAuthor,
       appends: [],
     };
   }
@@ -281,23 +299,19 @@ export async function listTopicReplies(
   const rows = await db
     .select()
     .from(replies)
-    .where(
-      and(
-        eq(replies.topicId, topic.id),
-        ne(replies.status, "hidden"),
-        ne(replies.status, "purged")
-      )
-    )
+    .where(eq(replies.topicId, topic.id))
     .orderBy(asc(replies.floor))
     .limit(pageSize)
     .offset((page - 1) * pageSize);
 
+  const visibleAuthorIds = rows
+    .filter((r) => r.status !== "purged")
+    .map((r) => r.authorAccountId);
   const activeReplyIds = rows.filter((r) => r.status === "active").map((r) => r.id);
   const [authorMap, appendsMap] = await Promise.all([
-    getPublicAuthorsByIds(
-      db,
-      rows.map((r) => r.authorAccountId)
-    ),
+    visibleAuthorIds.length > 0
+      ? getPublicAuthorsByIds(db, visibleAuthorIds)
+      : Promise.resolve(new Map<number, PublicAuthorSummary>()),
     listAppendsByTargets(db, "reply", activeReplyIds),
   ]);
 
@@ -338,14 +352,7 @@ export async function getReplyByFloor(
   const rows = await db
     .select()
     .from(replies)
-    .where(
-      and(
-        eq(replies.topicId, topic.id),
-        eq(replies.floor, input.floor),
-        ne(replies.status, "hidden"),
-        ne(replies.status, "purged")
-      )
-    )
+    .where(and(eq(replies.topicId, topic.id), eq(replies.floor, input.floor)))
     .limit(1);
 
   const row = rows[0];
@@ -354,7 +361,9 @@ export async function getReplyByFloor(
   }
 
   const [authorMap, appendsMap] = await Promise.all([
-    getPublicAuthorsByIds(db, [row.authorAccountId]),
+    row.status === "purged"
+      ? Promise.resolve(new Map<number, PublicAuthorSummary>())
+      : getPublicAuthorsByIds(db, [row.authorAccountId]),
     row.status === "active"
       ? listAppendsByTargets(db, "reply", [row.id])
       : Promise.resolve(new Map<number, PublicAppendItem[]>()),

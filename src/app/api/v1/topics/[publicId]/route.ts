@@ -32,7 +32,13 @@ export async function GET(
     ? await resolveViewerAccess(getIdentityDeps(), rawToken)
     : ({ state: "anonymous" } as const);
   const viewer =
-    access.state === "verified" ? { trustLevel: access.auth.user.trustLevel } : null;
+    access.state === "verified"
+      ? {
+          accountId: access.auth.accountId,
+          role: access.auth.user.role,
+          trustLevel: access.auth.user.trustLevel,
+        }
+      : null;
 
   const topic = await getPublicTopicByPublicId(getDb(), decodeURIComponent(publicId), viewer);
   if (!topic) {

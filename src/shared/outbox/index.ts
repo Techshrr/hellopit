@@ -207,4 +207,24 @@ export async function listDeadLetterOutboxEvents(
     .limit(limit);
 }
 
+/**
+ * 供法定/隐私物理清除脱敏 Outbox 历史或待发载荷中关联目标的敏感正文，绝不留存原文。
+ */
+export async function redactOutboxPayloadsForTarget(
+  db: Pick<Database, "update">,
+  targetPublicId: string
+): Promise<number> {
+  const updated = await db
+    .update(outboxEvents)
+    .set({
+      payload: { redacted: true, targetPublicId },
+    })
+    .where(
+      sql`${outboxEvents.payload}->>'topicPublicId' = ${targetPublicId} OR ${outboxEvents.payload}->>'replyPublicId' = ${targetPublicId} OR ${outboxEvents.payload}->>'targetPublicId' = ${targetPublicId}`
+    )
+    .returning({ id: outboxEvents.id });
+
+  return updated.length;
+}
+
 export * from "./schema";

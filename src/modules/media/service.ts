@@ -229,3 +229,46 @@ export async function cleanupOrphanMediaAssets(
     deleted: deletedCount,
   };
 }
+
+/**
+ * 供法定/隐私物理清除调用：删除关联目标在对象存储中的真实文件与数据库记录。
+ */
+export async function purgeMediaAssetsByTarget(
+  deps: Pick<MediaDeps, "db" | "objectStorageAdapter">,
+  input: { targetType: "topic" | "reply"; targetId: number }
+): Promise<{ deletedCount: number; deletedKeys: string[] }> {
+  const rows = await deps.db
+    .select({
+      id: mediaAssets.id,
+      storageKey: mediaAssets.storageKey,
+    })
+    .from(mediaAssets)
+    .where(
+      and(
+        eq(mediaAssets.referencedByType, input.targetType),
+        eq(mediaAssets.referencedById, input.targetId)
+      )
+    );
+
+  const deletedKeys: string[] = [];
+  for (const row of rows) {
+    await deps.objectStorageAdapter.deleteObject(row.storageKey);
+    deletedKeys.push(row.storageKey);
+  }
+
+  if (rows.length > 0) {
+    await deps.db
+      .delete(mediaAssets)
+      .where(
+        and(
+          eq(mediaAssets.referencedByType, input.targetType),
+          eq(mediaAssets.referencedById, input.targetId)
+        )
+      );
+  }
+
+  return {
+    deletedCount: deletedKeys.length,
+    deletedKeys,
+  };
+}

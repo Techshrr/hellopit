@@ -13,6 +13,7 @@ export {
   cleanupOrphanMediaAssets,
   listMediaAssetsByPublicIds,
   markMediaAssetsReferenced,
+  purgeMediaAssetsByTarget,
   uploadImageAsset,
   type MediaDeps,
   type PublicMediaAsset,

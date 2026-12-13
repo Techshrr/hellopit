@@ -43,6 +43,10 @@ export { getDiscussionDeps } from "./runtime";
 export {
   getReplyModerationMeta,
   getTopicModerationMeta,
+  hideReplyForModeration,
+  hideTopicForModeration,
+  purgeReplyInDatabase,
+  purgeTopicInDatabase,
   setTopicModerationFlags,
   type ReplyModerationMeta,
   type TopicModerationMeta,

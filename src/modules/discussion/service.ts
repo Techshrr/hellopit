@@ -475,7 +475,7 @@ export async function listPublicTopicsByIds(
 export async function getPublicTopicByPublicId(
   db: Database,
   publicId: string,
-  viewer: { trustLevel: number } | null = null
+  viewer: { accountId?: number; role?: string; trustLevel: number } | null = null
 ): Promise<TopicDetail | null> {
   const rows = await db
     .select()
@@ -483,7 +483,7 @@ export async function getPublicTopicByPublicId(
     .where(
       and(
         eq(topics.publicId, publicId),
-        inArray(topics.status, ["active", "withdrawn"])
+        inArray(topics.status, ["active", "withdrawn", "hidden"])
       )
     )
     .limit(1);
@@ -493,13 +493,25 @@ export async function getPublicTopicByPublicId(
     return null;
   }
 
+  if (row.status === "hidden") {
+    const canViewHidden = Boolean(
+      viewer &&
+        (viewer.accountId === row.authorAccountId ||
+          viewer.role === "admin" ||
+          viewer.role === "moderator")
+    );
+    if (!canViewHidden) {
+      return null;
+    }
+  }
+
   const [nodesList, authorMap, appendsMap, tradeDetail] = await Promise.all([
     listNodesByIds(db, [row.nodeId]),
     getPublicAuthorsByIds(db, [row.authorAccountId]),
-    row.status === "withdrawn"
-      ? Promise.resolve(new Map<number, PublicAppendItem[]>())
-      : listAppendsByTargets(db, "topic", [row.id]),
-    row.status !== "withdrawn" && row.topicType === "trade"
+    row.status === "active"
+      ? listAppendsByTargets(db, "topic", [row.id])
+      : Promise.resolve(new Map<number, PublicAppendItem[]>()),
+    row.status === "active" && row.topicType === "trade"
       ? getTradeDetailForTopic(db, row.id, viewer)
       : Promise.resolve(null),
   ]);
@@ -512,6 +524,19 @@ export async function getPublicTopicByPublicId(
       title: "[该主题已被作者撤回]",
       bodyMarkdown: "",
       bodyHtml: '<p class="hp-withdrawn">该 Topic 已在撤回窗口内被作者撤回，原文不再展示。</p>',
+      editedAt: row.editedAt ? row.editedAt.toISOString() : null,
+      withdrawnAt: row.withdrawnAt ? row.withdrawnAt.toISOString() : null,
+      appends: [],
+      trade: null,
+    };
+  }
+
+  if (row.status === "hidden") {
+    return {
+      ...baseItem,
+      bodyMarkdown: "",
+      bodyHtml:
+        '<p class="hp-hidden">该 Topic 因违规已被管理员隐藏，普通访客访问返回 404。</p>',
       editedAt: row.editedAt ? row.editedAt.toISOString() : null,
       withdrawnAt: row.withdrawnAt ? row.withdrawnAt.toISOString() : null,
       appends: [],

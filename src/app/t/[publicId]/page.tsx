@@ -99,7 +99,13 @@ export default async function TopicDetailPage({
   const topic = await getPublicTopicByPublicId(
     db,
     decodedId,
-    viewer ? { trustLevel: viewer.trustLevel } : null
+    viewer
+      ? {
+          accountId: viewerAccountId ?? undefined,
+          role: viewer.role,
+          trustLevel: viewer.trustLevel,
+        }
+      : null
   );
 
   if (!topic) {
@@ -108,11 +114,19 @@ export default async function TopicDetailPage({
 
   const [nodes, replyPage] = await Promise.all([
     listActiveNodes(db, { tabSlug: topic.node.tabSlug }),
-    listTopicReplies(db, {
-      topicPublicId: topic.publicId,
-      page: targetPage,
-      pageSize,
-    }),
+    topic.status === "hidden"
+      ? Promise.resolve({
+          items: [],
+          page: 1,
+          pageSize,
+          totalFloors: 0,
+          totalPages: 1,
+        })
+      : listTopicReplies(db, {
+          topicPublicId: topic.publicId,
+          page: targetPage,
+          pageSize,
+        }),
   ]);
 
   const [viewerUpvotes, viewerPrefs] = viewerAccountId
