@@ -1,0 +1,556 @@
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import type Redis from "ioredis";
+import type { MailAdapter, TurnstileAdapter } from "@/shared/adapters";
+import { systemClock, type Clock } from "@/shared/clock";
+import type { Database } from "@/shared/db";
+import { createLogger } from "@/shared/logger";
+import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import {
+  acquireCooldown,
+  consumeRateLimit,
+  generateOpaqueToken,
+  hashPassword,
+  hashSecretToken,
+  verifyPassword,
+} from "@/shared/security";
+import { IdentityError } from "./errors";
+import { accounts, authTokens } from "./schema";
+import {
+  authenticateSessionToken,
+  createStatefulSession,
+  listActiveSessionsForAccount,
+  revokeAllSessionsForAccount,
+  revokeSessionByPublicId,
+  revokeSessionByToken,
+  type AuthenticatedContext,
+  type PublicSessionUser,
+  type SessionInfo,
+} from "./session-store";
+import {
+  assertValidPassword,
+  assertValidUsername,
+  normalizeAndValidateEmail,
+} from "./validators";
+
+const logger = createLogger("identity");
+
+// 不可破解的虚拟 Argon2id 哈希：用于在邮箱不存在时平衡 verifyPassword 耗时，降低计时侧信道风险
+const DUMMY_PASSWORD_HASH =
+  "$argon2id$v=19$m=19456,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
+export interface IdentityDeps {
+  db: Database;
+  redis: Redis;
+  mailAdapter: MailAdapter;
+  turnstileAdapter: TurnstileAdapter;
+  clock?: Clock;
+  appUrl?: string;
+  sessionTtlDays?: number;
+  emailTokenTtlMinutes?: number;
+  passwordResetTtlMinutes?: number;
+}
+
+export interface AuthSessionResult {
+  user: PublicSessionUser;
+  sessionPublicId: string;
+  rawToken: string;
+  expiresAt: Date;
+}
+
+export interface RegisterInput {
+  email: string;
+  username: string;
+  password: string;
+  turnstileToken: string;
+  remoteIp?: string;
+  userAgent?: string | null;
+}
+
+export interface LoginInput {
+  email: string;
+  password: string;
+  remoteIp?: string;
+  userAgent?: string | null;
+}
+
+function getAppUrl(deps: IdentityDeps): string {
+  return (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
+}
+
+function isPgUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const code = (error as { code?: string; cause?: { code?: string } }).code ??
+    (error as { cause?: { code?: string } }).cause?.code;
+  return code === "23505";
+}
+
+function resolveUniqueViolationError(error: unknown): IdentityError | null {
+  if (!isPgUniqueViolation(error)) {
+    return null;
+  }
+  const constraint =
+    (error as { constraint?: string; cause?: { constraint?: string } }).constraint ??
+    (error as { cause?: { constraint?: string } }).cause?.constraint ??
+    "";
+  if (constraint.includes("username")) {
+    return new IdentityError("USERNAME_TAKEN", 409, "该用户名已被占用或保留，请更换后重试");
+  }
+  if (constraint.includes("email")) {
+    return new IdentityError(
+      "REGISTRATION_CONFLICT",
+      409,
+      "无法使用当前邮箱完成注册，请尝试登录或找回密码"
+    );
+  }
+  return null;
+}
+
+export async function registerWithEmail(
+  deps: IdentityDeps,
+  input: RegisterInput
+): Promise<AuthSessionResult> {
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+  const ipKey = input.remoteIp?.trim() || "unknown";
+
+  const ipLimit = await consumeRateLimit(deps.redis, `auth:register:ip:${ipKey}`, {
+    limit: 10,
+    windowSeconds: 600,
+  });
+  if (!ipLimit.allowed) {
+    throw new IdentityError("RATE_LIMITED", 429, "操作过于频繁，请稍后再试");
+  }
+
+  const turnstileRes = await deps.turnstileAdapter.verifyToken({
+    token: input.turnstileToken,
+    remoteIp: input.remoteIp,
+  });
+  if (!turnstileRes.success) {
+    throw new IdentityError("TURNSTILE_FAILED", 400, "人机验证未通过，请刷新后重试");
+  }
+
+  const { username, usernameLower } = assertValidUsername(input.username);
+  const { email, emailLower } = normalizeAndValidateEmail(input.email);
+  const password = assertValidPassword(input.password);
+
+  const emailCooldown = await acquireCooldown(deps.redis, `auth:register:email:${emailLower}`, 60);
+  if (!emailCooldown.acquired) {
+    throw new IdentityError("MAIL_COOLDOWN", 429, "请求过于频繁，请稍后再试");
+  }
+
+  const passwordHash = await hashPassword(password);
+  const verifyTtlMin = deps.emailTokenTtlMinutes ?? 60;
+  const verifyExpiresAt = new Date(now.getTime() + verifyTtlMin * 60 * 1000);
+  const rawVerifyToken = generateOpaqueToken(32);
+  const verifyTokenHash = hashSecretToken(rawVerifyToken);
+
+  let createdAccount: {
+    id: number;
+    publicId: string;
+    username: string;
+    role: string;
+    trustLevel: number;
+    status: string;
+  };
+
+  try {
+    createdAccount = await withPublicIdCollisionRetry(async (publicId) => {
+      return deps.db.transaction(async (tx) => {
+        const existingUsername = await tx
+          .select({ id: accounts.id })
+          .from(accounts)
+          .where(eq(accounts.usernameLower, usernameLower))
+          .limit(1);
+
+        if (existingUsername.length > 0) {
+          throw new IdentityError("USERNAME_TAKEN", 409, "该用户名已被占用或保留，请更换后重试");
+        }
+
+        const existingEmail = await tx
+          .select({ id: accounts.id })
+          .from(accounts)
+          .where(and(eq(accounts.emailLower, emailLower), isNull(accounts.deletedAt)))
+          .limit(1);
+
+        if (existingEmail.length > 0) {
+          throw new IdentityError(
+            "REGISTRATION_CONFLICT",
+            409,
+            "无法使用当前邮箱完成注册，请尝试登录或找回密码"
+          );
+        }
+
+        const inserted = await tx
+          .insert(accounts)
+          .values({
+            publicId,
+            username,
+            usernameLower,
+            email,
+            emailLower,
+            passwordHash,
+            emailVerifiedAt: null,
+            role: "member",
+            trustLevel: 0,
+            status: "active",
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning({
+            id: accounts.id,
+            publicId: accounts.publicId,
+            username: accounts.username,
+            role: accounts.role,
+            trustLevel: accounts.trustLevel,
+            status: accounts.status,
+          });
+
+        const account = inserted[0]!;
+
+        await tx.insert(authTokens).values({
+          accountId: account.id,
+          purpose: "email_verification",
+          tokenHash: verifyTokenHash,
+          targetEmail: emailLower,
+          expiresAt: verifyExpiresAt,
+          createdAt: now,
+        });
+
+        return account;
+      });
+    });
+  } catch (error) {
+    if (error instanceof IdentityError) {
+      throw error;
+    }
+    const mapped = resolveUniqueViolationError(error);
+    if (mapped) {
+      throw mapped;
+    }
+    throw error;
+  }
+
+  const verifyUrl = `${getAppUrl(deps)}/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
+  try {
+    await deps.mailAdapter.send({
+      to: email,
+      subject: "请验证您的 HelloPit 注册邮箱",
+      text: `您好 ${createdAccount.username}，\n\n请访问以下链接完成邮箱验证（${verifyTtlMin} 分钟内有效）：\n${verifyUrl}\n\n如非本人操作，请忽略此邮件。`,
+      idempotencyKey: `verify-${createdAccount.publicId}-${verifyTokenHash.slice(0, 12)}`,
+    });
+  } catch (error) {
+    logger.warn("Failed to deliver initial verification email during registration", {
+      accountPublicId: createdAccount.publicId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+
+  const session = await createStatefulSession(deps, {
+    accountId: createdAccount.id,
+    ipAddress: input.remoteIp,
+    userAgent: input.userAgent,
+  });
+
+  return {
+    user: {
+      publicId: createdAccount.publicId,
+      username: createdAccount.username,
+      role: createdAccount.role,
+      trustLevel: createdAccount.trustLevel,
+      emailVerified: false,
+      status: createdAccount.status,
+    },
+    sessionPublicId: session.sessionPublicId,
+    rawToken: session.rawToken,
+    expiresAt: session.expiresAt,
+  };
+}
+
+export async function loginWithPassword(
+  deps: IdentityDeps,
+  input: LoginInput
+): Promise<AuthSessionResult> {
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+  const ipKey = input.remoteIp?.trim() || "unknown";
+
+  const ipLimit = await consumeRateLimit(deps.redis, `auth:login:ip:${ipKey}`, {
+    limit: 20,
+    windowSeconds: 300,
+  });
+  if (!ipLimit.allowed) {
+    throw new IdentityError("RATE_LIMITED", 429, "登录尝试过于频繁，请稍后再试");
+  }
+
+  const emailLower = input.email.trim().toLowerCase();
+  if (!emailLower || !input.password) {
+    throw new IdentityError("INVALID_CREDENTIALS", 401, "邮箱或密码错误");
+  }
+
+  const emailLimit = await consumeRateLimit(deps.redis, `auth:login:email:${emailLower}`, {
+    limit: 10,
+    windowSeconds: 300,
+  });
+  if (!emailLimit.allowed) {
+    throw new IdentityError("RATE_LIMITED", 429, "登录尝试过于频繁，请稍后再试");
+  }
+
+  const rows = await deps.db
+    .select({
+      id: accounts.id,
+      publicId: accounts.publicId,
+      username: accounts.username,
+      passwordHash: accounts.passwordHash,
+      emailVerifiedAt: accounts.emailVerifiedAt,
+      role: accounts.role,
+      trustLevel: accounts.trustLevel,
+      manualTrustLevelOverride: accounts.manualTrustLevelOverride,
+      status: accounts.status,
+      bannedUntil: accounts.bannedUntil,
+      deletedAt: accounts.deletedAt,
+    })
+    .from(accounts)
+    .where(and(eq(accounts.emailLower, emailLower), isNull(accounts.deletedAt)))
+    .limit(1);
+
+  const account = rows[0];
+  if (!account || !account.passwordHash) {
+    await verifyPassword(input.password, DUMMY_PASSWORD_HASH).catch(() => false);
+    throw new IdentityError("INVALID_CREDENTIALS", 401, "邮箱或密码错误");
+  }
+
+  const passwordValid = await verifyPassword(input.password, account.passwordHash);
+  if (!passwordValid) {
+    throw new IdentityError("INVALID_CREDENTIALS", 401, "邮箱或密码错误");
+  }
+
+  if (
+    account.status === "banned" &&
+    (!account.bannedUntil || account.bannedUntil > now)
+  ) {
+    throw new IdentityError("ACCOUNT_BANNED", 403, "您的账户已被封禁，暂无法登录");
+  }
+
+  const session = await createStatefulSession(deps, {
+    accountId: account.id,
+    ipAddress: input.remoteIp,
+    userAgent: input.userAgent,
+  });
+
+  return {
+    user: {
+      publicId: account.publicId,
+      username: account.username,
+      role: account.role,
+      trustLevel: account.manualTrustLevelOverride ?? account.trustLevel,
+      emailVerified: account.emailVerifiedAt !== null,
+      status: account.status,
+    },
+    sessionPublicId: session.sessionPublicId,
+    rawToken: session.rawToken,
+    expiresAt: session.expiresAt,
+  };
+}
+
+export async function logoutSession(
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock">,
+  rawToken: string
+): Promise<boolean> {
+  return revokeSessionByToken(deps, rawToken);
+}
+
+export async function getSessionContext(
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock">,
+  rawToken: string | undefined | null
+): Promise<AuthenticatedContext | null> {
+  if (!rawToken) {
+    return null;
+  }
+  return authenticateSessionToken(deps, rawToken);
+}
+
+export async function listActiveSessions(
+  deps: Pick<IdentityDeps, "db" | "clock">,
+  accountId: number,
+  currentTokenHash: string
+): Promise<SessionInfo[]> {
+  return listActiveSessionsForAccount(deps.db, accountId, currentTokenHash, deps.clock);
+}
+
+export async function revokeSingleSession(
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock">,
+  input: { accountId: number; sessionPublicId: string }
+): Promise<boolean> {
+  return revokeSessionByPublicId(deps, input);
+}
+
+export async function revokeOtherSessions(
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock">,
+  input: { accountId: number; exceptTokenHash?: string }
+): Promise<number> {
+  return revokeAllSessionsForAccount(deps, input.accountId, input.exceptTokenHash);
+}
+
+export async function requestPasswordReset(
+  deps: IdentityDeps,
+  input: { email: string; remoteIp?: string }
+): Promise<{ accepted: true; message: string }> {
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+  const ipKey = input.remoteIp?.trim() || "unknown";
+
+  const ipLimit = await consumeRateLimit(deps.redis, `auth:pwreset:ip:${ipKey}`, {
+    limit: 10,
+    windowSeconds: 600,
+  });
+  if (!ipLimit.allowed) {
+    throw new IdentityError("RATE_LIMITED", 429, "操作过于频繁，请稍后再试");
+  }
+
+  const neutralResponse = {
+    accepted: true as const,
+    message: "如果该邮箱已完成注册与验证，重置密码邮件已发送至您的邮箱。",
+  };
+
+  let email: string;
+  let emailLower: string;
+  try {
+    ({ email, emailLower } = normalizeAndValidateEmail(input.email));
+  } catch {
+    return neutralResponse;
+  }
+
+  const cooldown = await acquireCooldown(deps.redis, `auth:pwreset:email:${emailLower}`, 60);
+  if (!cooldown.acquired) {
+    throw new IdentityError("MAIL_COOLDOWN", 429, "请求过于频繁，请稍后再试");
+  }
+
+  const rows = await deps.db
+    .select({
+      id: accounts.id,
+      publicId: accounts.publicId,
+      username: accounts.username,
+      emailVerifiedAt: accounts.emailVerifiedAt,
+      status: accounts.status,
+      deletedAt: accounts.deletedAt,
+    })
+    .from(accounts)
+    .where(and(eq(accounts.emailLower, emailLower), isNull(accounts.deletedAt)))
+    .limit(1);
+
+  const account = rows[0];
+  if (!account || account.emailVerifiedAt === null || account.status === "banned") {
+    // 防邮箱枚举：无论账号是否存在或是否通过邮箱验证，均返回统一中性响应
+    return neutralResponse;
+  }
+
+  const resetTtlMin = deps.passwordResetTtlMinutes ?? 30;
+  const expiresAt = new Date(now.getTime() + resetTtlMin * 60 * 1000);
+  const rawToken = generateOpaqueToken(32);
+  const tokenHash = hashSecretToken(rawToken);
+
+  await deps.db.transaction(async (tx) => {
+    await tx
+      .update(authTokens)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(authTokens.accountId, account.id),
+          eq(authTokens.purpose, "password_reset"),
+          isNull(authTokens.consumedAt)
+        )
+      );
+
+    await tx.insert(authTokens).values({
+      accountId: account.id,
+      purpose: "password_reset",
+      tokenHash,
+      targetEmail: emailLower,
+      expiresAt,
+      createdAt: now,
+    });
+  });
+
+  const resetUrl = `${getAppUrl(deps)}/reset-password?token=${encodeURIComponent(rawToken)}`;
+  await deps.mailAdapter.send({
+    to: email,
+    subject: "HelloPit 密码重置指引",
+    text: `您好 ${account.username}，\n\n请访问以下链接设置新密码（${resetTtlMin} 分钟内有效，仅可使用一次）：\n${resetUrl}\n\n如非本人操作，请忽略此邮件。`,
+    idempotencyKey: `pwreset-${account.publicId}-${tokenHash.slice(0, 12)}`,
+  });
+
+  return neutralResponse;
+}
+
+export async function confirmPasswordReset(
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock">,
+  input: { token: string; newPassword: string }
+): Promise<{ accountPublicId: string; revokedSessions: number }> {
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+
+  if (!input.token || input.token.trim().length < 16) {
+    throw new IdentityError("INVALID_OR_EXPIRED_TOKEN", 400, "重置令牌无效或已过期");
+  }
+
+  const newPassword = assertValidPassword(input.newPassword);
+  const newPasswordHash = await hashPassword(newPassword);
+  const tokenHash = hashSecretToken(input.token.trim());
+
+  const accountInfo = await deps.db.transaction(async (tx) => {
+    const consumed = await tx
+      .update(authTokens)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(authTokens.tokenHash, tokenHash),
+          eq(authTokens.purpose, "password_reset"),
+          isNull(authTokens.consumedAt),
+          gt(authTokens.expiresAt, now)
+        )
+      )
+      .returning({ accountId: authTokens.accountId });
+
+    const tokenRow = consumed[0];
+    if (!tokenRow) {
+      throw new IdentityError("INVALID_OR_EXPIRED_TOKEN", 400, "重置链接无效、已过期或已被使用");
+    }
+
+    const updatedAccounts = await tx
+      .update(accounts)
+      .set({
+        passwordHash: newPasswordHash,
+        updatedAt: now,
+      })
+      .where(and(eq(accounts.id, tokenRow.accountId), isNull(accounts.deletedAt)))
+      .returning({ id: accounts.id, publicId: accounts.publicId });
+
+    const account = updatedAccounts[0];
+    if (!account) {
+      throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "对应账户不存在或已注销");
+    }
+
+    // 同步清理同一账户其他未消费的重置令牌
+    await tx
+      .update(authTokens)
+      .set({ consumedAt: sql`COALESCE(${authTokens.consumedAt}, ${now})` })
+      .where(
+        and(
+          eq(authTokens.accountId, account.id),
+          eq(authTokens.purpose, "password_reset"),
+          isNull(authTokens.consumedAt)
+        )
+      );
+
+    return account;
+  });
+
+  const revokedSessions = await revokeAllSessionsForAccount(deps, accountInfo.id);
+
+  return {
+    accountPublicId: accountInfo.publicId,
+    revokedSessions,
+  };
+}

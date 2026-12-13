@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+const optionalBooleanFromEnv = z
+  .enum(["true", "false"])
+  .optional()
+  .transform((val) => (val === undefined ? undefined : val === "true"));
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   APP_URL: z.string().url().default("http://localhost:3000"),
@@ -10,6 +15,29 @@ const envSchema = z.object({
     .min(1)
     .default("postgresql://hellopit:hellopit@localhost:5432/hellopit"),
   REDIS_URL: z.string().min(1).default("redis://localhost:6379"),
+
+  // 认证与会话配置
+  AUTH_COOKIE_NAME: z.string().min(1).default("hellopit_session"),
+  AUTH_COOKIE_SECURE: optionalBooleanFromEnv,
+  SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+  EMAIL_TOKEN_TTL_MINUTES: z.coerce.number().int().min(5).max(1440).default(60),
+  PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(1440).default(30),
+
+  // Turnstile 人机校验适配器配置（未配置密钥时默认走测试/本地 Fake 适配器）
+  TURNSTILE_MODE: z.enum(["fake", "cloudflare"]).default("fake"),
+  TURNSTILE_SITE_KEY: z.string().optional(),
+  TURNSTILE_SECRET_KEY: z.string().optional(),
+
+  // 邮件适配器配置（支持 fake / http / smtp 可插拔切换）
+  MAIL_TRANSPORT: z.enum(["fake", "http", "smtp"]).default("fake"),
+  MAIL_FROM: z.string().default("HelloPit <noreply@hellopit.local>"),
+  MAIL_HTTP_ENDPOINT: z.string().url().optional(),
+  MAIL_HTTP_API_KEY: z.string().optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_SECURE: optionalBooleanFromEnv,
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
