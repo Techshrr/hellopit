@@ -6,9 +6,11 @@ export {
   changeUsername,
   confirmEmailChange,
   deleteAccount,
+  getPublicAuthorsByIds,
   requestEmailChange,
   resolveMentions,
   resolvePublicProfileByUsername,
+  type PublicAuthorSummary,
   type PublicProfileResolution,
   type ResolvedMention,
 } from "./lifecycle-service";

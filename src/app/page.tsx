@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
+import { TopicListRows, TopicSortBar } from "@/components/discussion/TopicListRows";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { listTopics, type TopicSortMode } from "@/modules/discussion";
 import { getTabBySlug, listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -10,18 +12,24 @@ import { getEnv } from "@/shared/env";
 export const dynamic = "force-dynamic";
 
 interface HomePageProps {
-  searchParams: Promise<{ tab?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; sort?: string | string[] }>;
 }
 
-function normalizeTabParam(raw?: string | string[]): string | undefined {
+function normalizeParam(raw?: string | string[]): string | undefined {
   const value = Array.isArray(raw) ? raw[0] : raw;
   const trimmed = value?.trim();
   return trimmed ? trimmed : undefined;
 }
 
+function normalizeSort(raw?: string | string[]): TopicSortMode {
+  const val = normalizeParam(raw);
+  if (val === "latest" || val === "hot") return val;
+  return "active";
+}
+
 export async function generateMetadata({ searchParams }: HomePageProps): Promise<Metadata> {
   const params = await searchParams;
-  const tabSlug = normalizeTabParam(params.tab);
+  const tabSlug = normalizeParam(params.tab);
   const env = getEnv();
   const canonicalUrl = tabSlug
     ? new URL(`/?tab=${encodeURIComponent(tabSlug)}`, env.APP_URL).toString()
@@ -50,7 +58,8 @@ export async function generateMetadata({ searchParams }: HomePageProps): Promise
 
 export default async function HomePage({ searchParams }: HomePageProps) {
   const params = await searchParams;
-  const requestedTabSlug = normalizeTabParam(params.tab);
+  const requestedTabSlug = normalizeParam(params.tab);
+  const sort = normalizeSort(params.sort);
   const db = getDb();
 
   const [tabs, activeTab, viewer] = await Promise.all([
@@ -60,7 +69,14 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   ]);
 
   const effectiveTabSlug = activeTab?.slug;
-  const nodes = await listActiveNodes(db, { tabSlug: effectiveTabSlug });
+  const [nodes, topicFeed] = await Promise.all([
+    listActiveNodes(db, { tabSlug: effectiveTabSlug }),
+    listTopics(db, { sort, tabSlug: effectiveTabSlug }),
+  ]);
+
+  const baseHref = effectiveTabSlug
+    ? `/?tab=${encodeURIComponent(effectiveTabSlug)}`
+    : "/";
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} activeTabSlug={effectiveTabSlug} viewer={viewer}>
@@ -74,14 +90,17 @@ export default async function HomePage({ searchParams }: HomePageProps) {
               {activeTab?.description || zhCN.taxonomy.topicListPlaceholderDesc}
             </p>
           </div>
-          {activeTab ? (
-            <Link
-              href="/"
-              className="rounded border border-neutral-200 px-2 py-0.5 text-xs text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
-            >
-              {zhCN.taxonomy.backHome}
-            </Link>
-          ) : null}
+          <div className="flex items-center gap-2">
+            <TopicSortBar baseHref={baseHref} activeSort={sort} />
+            {activeTab ? (
+              <Link
+                href="/"
+                className="rounded border border-neutral-200 px-2 py-0.5 text-xs text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+              >
+                {zhCN.taxonomy.backHome}
+              </Link>
+            ) : null}
+          </div>
         </header>
 
         {/* 紧凑节点子栏 */}
@@ -113,16 +132,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           </div>
         </div>
 
-        {/* 紧凑高密度 Topic 列表占位容器（j/k 快捷键定位目标） */}
-        <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
-          <div
-            data-topic-row
-            tabIndex={-1}
-            className="px-3 py-3 text-xs text-neutral-500 outline-none focus:bg-neutral-50 dark:text-neutral-400 dark:focus:bg-neutral-800/50"
-          >
-            {zhCN.taxonomy.topicListPlaceholderDesc}
-          </div>
-        </div>
+        <TopicListRows items={topicFeed.items} />
       </section>
     </SiteShell>
   );

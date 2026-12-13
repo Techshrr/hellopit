@@ -48,6 +48,58 @@ export interface ResolvedMention {
   username: string;
 }
 
+export interface PublicAuthorSummary {
+  accountId: number;
+  publicId: string;
+  username: string | null;
+  displayName: string;
+  trustLevel: number;
+  deleted: boolean;
+}
+
+/**
+ * 批量读取公开作者摘要（单次查询消除列表 N+1，已注销账号匿名化返回）。
+ */
+export async function getPublicAuthorsByIds(
+  db: Database,
+  accountIds: number[]
+): Promise<Map<number, PublicAuthorSummary>> {
+  const uniqueIds = Array.from(
+    new Set(accountIds.filter((id) => Number.isInteger(id) && id > 0))
+  );
+  const map = new Map<number, PublicAuthorSummary>();
+  if (uniqueIds.length === 0) {
+    return map;
+  }
+
+  const rows = await db
+    .select({
+      id: accounts.id,
+      publicId: accounts.publicId,
+      username: accounts.username,
+      trustLevel: accounts.trustLevel,
+      manualTrustLevelOverride: accounts.manualTrustLevelOverride,
+      status: accounts.status,
+      deletedAt: accounts.deletedAt,
+    })
+    .from(accounts)
+    .where(inArray(accounts.id, uniqueIds));
+
+  for (const row of rows) {
+    const deleted = row.deletedAt !== null || row.status === "deleted";
+    map.set(row.id, {
+      accountId: row.id,
+      publicId: row.publicId,
+      username: deleted ? null : row.username,
+      displayName: deleted ? "已注销用户" : row.username,
+      trustLevel: row.manualTrustLevelOverride ?? row.trustLevel,
+      deleted,
+    });
+  }
+
+  return map;
+}
+
 /**
  * 第一阶段：发起更换绑定邮箱请求（必须先通过身份重验证，仅写入 pending_email，不破坏当前邮箱与登录态）。
  */

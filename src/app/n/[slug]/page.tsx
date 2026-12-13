@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
+import { TopicListRows, TopicSortBar } from "@/components/discussion/TopicListRows";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { listTopics, type TopicSortMode } from "@/modules/discussion";
 import { getNodeBySlug, listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -12,6 +14,14 @@ export const dynamic = "force-dynamic";
 
 interface NodePageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ sort?: string | string[] }>;
+}
+
+function normalizeSort(raw?: string | string[]): TopicSortMode {
+  const val = Array.isArray(raw) ? raw[0] : raw;
+  const trimmed = val?.trim();
+  if (trimmed === "latest" || trimmed === "hot") return trimmed;
+  return "active";
 }
 
 export async function generateMetadata({ params }: NodePageProps): Promise<Metadata> {
@@ -36,9 +46,10 @@ export async function generateMetadata({ params }: NodePageProps): Promise<Metad
   };
 }
 
-export default async function NodePage({ params }: NodePageProps) {
-  const { slug } = await params;
+export default async function NodePage({ params, searchParams }: NodePageProps) {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
   const decodedSlug = decodeURIComponent(slug);
+  const sort = normalizeSort(query.sort);
   const db = getDb();
 
   const [tabs, node, viewer] = await Promise.all([
@@ -51,7 +62,12 @@ export default async function NodePage({ params }: NodePageProps) {
     notFound();
   }
 
-  const tabNodes = await listActiveNodes(db, { tabSlug: node.tabSlug });
+  const [tabNodes, topicFeed] = await Promise.all([
+    listActiveNodes(db, { tabSlug: node.tabSlug }),
+    listTopics(db, { sort, nodeSlug: node.slug }),
+  ]);
+
+  const baseHref = `/n/${encodeURIComponent(node.slug)}`;
 
   return (
     <SiteShell
@@ -81,12 +97,15 @@ export default async function NodePage({ params }: NodePageProps) {
                 </span>
               ) : null}
             </div>
-            <Link
-              href="/"
-              className="rounded border border-neutral-200 px-2 py-0.5 text-xs text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
-            >
-              {zhCN.taxonomy.backHome}
-            </Link>
+            <div className="flex items-center gap-2">
+              <TopicSortBar baseHref={baseHref} activeSort={sort} />
+              <Link
+                href="/"
+                className="rounded border border-neutral-200 px-2 py-0.5 text-xs text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+              >
+                {zhCN.taxonomy.backHome}
+              </Link>
+            </div>
           </div>
           {node.description ? (
             <p className="mt-1.5 text-xs text-neutral-600 dark:text-neutral-400">
@@ -95,15 +114,7 @@ export default async function NodePage({ params }: NodePageProps) {
           ) : null}
         </header>
 
-        <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
-          <div
-            data-topic-row
-            tabIndex={-1}
-            className="px-3 py-3 text-xs text-neutral-500 outline-none focus:bg-neutral-50 dark:text-neutral-400 dark:focus:bg-neutral-800/50"
-          >
-            {zhCN.taxonomy.topicListPlaceholderDesc}
-          </div>
-        </div>
+        <TopicListRows items={topicFeed.items} showNodeBadge={false} />
       </section>
     </SiteShell>
   );

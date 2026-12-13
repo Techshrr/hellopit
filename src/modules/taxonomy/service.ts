@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Database } from "@/shared/db";
 import { nodes, tabs } from "./schema";
 
@@ -121,6 +121,32 @@ export async function getNodeBySlug(db: Database, slug: string): Promise<PublicN
     .limit(1);
 
   return rows[0] ?? null;
+}
+
+export async function listNodesByIds(
+  db: Database,
+  nodeIds: number[]
+): Promise<PublicNode[]> {
+  const uniqueIds = Array.from(new Set(nodeIds.filter((id) => Number.isInteger(id) && id > 0)));
+  if (uniqueIds.length === 0) {
+    return [];
+  }
+
+  return db
+    .select({
+      id: nodes.id,
+      tabId: nodes.tabId,
+      tabSlug: tabs.slug,
+      tabName: tabs.name,
+      slug: nodes.slug,
+      name: nodes.name,
+      description: nodes.description,
+      isTradeEnabled: nodes.isTradeEnabled,
+      sortOrder: nodes.sortOrder,
+    })
+    .from(nodes)
+    .innerJoin(tabs, eq(nodes.tabId, tabs.id))
+    .where(inArray(nodes.id, uniqueIds));
 }
 
 // 可配置幂等种子注入：不硬编码未批准的正式清单，由外部配置或测试数据传入
