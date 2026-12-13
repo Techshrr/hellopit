@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from "react";
+import { UpvoteButton } from "@/components/engagement/UpvoteButton";
 import { ImageUploadZone, type UploadedImageInfo } from "@/components/media/ImageUploadZone";
 import type { PublicReplyItem } from "@/modules/discussion";
 import { AppendTimeline } from "./TopicAuthorControls";
@@ -14,6 +15,7 @@ export interface TopicThreadClientProps {
   topicIsLocked: boolean;
   canReply: boolean;
   initialReplies: PublicReplyItem[];
+  upvotedReplyPublicIds?: string[];
   page: number;
   pageSize: number;
   totalFloors: number;
@@ -32,6 +34,7 @@ export function TopicThreadClient({
   topicIsLocked,
   canReply,
   initialReplies,
+  upvotedReplyPublicIds = [],
   page,
   pageSize,
   totalFloors,
@@ -42,6 +45,7 @@ export function TopicThreadClient({
   const [highlightFloor, setHighlightFloor] = useState<number | null>(null);
   const [popover, setPopover] = useState<PreviewPopoverState>(null);
 
+  const upvotedSet = useMemo(() => new Set(upvotedReplyPublicIds), [upvotedReplyPublicIds]);
   const [bodyMarkdown, setBodyMarkdown] = useState("");
   const [uploadedAssetIds, setUploadedAssetIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -366,6 +370,19 @@ export function TopicThreadClient({
                 />
 
                 <AppendTimeline appends={reply.appends} />
+
+                {reply.status === "active" ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <UpvoteButton
+                      targetType="reply"
+                      targetPublicId={reply.publicId}
+                      initialCount={reply.upvoteCount}
+                      initialUpvoted={upvotedSet.has(reply.publicId)}
+                      canVote={canReply}
+                      isOwnContent={Boolean(viewerPublicId && viewerPublicId === reply.author.publicId)}
+                    />
+                  </div>
+                ) : null}
 
                 {viewerPublicId &&
                 viewerPublicId === reply.author.publicId &&

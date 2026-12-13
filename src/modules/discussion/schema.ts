@@ -59,6 +59,7 @@ export const replies = pgTable(
     bodyMarkdown: text("body_markdown").notNull(),
     bodyHtml: text("body_html").notNull(),
     status: varchar("status", { length: 24 }).notNull().default("active"),
+    upvoteCount: integer("upvote_count").notNull().default(0),
     editedAt: timestamp("edited_at", { withTimezone: true }),
     withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

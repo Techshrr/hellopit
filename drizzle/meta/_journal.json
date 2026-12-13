@@ -71,6 +71,13 @@
       "when": 1797191415997,
       "tag": "0009_natural_impossible_man",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797191837647,
+      "tag": "0010_shiny_nehzno",
+      "breakpoints": true
     }
   ]
 }

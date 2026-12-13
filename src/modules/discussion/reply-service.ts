@@ -14,6 +14,7 @@ export interface PublicReplyItem {
   publicId: string;
   floor: number;
   status: string;
+  upvoteCount: number;
   bodyMarkdown: string;
   bodyHtml: string;
   editedAt: string | null;
@@ -58,6 +59,7 @@ function toPublicReplyItem(
       publicId: row.publicId,
       floor: row.floor,
       status: row.status,
+      upvoteCount: row.upvoteCount,
       bodyMarkdown: "",
       bodyHtml: '<p class="hp-withdrawn">该楼层内容已被作者撤回</p>',
       editedAt: row.editedAt ? row.editedAt.toISOString() : null,
@@ -72,6 +74,7 @@ function toPublicReplyItem(
     publicId: row.publicId,
     floor: row.floor,
     status: row.status,
+    upvoteCount: row.upvoteCount,
     bodyMarkdown: row.bodyMarkdown,
     bodyHtml: row.bodyHtml,
     editedAt: row.editedAt ? row.editedAt.toISOString() : null,

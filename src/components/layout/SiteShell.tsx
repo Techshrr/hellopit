@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { DailyCheckinCard } from "@/components/engagement/DailyCheckinCard";
 import type { PublicSessionUser } from "@/modules/identity";
 import type { PublicNode, PublicTab } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
@@ -136,7 +137,7 @@ export function SiteShell({
                 : zhCN.sidebar.welcomeDesc}
             </p>
             <div className="mt-2.5 border-t border-neutral-100 pt-2 text-xs text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
-              {zhCN.sidebar.checkinPlaceholder}
+              {viewer ? <DailyCheckinCard /> : zhCN.sidebar.checkinPlaceholder}
             </div>
           </section>
 
