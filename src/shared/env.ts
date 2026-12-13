@@ -45,6 +45,19 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   SMTP_SECURE: optionalBooleanFromEnv,
+
+  // 媒体存储与图片处理安全基线配置
+  MEDIA_STORAGE_MODE: z.enum(["fake", "s3"]).default("fake"),
+  MEDIA_PUBLIC_BASE_URL: z.string().url().default("https://cdn.hellopit.invalid"),
+  MEDIA_MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
+  MEDIA_MAX_DIMENSION: z.coerce.number().int().positive().default(4096),
+  MEDIA_ORPHAN_TTL_HOURS: z.coerce.number().int().positive().default(24),
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_REGION: z.string().default("auto"),
+  S3_BUCKET: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  S3_FORCE_PATH_STYLE: optionalBooleanFromEnv,
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

@@ -1,9 +1,12 @@
+import { cleanupOrphanMediaAssets, getMediaDeps } from "@/modules/media";
 import { checkDatabaseHealth, closeSharedDatabase, getDb } from "@/shared/db";
 import { createLogger } from "@/shared/logger";
 import { dispatchPendingOutboxEvents, runWithJobIdempotency } from "@/shared/outbox";
 import { createQueueClient, createWorkerRuntime, DEFAULT_QUEUE_NAME } from "@/shared/queue";
 import { checkRedisHealth, closeSharedRedis } from "@/shared/redis";
 import { ShutdownCoordinator } from "@/shared/shutdown";
+
+export const MEDIA_CLEANUP_JOB_NAME = "media.cleanup_orphans";
 
 const logger = createLogger("worker");
 
@@ -38,6 +41,16 @@ async function startWorker(): Promise<void> {
   }>(DEFAULT_QUEUE_NAME, async (job) => {
     const jobKey = `${DEFAULT_QUEUE_NAME}:${job.id ?? job.name}`;
     return runWithJobIdempotency(db, jobKey, DEFAULT_QUEUE_NAME, async () => {
+      if (job.name === MEDIA_CLEANUP_JOB_NAME || job.data?.eventType === MEDIA_CLEANUP_JOB_NAME) {
+        const mediaDeps = getMediaDeps();
+        const summary = await cleanupOrphanMediaAssets(mediaDeps);
+        logger.info("Completed orphan media cleanup job", {
+          jobId: job.id,
+          ...summary,
+        });
+        return summary;
+      }
+
       logger.info("Processed background job", {
         jobId: job.id,
         jobName: job.name,

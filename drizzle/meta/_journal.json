@@ -43,6 +43,13 @@
       "when": 1797189915877,
       "tag": "0005_hesitant_secret_warriors",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797190319300,
+      "tag": "0006_calm_blade",
+      "breakpoints": true
     }
   ]
 }
