@@ -2,6 +2,7 @@
 // 业务代码与模块严禁直接导入本文件（由 ESLint 静态守卫强制拦截）。
 
 export * from "./system-schema";
+export * from "../outbox/schema";
 export * from "../../modules/identity/schema";
 export * from "../../modules/taxonomy/schema";
 export * from "../../modules/discussion/schema";
