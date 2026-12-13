@@ -31,6 +31,7 @@ import {
   assertValidUsername,
   normalizeAndValidateEmail,
 } from "./validators";
+import { isUsernameReserved } from "./username-guard";
 
 const logger = createLogger("identity");
 
@@ -158,13 +159,7 @@ export async function registerWithEmail(
   try {
     createdAccount = await withPublicIdCollisionRetry(async (publicId) => {
       return deps.db.transaction(async (tx) => {
-        const existingUsername = await tx
-          .select({ id: accounts.id })
-          .from(accounts)
-          .where(eq(accounts.usernameLower, usernameLower))
-          .limit(1);
-
-        if (existingUsername.length > 0) {
+        if (await isUsernameReserved(tx, usernameLower)) {
           throw new IdentityError("USERNAME_TAKEN", 409, "该用户名已被占用或保留，请更换后重试");
         }
 

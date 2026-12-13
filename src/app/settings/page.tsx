@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { SettingsCredentialsPanel } from "@/components/auth/SettingsCredentialsPanel";
+import { SettingsLifecyclePanel } from "@/components/auth/SettingsLifecyclePanel";
 import { SettingsSessionsPanel } from "@/components/auth/SettingsSessionsPanel";
 import { SiteShell } from "@/components/layout/SiteShell";
 import {
@@ -10,6 +11,7 @@ import {
   listActiveSessions,
 } from "@/modules/identity";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
+import { getValidatedV1Defaults } from "@/shared/config/v1-defaults";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -75,6 +77,11 @@ export default async function SettingsPage() {
         </dl>
 
         <SettingsCredentialsPanel initialSummary={credentialsSummary} />
+
+        <SettingsLifecyclePanel
+          currentUsername={access.auth.user.username}
+          cooldownDays={getValidatedV1Defaults().usernameChangeCooldownDays}
+        />
 
         <SettingsSessionsPanel initialSessions={sessions} />
       </section>
