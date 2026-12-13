@@ -144,7 +144,7 @@ _Avoid_: 不透明抽奖结果
 _Avoid_: 可随时覆盖的静态页面
 
 **Legal Acceptance**:
-**Member** 对某一确切法律文件版本执行的必要接受记录；必须与隐私告知及可选 Consent 区分。
+**Account** 对某一确切法律文件版本执行的必要接受记录；注册期可在 Member 激活前记录，必须与隐私告知及可选 Consent 区分。
 _Avoid_: 同意所有隐私处理
 
 **Privacy Request**:
