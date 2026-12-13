@@ -15,6 +15,13 @@
       "when": 1797188398511,
       "tag": "0001_cheerful_stellaris",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797188510442,
+      "tag": "0002_curved_masque",
+      "breakpoints": true
     }
   ]
 }
