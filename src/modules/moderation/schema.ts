@@ -76,6 +76,30 @@ export const nodeModerators = pgTable(
   ]
 );
 
+/**
+ * 法定及隐私物理清除墓碑清单：仅存非敏感定位元数据与备份重放策略，供滚动备份恢复时二次清除使用。
+ */
+export const purgeTombstones = pgTable(
+  "purge_tombstones",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    targetType: varchar("target_type", { length: 16 }).notNull(),
+    targetPublicId: varchar("target_public_id", { length: 32 }).notNull(),
+    targetInternalId: integer("target_internal_id").notNull(),
+    reasonCode: varchar("reason_code", { length: 64 }).notNull(),
+    purgedByAccountId: integer("purged_by_account_id").notNull(),
+    backupReplayPolicy: varchar("backup_replay_policy", { length: 64 })
+      .notNull()
+      .default("rolling_backup_expiry_and_replay_purge"),
+    purgedAt: timestamp("purged_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("purge_tombstones_target_idx").on(table.targetType, table.targetPublicId),
+  ]
+);
+
 export type ReportRow = typeof reports.$inferSelect;
 export type ModerationLogRow = typeof moderationLogs.$inferSelect;
 export type NodeModeratorRow = typeof nodeModerators.$inferSelect;
+export type PurgeTombstoneRow = typeof purgeTombstones.$inferSelect;

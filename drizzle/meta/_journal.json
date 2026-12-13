@@ -127,6 +127,13 @@
       "when": 1797197402606,
       "tag": "0017_volatile_next_avengers",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797197845396,
+      "tag": "0018_safe_pretty_boy",
+      "breakpoints": true
     }
   ]
 }
