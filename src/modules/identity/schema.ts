@@ -108,7 +108,22 @@ export const oauthIdentities = pgTable(
   ]
 );
 
+export const usernameAliases = pgTable(
+  "username_aliases",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    aliasUsername: varchar("alias_username", { length: 20 }).notNull(),
+    aliasUsernameLower: varchar("alias_username_lower", { length: 20 }).notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("username_aliases_account_id_idx").on(table.accountId)]
+);
+
 export type AccountRow = typeof accounts.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 export type AuthTokenRow = typeof authTokens.$inferSelect;
 export type OAuthIdentityRow = typeof oauthIdentities.$inferSelect;
+export type UsernameAliasRow = typeof usernameAliases.$inferSelect;

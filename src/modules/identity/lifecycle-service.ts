@@ -1,0 +1,608 @@
+import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import { systemClock } from "@/shared/clock";
+import { getValidatedV1Defaults } from "@/shared/config/v1-defaults";
+import type { Database } from "@/shared/db";
+import {
+  acquireCooldown,
+  consumeRateLimit,
+  generateOpaqueToken,
+  hashSecretToken,
+} from "@/shared/security";
+import { IdentityError } from "./errors";
+import { isSessionReauthenticated } from "./oauth-service";
+import { accounts, authTokens, oauthIdentities, usernameAliases } from "./schema";
+import type { IdentityDeps } from "./service";
+import { revokeAllSessionsForAccount } from "./session-store";
+import { isUsernameReserved } from "./username-guard";
+import { assertValidUsername, normalizeAndValidateEmail } from "./validators";
+
+export type PublicProfileResolution =
+  | {
+      kind: "active";
+      profile: {
+        publicId: string;
+        username: string;
+        role: string;
+        trustLevel: number;
+        status: string;
+        createdAt: string;
+      };
+    }
+  | {
+      kind: "alias_redirect";
+      canonicalUsername: string;
+    }
+  | {
+      kind: "deleted";
+      profile: {
+        publicId: string;
+        displayName: string;
+        status: "deleted";
+      };
+    }
+  | { kind: "not_found" };
+
+export interface ResolvedMention {
+  accountId: number;
+  publicId: string;
+  username: string;
+}
+
+/**
+ * 第一阶段：发起更换绑定邮箱请求（必须先通过身份重验证，仅写入 pending_email，不破坏当前邮箱与登录态）。
+ */
+export async function requestEmailChange(
+  deps: IdentityDeps,
+  input: {
+    accountId: number;
+    sessionPublicId: string;
+    newEmail: string;
+    remoteIp?: string;
+  }
+): Promise<{ sent: true; pendingEmail: string; message: string }> {
+  const reauthed = await isSessionReauthenticated(deps, input.sessionPublicId);
+  if (!reauthed) {
+    throw new IdentityError("REAUTH_REQUIRED", 403, "更换绑定邮箱前请先完成身份重新验证");
+  }
+
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+  const ipKey = input.remoteIp?.trim() || "unknown";
+
+  const ipLimit = await consumeRateLimit(deps.redis, `auth:email-change:ip:${ipKey}`, {
+    limit: 10,
+    windowSeconds: 600,
+  });
+  if (!ipLimit.allowed) {
+    throw new IdentityError("RATE_LIMITED", 429, "操作过于频繁，请稍后再试");
+  }
+
+  const { email: newEmail, emailLower: newEmailLower } = normalizeAndValidateEmail(
+    input.newEmail
+  );
+
+  const cooldown = await acquireCooldown(
+    deps.redis,
+    `auth:email-change:acct:${input.accountId}`,
+    60
+  );
+  if (!cooldown.acquired) {
+    throw new IdentityError("MAIL_COOLDOWN", 429, "发送过于频繁，请等待 60 秒后重试");
+  }
+
+  const verifyTtlMin = deps.emailTokenTtlMinutes ?? 60;
+  const expiresAt = new Date(now.getTime() + verifyTtlMin * 60 * 1000);
+  const rawToken = generateOpaqueToken(32);
+  const tokenHash = hashSecretToken(rawToken);
+
+  const acctInfo = await deps.db.transaction(async (tx) => {
+    const locked = await tx
+      .select({
+        id: accounts.id,
+        publicId: accounts.publicId,
+        username: accounts.username,
+        emailLower: accounts.emailLower,
+        deletedAt: accounts.deletedAt,
+      })
+      .from(accounts)
+      .where(and(eq(accounts.id, input.accountId), isNull(accounts.deletedAt)))
+      .for("update")
+      .limit(1);
+
+    const account = locked[0];
+    if (!account) {
+      throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "对应账户不存在或已注销");
+    }
+
+    if (account.emailLower === newEmailLower) {
+      throw new IdentityError("SAME_EMAIL", 400, "新邮箱不能与当前绑定邮箱相同");
+    }
+
+    const emailInUse = await tx
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.emailLower, newEmailLower),
+          isNull(accounts.deletedAt),
+          ne(accounts.id, account.id)
+        )
+      )
+      .limit(1);
+
+    if (emailInUse.length > 0) {
+      throw new IdentityError("EMAIL_TAKEN", 409, "该邮箱已被其他账户使用");
+    }
+
+    await tx
+      .update(accounts)
+      .set({
+        pendingEmail: newEmail,
+        updatedAt: now,
+      })
+      .where(eq(accounts.id, account.id));
+
+    await tx
+      .update(authTokens)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(authTokens.accountId, account.id),
+          eq(authTokens.purpose, "email_change"),
+          isNull(authTokens.consumedAt)
+        )
+      );
+
+    await tx.insert(authTokens).values({
+      accountId: account.id,
+      purpose: "email_change",
+      tokenHash,
+      targetEmail: newEmailLower,
+      expiresAt,
+      createdAt: now,
+    });
+
+    return account;
+  });
+
+  const appUrl = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
+  const confirmUrl = `${appUrl}/verify-email-change?token=${encodeURIComponent(rawToken)}`;
+
+  await deps.mailAdapter.send({
+    to: newEmail,
+    subject: "请确认更换您的 HelloPit 绑定邮箱",
+    text: `您好 ${acctInfo.username}，\n\n请访问以下链接确认将账户邮箱更换为 ${newEmail}（${verifyTtlMin} 分钟内有效）：\n${confirmUrl}\n\n在您确认前，原绑定邮箱与登录状态均保持有效。`,
+    idempotencyKey: `email-change-${acctInfo.publicId}-${tokenHash.slice(0, 12)}`,
+  });
+
+  return {
+    sent: true,
+    pendingEmail: newEmail,
+    message: "验证邮件已发送至新邮箱；验证完成前原邮箱与当前会话保持有效。",
+  };
+}
+
+/**
+ * 第二阶段：通过 POST 确认一次性换绑 Token，原子切换主邮箱并清除 pending_email。
+ */
+export async function confirmEmailChange(
+  deps: Pick<IdentityDeps, "db" | "clock">,
+  input: { token: string }
+): Promise<{ email: string }> {
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+  const rawToken = input.token?.trim();
+
+  if (!rawToken || rawToken.length < 16) {
+    throw new IdentityError("INVALID_OR_EXPIRED_TOKEN", 400, "换绑链接无效、已过期或已被使用");
+  }
+
+  const tokenHash = hashSecretToken(rawToken);
+
+  return deps.db.transaction(async (tx) => {
+    const consumed = await tx
+      .update(authTokens)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(authTokens.tokenHash, tokenHash),
+          eq(authTokens.purpose, "email_change"),
+          isNull(authTokens.consumedAt),
+          gt(authTokens.expiresAt, now)
+        )
+      )
+      .returning({
+        accountId: authTokens.accountId,
+        targetEmail: authTokens.targetEmail,
+      });
+
+    const tokenRow = consumed[0];
+    if (!tokenRow || !tokenRow.targetEmail) {
+      throw new IdentityError("INVALID_OR_EXPIRED_TOKEN", 400, "换绑链接无效、已过期或已被使用");
+    }
+
+    const locked = await tx
+      .select({
+        id: accounts.id,
+        pendingEmail: accounts.pendingEmail,
+        deletedAt: accounts.deletedAt,
+      })
+      .from(accounts)
+      .where(and(eq(accounts.id, tokenRow.accountId), isNull(accounts.deletedAt)))
+      .for("update")
+      .limit(1);
+
+    const account = locked[0];
+    if (!account) {
+      throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "对应账户不存在或已注销");
+    }
+
+    if (
+      !account.pendingEmail ||
+      account.pendingEmail.toLowerCase() !== tokenRow.targetEmail
+    ) {
+      throw new IdentityError(
+        "INVALID_OR_EXPIRED_TOKEN",
+        400,
+        "该换绑申请已被新请求覆盖或取消"
+      );
+    }
+
+    const collision = await tx
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.emailLower, tokenRow.targetEmail),
+          isNull(accounts.deletedAt),
+          ne(accounts.id, account.id)
+        )
+      )
+      .limit(1);
+
+    if (collision.length > 0) {
+      throw new IdentityError("EMAIL_TAKEN", 409, "新邮箱已被其他账户占用");
+    }
+
+    await tx
+      .update(accounts)
+      .set({
+        email: account.pendingEmail,
+        emailLower: tokenRow.targetEmail,
+        pendingEmail: null,
+        emailVerifiedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(accounts.id, account.id));
+
+    await tx
+      .update(authTokens)
+      .set({ consumedAt: sql`COALESCE(${authTokens.consumedAt}, ${now})` })
+      .where(
+        and(
+          eq(authTokens.accountId, account.id),
+          eq(authTokens.purpose, "email_change"),
+          isNull(authTokens.consumedAt)
+        )
+      );
+
+    return { email: account.pendingEmail };
+  });
+}
+
+/**
+ * 修改用户名：校验 3–20 位 ASCII 字母/数字/下划线、180 天冷却期（V1 默认配置）及保留/别名冲突，写入历史别名。
+ */
+export async function changeUsername(
+  deps: Pick<IdentityDeps, "db" | "clock">,
+  input: { accountId: number; newUsername: string }
+): Promise<{ username: string; previousUsername: string; nextEligibleAt: string }> {
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+  const { username, usernameLower } = assertValidUsername(input.newUsername);
+  const cooldownDays = getValidatedV1Defaults().usernameChangeCooldownDays;
+  const cooldownMs = cooldownDays * 24 * 60 * 60 * 1000;
+
+  return deps.db.transaction(async (tx) => {
+    const locked = await tx
+      .select({
+        id: accounts.id,
+        username: accounts.username,
+        usernameLower: accounts.usernameLower,
+        usernameChangedAt: accounts.usernameChangedAt,
+        deletedAt: accounts.deletedAt,
+      })
+      .from(accounts)
+      .where(and(eq(accounts.id, input.accountId), isNull(accounts.deletedAt)))
+      .for("update")
+      .limit(1);
+
+    const account = locked[0];
+    if (!account) {
+      throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "对应账户不存在或已注销");
+    }
+
+    if (account.usernameLower === usernameLower) {
+      throw new IdentityError("SAME_USERNAME", 400, "新用户名不能与当前用户名相同");
+    }
+
+    if (account.usernameChangedAt) {
+      const elapsed = now.getTime() - account.usernameChangedAt.getTime();
+      if (elapsed < cooldownMs) {
+        const nextDate = new Date(account.usernameChangedAt.getTime() + cooldownMs);
+        throw new IdentityError(
+          "USERNAME_CHANGE_COOLDOWN",
+          429,
+          `用户名修改冷却期为 ${cooldownDays} 天，下次可修改时间：${nextDate.toISOString().slice(0, 10)}`
+        );
+      }
+    }
+
+    if (await isUsernameReserved(tx, usernameLower)) {
+      throw new IdentityError("USERNAME_TAKEN", 409, "该用户名已被占用或历史保留，请更换其他名称");
+    }
+
+    await tx
+      .insert(usernameAliases)
+      .values({
+        accountId: account.id,
+        aliasUsername: account.username,
+        aliasUsernameLower: account.usernameLower,
+        createdAt: now,
+      })
+      .onConflictDoNothing({ target: usernameAliases.aliasUsernameLower });
+
+    await tx
+      .update(accounts)
+      .set({
+        username,
+        usernameLower,
+        usernameChangedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(accounts.id, account.id));
+
+    return {
+      username,
+      previousUsername: account.username,
+      nextEligibleAt: new Date(now.getTime() + cooldownMs).toISOString(),
+    };
+  });
+}
+
+/**
+ * 解析公开个人主页（支持活跃用户、历史别名重定向以及注销后匿名化展示）。
+ */
+export async function resolvePublicProfileByUsername(
+  db: Database,
+  rawUsername: string
+): Promise<PublicProfileResolution> {
+  const normalized = rawUsername.trim().toLowerCase();
+  if (!normalized || normalized.length > 20) {
+    return { kind: "not_found" };
+  }
+
+  const directRows = await db
+    .select({
+      publicId: accounts.publicId,
+      username: accounts.username,
+      role: accounts.role,
+      trustLevel: accounts.trustLevel,
+      manualTrustLevelOverride: accounts.manualTrustLevelOverride,
+      status: accounts.status,
+      deletedAt: accounts.deletedAt,
+      createdAt: accounts.createdAt,
+    })
+    .from(accounts)
+    .where(eq(accounts.usernameLower, normalized))
+    .limit(1);
+
+  const direct = directRows[0];
+  if (direct) {
+    if (direct.deletedAt !== null || direct.status === "deleted") {
+      return {
+        kind: "deleted",
+        profile: {
+          publicId: direct.publicId,
+          displayName: "已注销用户",
+          status: "deleted",
+        },
+      };
+    }
+
+    return {
+      kind: "active",
+      profile: {
+        publicId: direct.publicId,
+        username: direct.username,
+        role: direct.role,
+        trustLevel: direct.manualTrustLevelOverride ?? direct.trustLevel,
+        status: direct.status,
+        createdAt: direct.createdAt.toISOString(),
+      },
+    };
+  }
+
+  const aliasRows = await db
+    .select({
+      publicId: accounts.publicId,
+      username: accounts.username,
+      status: accounts.status,
+      deletedAt: accounts.deletedAt,
+    })
+    .from(usernameAliases)
+    .innerJoin(accounts, eq(usernameAliases.accountId, accounts.id))
+    .where(eq(usernameAliases.aliasUsernameLower, normalized))
+    .limit(1);
+
+  const aliased = aliasRows[0];
+  if (!aliased) {
+    return { kind: "not_found" };
+  }
+
+  if (aliased.deletedAt !== null || aliased.status === "deleted") {
+    return {
+      kind: "deleted",
+      profile: {
+        publicId: aliased.publicId,
+        displayName: "已注销用户",
+        status: "deleted",
+      },
+    };
+  }
+
+  return {
+    kind: "alias_redirect",
+    canonicalUsername: aliased.username,
+  };
+}
+
+/**
+ * 批量解析正文中的 @用户名 提及（兼容历史曾用名别名，避免 N+1 查库）。
+ */
+export async function resolveMentions(
+  db: Database,
+  usernames: string[]
+): Promise<Map<string, ResolvedMention>> {
+  const uniqueLowers = Array.from(
+    new Set(
+      usernames
+        .map((u) => u.trim().toLowerCase())
+        .filter((u) => u.length >= 3 && u.length <= 20)
+    )
+  ).slice(0, 20);
+
+  const result = new Map<string, ResolvedMention>();
+  if (uniqueLowers.length === 0) {
+    return result;
+  }
+
+  const [directRows, aliasRows] = await Promise.all([
+    db
+      .select({
+        accountId: accounts.id,
+        publicId: accounts.publicId,
+        username: accounts.username,
+        usernameLower: accounts.usernameLower,
+      })
+      .from(accounts)
+      .where(
+        and(inArray(accounts.usernameLower, uniqueLowers), isNull(accounts.deletedAt))
+      ),
+    db
+      .select({
+        aliasLower: usernameAliases.aliasUsernameLower,
+        accountId: accounts.id,
+        publicId: accounts.publicId,
+        username: accounts.username,
+      })
+      .from(usernameAliases)
+      .innerJoin(accounts, eq(usernameAliases.accountId, accounts.id))
+      .where(
+        and(
+          inArray(usernameAliases.aliasUsernameLower, uniqueLowers),
+          isNull(accounts.deletedAt)
+        )
+      ),
+  ]);
+
+  for (const row of directRows) {
+    result.set(row.usernameLower, {
+      accountId: row.accountId,
+      publicId: row.publicId,
+      username: row.username,
+    });
+  }
+
+  for (const row of aliasRows) {
+    if (!result.has(row.aliasLower)) {
+      result.set(row.aliasLower, {
+        accountId: row.accountId,
+        publicId: row.publicId,
+        username: row.username,
+      });
+    }
+  }
+
+  return result;
+}
+
+/**
+ * 注销账户：
+ * - 强制要求身份重验证；
+ * - 立即吊销全部活跃会话；
+ * - 匿名化状态并清空邮箱/密码/OAuth 以允许原邮箱重新验证注册（从 TL0 起步）；
+ * - 永久保留原用户名与历史别名，严禁其他用户注册或冒用。
+ */
+export async function deleteAccount(
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock">,
+  input: { accountId: number; sessionPublicId: string }
+): Promise<{ deleted: true; reservedUsername: string; revokedSessions: number }> {
+  const reauthed = await isSessionReauthenticated(deps, input.sessionPublicId);
+  if (!reauthed) {
+    throw new IdentityError("REAUTH_REQUIRED", 403, "注销账户前请先完成身份重新验证");
+  }
+
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+
+  const reservedUsername = await deps.db.transaction(async (tx) => {
+    const locked = await tx
+      .select({
+        id: accounts.id,
+        username: accounts.username,
+        usernameLower: accounts.usernameLower,
+        deletedAt: accounts.deletedAt,
+      })
+      .from(accounts)
+      .where(and(eq(accounts.id, input.accountId), isNull(accounts.deletedAt)))
+      .for("update")
+      .limit(1);
+
+    const account = locked[0];
+    if (!account) {
+      throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "账户不存在或已注销");
+    }
+
+    await tx
+      .insert(usernameAliases)
+      .values({
+        accountId: account.id,
+        aliasUsername: account.username,
+        aliasUsernameLower: account.usernameLower,
+        createdAt: now,
+      })
+      .onConflictDoNothing({ target: usernameAliases.aliasUsernameLower });
+
+    await tx
+      .update(accounts)
+      .set({
+        email: null,
+        emailLower: null,
+        pendingEmail: null,
+        passwordHash: null,
+        emailVerifiedAt: null,
+        status: "deleted",
+        deletedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(accounts.id, account.id));
+
+    await tx.delete(oauthIdentities).where(eq(oauthIdentities.accountId, account.id));
+
+    await tx
+      .update(authTokens)
+      .set({ consumedAt: sql`COALESCE(${authTokens.consumedAt}, ${now})` })
+      .where(and(eq(authTokens.accountId, account.id), isNull(authTokens.consumedAt)));
+
+    return account.username;
+  });
+
+  const revokedSessions = await revokeAllSessionsForAccount(deps, input.accountId);
+
+  return {
+    deleted: true,
+    reservedUsername,
+    revokedSessions,
+  };
+}

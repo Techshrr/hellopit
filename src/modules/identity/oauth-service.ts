@@ -18,6 +18,7 @@ import { accounts, authTokens, oauthIdentities } from "./schema";
 import type { AuthSessionResult, IdentityDeps } from "./service";
 import { createStatefulSession, type AuthenticatedContext } from "./session-store";
 import { assertValidPassword } from "./validators";
+import { isUsernameReserved } from "./username-guard";
 
 const logger = createLogger("identity-oauth");
 
@@ -442,12 +443,8 @@ export async function handleGitHubOAuthCallback(
 
       let candidateUsername = baseUsername;
       for (let attempt = 0; attempt < 5; attempt++) {
-        const exists = await tx
-          .select({ id: accounts.id })
-          .from(accounts)
-          .where(eq(accounts.usernameLower, candidateUsername.toLowerCase()))
-          .limit(1);
-        if (exists.length === 0) {
+        const taken = await isUsernameReserved(tx, candidateUsername.toLowerCase());
+        if (!taken) {
           break;
         }
         const suffix = `_${makeCollisionSuffix()}`;

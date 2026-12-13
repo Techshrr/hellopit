@@ -3,6 +3,16 @@ export const IDENTITY_MODULE = "identity" as const;
 export { IdentityError } from "./errors";
 export { getIdentityDeps } from "./runtime";
 export {
+  changeUsername,
+  confirmEmailChange,
+  deleteAccount,
+  requestEmailChange,
+  resolveMentions,
+  resolvePublicProfileByUsername,
+  type PublicProfileResolution,
+  type ResolvedMention,
+} from "./lifecycle-service";
+export {
   getAccountCredentialsSummary,
   handleGitHubOAuthCallback,
   isSessionReauthenticated,
