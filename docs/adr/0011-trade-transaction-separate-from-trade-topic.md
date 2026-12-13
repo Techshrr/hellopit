@@ -10,7 +10,7 @@
 - 新增 Marketplace.TradeTransaction，关联一个 Trade Topic，并固定 Buyer、Seller（Seller 可代表 Member 或 Merchant）。
 - 一条 Trade Topic 可关联多笔 Transaction。
 - Transaction 状态为 Requested、Accepted、Declined、InProgress、CompletionPending、Completed、Cancelled、Expired、Disputed。
-- 一方声明完成进入 CompletionPending；另一方确认后才 Completed。
+- 一方声明完成进入 CompletionPending；另一方确认后才 Completed。Completed 仅可在可配置的完成后争议窗口内由案件流程重新进入 Disputed；窗口结束后不再改变交易完成状态。
 - 超时不得推定付款或交付完成。
 - TransactionEvent 追加记录状态变化、操作者、理由和时间。
 - Transaction Disputed 与 V1 Trade Topic 的公开 Disputed 状态分离；案件处理可建议 Moderator 复核公开 Topic，但不自动映射。
