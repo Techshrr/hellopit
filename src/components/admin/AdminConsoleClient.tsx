@@ -1,0 +1,990 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import type {
+  InviteCodeItem,
+  RegistrationMode,
+} from "@/modules/identity";
+import type {
+  AdminEditableConfigItem,
+  AdminModeratorBindingItem,
+} from "@/modules/moderation";
+import type { AdminNodeRecord, AdminTabRecord } from "@/modules/taxonomy";
+
+export interface AdminConsoleClientProps {
+  initialTabs: AdminTabRecord[];
+  initialNodes: AdminNodeRecord[];
+  initialModeratorBindings: AdminModeratorBindingItem[];
+  initialRegistrationMode: RegistrationMode;
+  initialInviteCodes: InviteCodeItem[];
+  initialConfigs: AdminEditableConfigItem[];
+}
+
+export function AdminConsoleClient({
+  initialTabs,
+  initialNodes,
+  initialModeratorBindings,
+  initialRegistrationMode,
+  initialInviteCodes,
+  initialConfigs,
+}: AdminConsoleClientProps) {
+  const router = useRouter();
+  const [tabs, setTabs] = useState(initialTabs);
+  const [nodes, setNodes] = useState(initialNodes);
+  const [bindings, setBindings] = useState(initialModeratorBindings);
+  const [regMode, setRegMode] = useState<RegistrationMode>(initialRegistrationMode);
+  const [invites, setInvites] = useState(initialInviteCodes);
+  const [configs, setConfigs] = useState(initialConfigs);
+
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Tab 创建表单
+  const [tabSlug, setTabSlug] = useState("");
+  const [tabName, setTabName] = useState("");
+  const [tabOrder, setTabOrder] = useState("10");
+
+  // Node 创建表单
+  const [nodeTabSlug, setNodeTabSlug] = useState(initialTabs[0]?.slug ?? "");
+  const [nodeSlug, setNodeSlug] = useState("");
+  const [nodeName, setNodeName] = useState("");
+  const [nodeTrade, setNodeTrade] = useState(false);
+
+  // Moderator 分配
+  const [modTarget, setModTarget] = useState("");
+  const [modScope, setModScope] = useState<"node" | "global">("node");
+  const [modNodeSlug, setModNodeSlug] = useState(initialNodes[0]?.slug ?? "");
+  const [modReason, setModReason] = useState("");
+
+  // TL 手动调整与解除
+  const [tlTarget, setTlTarget] = useState("");
+  const [tlLevel, setTlLevel] = useState("3");
+  const [tlReason, setTlReason] = useState("");
+  const [tlLookupResult, setTlLookupResult] = useState<string | null>(null);
+
+  // 邀请码创建
+  const [inviteNote, setInviteNote] = useState("");
+  const [inviteExpiresHours, setInviteExpiresHours] = useState("72");
+  const [latestCreatedCode, setLatestCreatedCode] = useState<string | null>(null);
+
+  // 永久封禁
+  const [banTarget, setBanTarget] = useState("");
+  const [banReason, setBanReason] = useState("");
+
+  // 配置更新
+  const [selectedConfigKey, setSelectedConfigKey] = useState(
+    initialConfigs[0]?.key ?? "engagement.trust_level_policy"
+  );
+  const [configJsonText, setConfigJsonText] = useState(
+    JSON.stringify(initialConfigs[0]?.value ?? null, null, 2)
+  );
+  const [configReason, setConfigReason] = useState("");
+
+  function clearFeedback() {
+    setNotice(null);
+    setError(null);
+  }
+
+  async function refreshInvitesAndMode() {
+    const res = await fetch("/api/v1/admin/registration");
+    if (res.ok) {
+      const data = (await res.json()) as {
+        mode: RegistrationMode;
+        inviteCodes: InviteCodeItem[];
+      };
+      setRegMode(data.mode);
+      setInvites(data.inviteCodes);
+    }
+  }
+
+  async function handleCreateTab(e: FormEvent) {
+    e.preventDefault();
+    clearFeedback();
+    setBusy(true);
+    try {
+      const res = await fetch("/api/v1/admin/taxonomy/tabs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug: tabSlug,
+          name: tabName,
+          sortOrder: Number.parseInt(tabOrder, 10) || 0,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        tab?: AdminTabRecord;
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.tab) {
+        setError(data.error?.message ?? "创建 Tab 失败");
+        return;
+      }
+      setTabs((prev) => [...prev, data.tab!]);
+      if (!nodeTabSlug) setNodeTabSlug(data.tab.slug);
+      setTabSlug("");
+      setTabName("");
+      setNotice(`已创建 Tab "${data.tab.name}" (${data.tab.slug})`);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleToggleTabActive(tab: AdminTabRecord) {
+    clearFeedback();
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/v1/admin/taxonomy/tabs/${encodeURIComponent(tab.slug)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: !tab.isActive }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        tab?: AdminTabRecord;
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.tab) {
+        setError(data.error?.message ?? "更新 Tab 失败");
+        return;
+      }
+      setTabs((prev) => prev.map((t) => (t.slug === tab.slug ? data.tab! : t)));
+      setNotice(`Tab "${data.tab.slug}" 已${data.tab.isActive ? "启用" : "停用"}`);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCreateNode(e: FormEvent) {
+    e.preventDefault();
+    clearFeedback();
+    setBusy(true);
+    try {
+      const res = await fetch("/api/v1/admin/taxonomy/nodes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tabSlug: nodeTabSlug,
+          slug: nodeSlug,
+          name: nodeName,
+          isTradeEnabled: nodeTrade,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        node?: AdminNodeRecord;
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.node) {
+        setError(data.error?.message ?? "创建 Node 失败");
+        return;
+      }
+      setNodes((prev) => [...prev, data.node!]);
+      if (!modNodeSlug) setModNodeSlug(data.node.slug);
+      setNodeSlug("");
+      setNodeName("");
+      setNotice(`已创建 Node "${data.node.name}" (${data.node.slug})`);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleToggleNodeFlag(
+    node: AdminNodeRecord,
+    field: "isTradeEnabled" | "isActive"
+  ) {
+    clearFeedback();
+    setBusy(true);
+    try {
+      const payload =
+        field === "isTradeEnabled"
+          ? { isTradeEnabled: !node.isTradeEnabled }
+          : { isActive: !node.isActive };
+      const res = await fetch(
+        `/api/v1/admin/taxonomy/nodes/${encodeURIComponent(node.slug)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        node?: AdminNodeRecord;
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.node) {
+        setError(data.error?.message ?? "更新 Node 失败");
+        return;
+      }
+      setNodes((prev) => prev.map((n) => (n.slug === node.slug ? data.node! : n)));
+      setNotice(`Node "${data.node.slug}" 配置已更新`);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAssignModerator(revoke: boolean) {
+    clearFeedback();
+    setBusy(true);
+    try {
+      const res = await fetch("/api/v1/admin/moderators", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetIdentifier: modTarget,
+          scope: modScope,
+          ...(modScope === "node" ? { nodeSlug: modNodeSlug } : {}),
+          revoke,
+          reason: modReason,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        result?: { username: string; role: string };
+        error?: { message?: string };
+      };
+      if (!res.ok) {
+        setError(data.error?.message ?? "分配版主失败");
+        return;
+      }
+      const listRes = await fetch("/api/v1/admin/moderators");
+      if (listRes.ok) {
+        const listData = (await listRes.json()) as { items: AdminModeratorBindingItem[] };
+        setBindings(listData.items);
+      }
+      setNotice(
+        `已完成 Moderator ${revoke ? "撤销" : "授予"}：@${data.result?.username ?? modTarget}（当前角色：${data.result?.role ?? ""}）`
+      );
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleLookupTrustLevel() {
+    clearFeedback();
+    if (!tlTarget.trim()) return;
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `/api/v1/admin/accounts/${encodeURIComponent(tlTarget.trim())}/trust-level`
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        username?: string;
+        status?: string;
+        overview?: {
+          effectiveLevel: number;
+          automaticLevel: number;
+          manualOverride: boolean;
+          manualReason: string | null;
+        };
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.overview) {
+        setError(data.error?.message ?? "查询账户 TL 状态失败");
+        setTlLookupResult(null);
+        return;
+      }
+      setTlLookupResult(
+        `@${data.username} (${data.status})：有效 TL${data.overview.effectiveLevel} / 自动 TL${data.overview.automaticLevel} / 手动覆盖：${
+          data.overview.manualOverride
+            ? `开启（${data.overview.manualReason ?? ""}）`
+            : "未开启"
+        }`
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSetTlOverride(e: FormEvent) {
+    e.preventDefault();
+    clearFeedback();
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `/api/v1/admin/accounts/${encodeURIComponent(tlTarget.trim())}/trust-level`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            targetLevel: Number.parseInt(tlLevel, 10),
+            reason: tlReason,
+          }),
+        }
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        username?: string;
+        overview?: { effectiveLevel: number; automaticLevel: number };
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.overview) {
+        setError(data.error?.message ?? "手动设置 TL 失败");
+        return;
+      }
+      setNotice(`已将 @${data.username} 手动覆盖为 TL${data.overview.effectiveLevel} 并记录审计日志`);
+      await handleLookupTrustLevel();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleClearTlOverride() {
+    clearFeedback();
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `/api/v1/admin/accounts/${encodeURIComponent(tlTarget.trim())}/trust-level`,
+        {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: tlReason }),
+        }
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        username?: string;
+        overview?: { effectiveLevel: number };
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.overview) {
+        setError(data.error?.message ?? "解除 TL 覆盖失败");
+        return;
+      }
+      setNotice(
+        `已解除 @${data.username} 的手动 TL 覆盖（当前回归自动 TL${data.overview.effectiveLevel}），已记录审计日志`
+      );
+      await handleLookupTrustLevel();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSwitchRegistrationMode(nextMode: RegistrationMode) {
+    clearFeedback();
+    setBusy(true);
+    try {
+      const res = await fetch("/api/v1/admin/registration", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: nextMode,
+          reason: `后台切换注册模式为 ${nextMode}`,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        mode?: RegistrationMode;
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.mode) {
+        setError(data.error?.message ?? "切换注册模式失败");
+        return;
+      }
+      setRegMode(data.mode);
+      setNotice(
+        `注册模式已切换为：${data.mode === "invite_only" ? "仅限一次性邀请码" : "开放注册"}`
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCreateInvite(e: FormEvent) {
+    e.preventDefault();
+    clearFeedback();
+    setBusy(true);
+    try {
+      const hours = Number.parseFloat(inviteExpiresHours);
+      const res = await fetch("/api/v1/admin/registration/invites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          note: inviteNote,
+          expiresInHours: Number.isFinite(hours) && hours > 0 ? hours : null,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        invite?: { code: string; publicId: string };
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.invite) {
+        setError(data.error?.message ?? "生成邀请码失败");
+        return;
+      }
+      setLatestCreatedCode(data.invite.code);
+      setInviteNote("");
+      await refreshInvitesAndMode();
+      setNotice(`已生成一次性邀请码，请及时复制保存（明文仅展示一次）`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRevokeInvite(publicId: string) {
+    clearFeedback();
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `/api/v1/admin/registration/invites/${encodeURIComponent(publicId)}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        setError(data.error?.message ?? "作废邀请码失败");
+        return;
+      }
+      await refreshInvitesAndMode();
+      setNotice(`邀请码 ${publicId} 已作废`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePermanentBan(e: FormEvent) {
+    e.preventDefault();
+    clearFeedback();
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `/api/v1/admin/accounts/${encodeURIComponent(banTarget.trim())}/ban`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: banReason }),
+        }
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        accountPublicId?: string;
+        revokedSessions?: number;
+        error?: { message?: string };
+      };
+      if (!res.ok) {
+        setError(data.error?.message ?? "执行永久封禁失败");
+        return;
+      }
+      setNotice(
+        `已永久封禁账号 ${data.accountPublicId}，并即时清除 ${data.revokedSessions ?? 0} 个活跃会话`
+      );
+      setBanTarget("");
+      setBanReason("");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveConfig(e: FormEvent) {
+    e.preventDefault();
+    clearFeedback();
+    let parsedValue: unknown;
+    try {
+      parsedValue = JSON.parse(configJsonText);
+    } catch {
+      setError("配置内容必须是合法 JSON");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const res = await fetch("/api/v1/admin/configs", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          key: selectedConfigKey,
+          value: parsedValue,
+          reason: configReason,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        config?: AdminEditableConfigItem;
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.config) {
+        setError(data.error?.message ?? "更新配置失败");
+        return;
+      }
+      setConfigs((prev) =>
+        prev.map((c) => (c.key === data.config!.key ? data.config! : c))
+      );
+      setNotice(`系统配置 "${data.config.key}" 已更新并写入审计日志`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6 text-xs">
+      {error ? (
+        <div
+          role="alert"
+          className="rounded border border-red-200 bg-red-50 px-3 py-2 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+        >
+          {error}
+        </div>
+      ) : null}
+      {notice ? (
+        <div
+          role="status"
+          className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+        >
+          {notice}
+        </div>
+      ) : null}
+
+      {/* 1. Tab 与 Node 编排 */}
+      <section className="space-y-3 border-b border-neutral-200 pb-5 dark:border-neutral-800">
+        <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+          1. Tab 与 Node 内容架构编排
+        </h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <form onSubmit={handleCreateTab} className="space-y-2 rounded border border-neutral-200 p-3 dark:border-neutral-800">
+            <div className="font-medium text-neutral-800 dark:text-neutral-200">新建 Tab</div>
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="text"
+                required
+                placeholder="slug (如 tech)"
+                value={tabSlug}
+                onChange={(e) => setTabSlug(e.target.value)}
+                className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+              />
+              <input
+                type="text"
+                required
+                placeholder="显示名称"
+                value={tabName}
+                onChange={(e) => setTabName(e.target.value)}
+                className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+              />
+              <input
+                type="number"
+                placeholder="排序"
+                value={tabOrder}
+                onChange={(e) => setTabOrder(e.target.value)}
+                className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+            >
+              创建 Tab
+            </button>
+          </form>
+
+          <form onSubmit={handleCreateNode} className="space-y-2 rounded border border-neutral-200 p-3 dark:border-neutral-800">
+            <div className="font-medium text-neutral-800 dark:text-neutral-200">新建 Node</div>
+            <div className="grid grid-cols-3 gap-2">
+              <select
+                value={nodeTabSlug}
+                onChange={(e) => setNodeTabSlug(e.target.value)}
+                className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+              >
+                {tabs.map((t) => (
+                  <option key={t.slug} value={t.slug}>
+                    {t.name} ({t.slug})
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                required
+                placeholder="slug"
+                value={nodeSlug}
+                onChange={(e) => setNodeSlug(e.target.value)}
+                className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Node 名称"
+                value={nodeName}
+                onChange={(e) => setNodeName(e.target.value)}
+                className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <label className="inline-flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={nodeTrade}
+                  onChange={(e) => setNodeTrade(e.target.checked)}
+                />
+                <span>启用 Trade Topic 交易属性</span>
+              </label>
+              <button
+                type="submit"
+                disabled={busy || !nodeTabSlug}
+                className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+              >
+                创建 Node
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="space-y-1">
+            <div className="font-medium text-neutral-700 dark:text-neutral-300">全部 Tab ({tabs.length})</div>
+            <ul className="divide-y divide-neutral-100 rounded border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
+              {tabs.map((tab) => (
+                <li key={tab.slug} className="flex items-center justify-between px-2.5 py-1.5">
+                  <span>
+                    <span className="font-mono">{tab.slug}</span> · {tab.name}（排序 {tab.sortOrder}）
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleToggleTabActive(tab)}
+                    className="rounded border border-neutral-200 px-2 py-0.5 hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+                  >
+                    {tab.isActive ? "停用" : "启用"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="space-y-1">
+            <div className="font-medium text-neutral-700 dark:text-neutral-300">全部 Node ({nodes.length})</div>
+            <ul className="max-h-52 divide-y divide-neutral-100 overflow-y-auto rounded border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
+              {nodes.map((node) => (
+                <li key={node.slug} className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+                  <span className="truncate">
+                    <span className="font-mono">{node.slug}</span> · {node.name} [{node.tabSlug}]
+                  </span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleToggleNodeFlag(node, "isTradeEnabled")}
+                      className={`rounded border px-1.5 py-0.5 ${
+                        node.isTradeEnabled
+                          ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                          : "border-neutral-200 text-neutral-600 dark:border-neutral-700 dark:text-neutral-400"
+                      }`}
+                    >
+                      {node.isTradeEnabled ? "交易开" : "交易关"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleToggleNodeFlag(node, "isActive")}
+                      className="rounded border border-neutral-200 px-1.5 py-0.5 dark:border-neutral-700"
+                    >
+                      {node.isActive ? "启用中" : "已停用"}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Moderator 授权管理 */}
+      <section className="space-y-3 border-b border-neutral-200 pb-5 dark:border-neutral-800">
+        <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+          2. 全站 / 指定 Node Moderator 委任与撤销
+        </h2>
+        <div className="grid gap-2 sm:grid-cols-4">
+          <input
+            type="text"
+            placeholder="用户名或 PublicID"
+            value={modTarget}
+            onChange={(e) => setModTarget(e.target.value)}
+            className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+          />
+          <select
+            value={modScope}
+            onChange={(e) => setModScope(e.target.value === "global" ? "global" : "node")}
+            className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+          >
+            <option value="node">指定 Node 范围</option>
+            <option value="global">全站 Moderator</option>
+          </select>
+          {modScope === "node" ? (
+            <select
+              value={modNodeSlug}
+              onChange={(e) => setModNodeSlug(e.target.value)}
+              className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+            >
+              {nodes.map((n) => (
+                <option key={n.slug} value={n.slug}>
+                  {n.name} ({n.slug})
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="flex items-center px-2 text-neutral-500">全站节点生效</div>
+          )}
+          <input
+            type="text"
+            placeholder="审计原因（必填）"
+            value={modReason}
+            onChange={(e) => setModReason(e.target.value)}
+            className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handleAssignModerator(false)}
+            className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+          >
+            授予 Moderator 权限
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handleAssignModerator(true)}
+            className="rounded border border-red-300 px-3 py-1 font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300"
+          >
+            撤销 Moderator 权限
+          </button>
+        </div>
+        {bindings.length > 0 ? (
+          <ul className="divide-y divide-neutral-100 rounded border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
+            {bindings.map((b) => (
+              <li key={`${b.accountPublicId}-${b.nodeSlug}`} className="flex justify-between px-2.5 py-1.5">
+                <span>
+                  @{b.username ?? b.accountPublicId} ({b.accountPublicId}) →{" "}
+                  <span className="font-mono">{b.nodeSlug}</span> ({b.nodeName})
+                </span>
+                <span className="text-neutral-400">{b.createdAt.slice(0, 10)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+
+      {/* 3. Trust Level 手动赋权与解除 */}
+      <section className="space-y-3 border-b border-neutral-200 pb-5 dark:border-neutral-800">
+        <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+          3. Trust Level 手动调整（覆盖保护）与显式解除
+        </h2>
+        <form onSubmit={handleSetTlOverride} className="space-y-2">
+          <div className="grid gap-2 sm:grid-cols-4">
+            <input
+              type="text"
+              required
+              placeholder="用户名或 PublicID"
+              value={tlTarget}
+              onChange={(e) => setTlTarget(e.target.value)}
+              className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+            />
+            <select
+              value={tlLevel}
+              onChange={(e) => setTlLevel(e.target.value)}
+              className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+            >
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((lvl) => (
+                <option key={lvl} value={String(lvl)}>
+                  手动覆盖至 TL{lvl}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              required
+              placeholder="调整/解除审计原因"
+              value={tlReason}
+              onChange={(e) => setTlReason(e.target.value)}
+              className="rounded border border-neutral-300 px-2 py-1 sm:col-span-2 dark:border-neutral-700 dark:bg-neutral-800"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleLookupTrustLevel}
+              className="rounded border border-neutral-300 px-3 py-1 hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+            >
+              查询当前状态
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+            >
+              设置手动覆盖
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleClearTlOverride}
+              className="rounded border border-amber-300 px-3 py-1 font-medium text-amber-800 hover:bg-amber-50 disabled:opacity-50 dark:border-amber-800 dark:text-amber-300"
+            >
+              解除覆盖（恢复自动评估）
+            </button>
+          </div>
+          {tlLookupResult ? (
+            <div className="rounded bg-neutral-50 px-2.5 py-1.5 text-neutral-700 dark:bg-neutral-800/70 dark:text-neutral-200">
+              {tlLookupResult}
+            </div>
+          ) : null}
+        </form>
+      </section>
+
+      {/* 4. 注册模式开关与一次性邀请码 */}
+      <section className="space-y-3 border-b border-neutral-200 pb-5 dark:border-neutral-800">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+            4. 注册准入开关与一次性邀请码管理
+          </h2>
+          <div className="flex items-center gap-2">
+            <span className="text-neutral-500">
+              当前模式：
+              <strong className="text-neutral-900 dark:text-neutral-100">
+                {regMode === "invite_only" ? "仅限邀请码注册" : "开放注册"}
+              </strong>
+            </span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                handleSwitchRegistrationMode(regMode === "invite_only" ? "open" : "invite_only")
+              }
+              className="rounded border border-neutral-300 px-2.5 py-1 font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+            >
+              切换为{regMode === "invite_only" ? "开放注册" : "仅邀请码注册"}
+            </button>
+          </div>
+        </div>
+
+        <form onSubmit={handleCreateInvite} className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            placeholder="邀请码备注（可选）"
+            value={inviteNote}
+            onChange={(e) => setInviteNote(e.target.value)}
+            className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+          />
+          <input
+            type="number"
+            min="1"
+            placeholder="有效小时数"
+            value={inviteExpiresHours}
+            onChange={(e) => setInviteExpiresHours(e.target.value)}
+            className="w-28 rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+          />
+          <button
+            type="submit"
+            disabled={busy}
+            className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+          >
+            生成一次性邀请码
+          </button>
+        </form>
+
+        {latestCreatedCode ? (
+          <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 font-mono text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            新生成邀请码（请立即复制，刷新后不可再查看明文）：{latestCreatedCode}
+          </div>
+        ) : null}
+
+        <ul className="max-h-48 divide-y divide-neutral-100 overflow-y-auto rounded border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
+          {invites.map((inv) => (
+            <li key={inv.publicId} className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+              <span>
+                <span className="font-mono">{inv.codePreview}</span> · [{inv.status}]
+                {inv.note ? ` · ${inv.note}` : ""}
+                {inv.usedByUsername ? ` · 使用者 @${inv.usedByUsername}` : ""}
+              </span>
+              {inv.status === "unused" ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleRevokeInvite(inv.publicId)}
+                  className="rounded border border-red-200 px-2 py-0.5 text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300"
+                >
+                  作废
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* 5. 永久封禁与系统配置 */}
+      <section className="grid gap-6 md:grid-cols-2">
+        <form onSubmit={handlePermanentBan} className="space-y-2 rounded border border-red-200 p-3 dark:border-red-900/60">
+          <h2 className="text-sm font-semibold text-red-700 dark:text-red-300">
+            5A. 永久封禁账号（即时吊销全部会话）
+          </h2>
+          <input
+            type="text"
+            required
+            placeholder="目标用户名或 PublicID"
+            value={banTarget}
+            onChange={(e) => setBanTarget(e.target.value)}
+            className="w-full rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+          />
+          <input
+            type="text"
+            required
+            placeholder="永久封禁依据与原因（必填，记入审计日志）"
+            value={banReason}
+            onChange={(e) => setBanReason(e.target.value)}
+            className="w-full rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+          />
+          <button
+            type="submit"
+            disabled={busy}
+            className="rounded bg-red-600 px-3 py-1 font-medium text-white hover:bg-red-700 disabled:opacity-50"
+          >
+            确认永久封禁
+          </button>
+        </form>
+
+        <form onSubmit={handleSaveConfig} className="space-y-2 rounded border border-neutral-200 p-3 dark:border-neutral-800">
+          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+            5B. 系统可配置策略参数
+          </h2>
+          <select
+            value={selectedConfigKey}
+            onChange={(e) => {
+              const nextKey = e.target.value;
+              setSelectedConfigKey(nextKey as typeof selectedConfigKey);
+              const found = configs.find((c) => c.key === nextKey);
+              setConfigJsonText(JSON.stringify(found?.value ?? null, null, 2));
+            }}
+            className="w-full rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+          >
+            {configs.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.key} — {c.description}
+              </option>
+            ))}
+          </select>
+          <textarea
+            rows={4}
+            value={configJsonText}
+            onChange={(e) => setConfigJsonText(e.target.value)}
+            className="w-full rounded border border-neutral-300 px-2 py-1 font-mono text-[11px] dark:border-neutral-700 dark:bg-neutral-800"
+          />
+          <div className="flex gap-2">
+            <input
+              type="text"
+              placeholder="修改备注（可选）"
+              value={configReason}
+              onChange={(e) => setConfigReason(e.target.value)}
+              className="flex-1 rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+            />
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+            >
+              保存配置
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}

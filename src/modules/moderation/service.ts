@@ -60,7 +60,15 @@ export async function appendModerationLog(
     actorAccountId: number;
     actorRole: "moderator" | "admin";
     action: string;
-    targetType: "topic" | "reply" | "account" | "report" | "node";
+    targetType:
+      | "topic"
+      | "reply"
+      | "account"
+      | "report"
+      | "node"
+      | "tab"
+      | "invite_code"
+      | "config";
     targetPublicId: string;
     nodeId?: number | null;
     beforeState?: string;

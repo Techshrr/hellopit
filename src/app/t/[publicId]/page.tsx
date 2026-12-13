@@ -185,6 +185,11 @@ export default async function TopicDetailPage({
                 {topic.author.username}
               </Link>
             )}
+            {topic.author.banned ? (
+              <span className="rounded bg-red-100 px-1 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                已封禁
+              </span>
+            ) : null}
             <span>·</span>
             <time dateTime={topic.createdAt}>
               发布于 {topic.createdAt.slice(0, 16).replace("T", " ")}

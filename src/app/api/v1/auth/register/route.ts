@@ -15,6 +15,7 @@ const registerSchema = z.object({
   username: z.string().min(1, "请输入用户名"),
   password: z.string().min(1, "请输入密码"),
   turnstileToken: z.string().min(1, "请完成人机验证"),
+  inviteCode: z.string().trim().max(64).optional(),
 });
 
 export async function POST(request: Request) {

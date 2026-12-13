@@ -8,13 +8,19 @@ import { zhCN } from "@/shared/copy/zh-CN";
 export interface RegisterFormProps {
   turnstileMode: "fake" | "cloudflare";
   turnstileSiteKey?: string;
+  registrationMode?: "open" | "invite_only";
 }
 
-export function RegisterForm({ turnstileMode, turnstileSiteKey }: RegisterFormProps) {
+export function RegisterForm({
+  turnstileMode,
+  turnstileSiteKey,
+  registrationMode = "open",
+}: RegisterFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [turnstileToken, setTurnstileToken] = useState(
     turnstileMode === "fake" ? "local-dev-pass" : ""
   );
@@ -35,6 +41,7 @@ export function RegisterForm({ turnstileMode, turnstileSiteKey }: RegisterFormPr
           username,
           password,
           turnstileToken,
+          ...(inviteCode.trim() ? { inviteCode: inviteCode.trim() } : {}),
         }),
       });
 
@@ -119,6 +126,25 @@ export function RegisterForm({ turnstileMode, turnstileSiteKey }: RegisterFormPr
           className="mt-1 w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
         />
       </div>
+
+      {registrationMode === "invite_only" ? (
+        <div>
+          <label htmlFor="reg-invite-code" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+            一次性邀请码（当前仅开放邀请注册）
+          </label>
+          <input
+            id="reg-invite-code"
+            name="inviteCode"
+            type="text"
+            required
+            maxLength={64}
+            placeholder="例如 HP-XXXXXXXX"
+            value={inviteCode}
+            onChange={(e) => setInviteCode(e.target.value)}
+            className="mt-1 w-full rounded border border-neutral-300 bg-white px-3 py-2 font-mono text-sm text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+          />
+        </div>
+      ) : null}
 
       <div>
         <label htmlFor="reg-turnstile" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">

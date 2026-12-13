@@ -127,8 +127,34 @@ export const usernameAliases = pgTable(
   (table) => [index("username_aliases_account_id_idx").on(table.accountId)]
 );
 
+export const inviteCodes = pgTable(
+  "invite_codes",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    codeHash: varchar("code_hash", { length: 64 }).notNull().unique(),
+    codePreview: varchar("code_preview", { length: 24 }).notNull(),
+    note: varchar("note", { length: 160 }).notNull().default(""),
+    createdByAccountId: integer("created_by_account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    usedByAccountId: integer("used_by_account_id").references(() => accounts.id, {
+      onDelete: "set null",
+    }),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("invite_codes_created_at_idx").on(table.createdAt),
+    index("invite_codes_used_by_idx").on(table.usedByAccountId),
+  ]
+);
+
 export type AccountRow = typeof accounts.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 export type AuthTokenRow = typeof authTokens.$inferSelect;
 export type OAuthIdentityRow = typeof oauthIdentities.$inferSelect;
 export type UsernameAliasRow = typeof usernameAliases.$inferSelect;
+export type InviteCodeRow = typeof inviteCodes.$inferSelect;

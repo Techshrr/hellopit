@@ -14,6 +14,7 @@ import {
   verifyPassword,
 } from "@/shared/security";
 import { IdentityError } from "./errors";
+import { getRegistrationPolicy } from "./invite-service";
 import { accounts, authTokens, oauthIdentities } from "./schema";
 import type { AuthSessionResult, IdentityDeps } from "./service";
 import { createStatefulSession, type AuthenticatedContext } from "./session-store";
@@ -403,6 +404,16 @@ export async function handleGitHubOAuthCallback(
       rawToken: session.rawToken,
       expiresAt: session.expiresAt,
     };
+  }
+
+  // 新建 GitHub OAuth 账号：先检查仅邀请码注册开关，防绕过
+  const regPolicy = await getRegistrationPolicy(deps.db);
+  if (regPolicy.mode === "invite_only") {
+    throw new IdentityError(
+      "INVITE_ONLY_REGISTRATION",
+      403,
+      "当前站点已开启仅邀请码注册，无法通过 GitHub OAuth 直接创建新账号；请使用邀请码注册后在设置中绑定"
+    );
   }
 
   // 新建 GitHub OAuth 账号：防未验证本地账号邮箱接管漏洞

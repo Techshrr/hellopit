@@ -59,6 +59,7 @@ function toPublicReplyItem(
     displayName: "已注销用户",
     trustLevel: 0,
     deleted: true,
+    banned: false,
   };
 
   if (row.status === "withdrawn" || row.status === "hidden" || row.status === "purged") {
@@ -77,6 +78,7 @@ function toPublicReplyItem(
             displayName: "已清除",
             trustLevel: 0,
             deleted: true,
+            banned: false,
           }
         : author;
 

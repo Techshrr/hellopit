@@ -1,8 +1,10 @@
 import { and, asc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
-import { systemClock } from "@/shared/clock";
+import type Redis from "ioredis";
+import { systemClock, type Clock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { IdentityError } from "./errors";
 import { accounts } from "./schema";
+import { revokeAllSessionsForAccount } from "./session-store";
 
 export interface TrustEvaluationAccountItem {
   accountId: number;
@@ -376,6 +378,123 @@ export async function setAccountMuteUntil(
     return {
       previousMutedUntil: prev.mutedUntil,
       mutedUntil: input.mutedUntil,
+    };
+  });
+}
+
+export interface PermanentBanResult {
+  accountPublicId: string;
+  previousStatus: string;
+  newStatus: "banned";
+  revokedSessions: number;
+}
+
+/**
+ * 永久封禁账户：
+ * 将 accounts.status 更新为 banned（banned_until 置空代表永久），并立即销毁该账户下全部 PG 与 Redis Session。
+ */
+export async function banAccountPermanently(
+  deps: { db: Database; redis: Redis; clock?: Clock },
+  input: { accountId: number; now?: Date }
+): Promise<PermanentBanResult> {
+  const now = input.now ?? (deps.clock ?? systemClock).now();
+
+  const updated = await deps.db.transaction(async (tx) => {
+    const existing = await tx
+      .select({
+        id: accounts.id,
+        publicId: accounts.publicId,
+        status: accounts.status,
+        deletedAt: accounts.deletedAt,
+      })
+      .from(accounts)
+      .where(eq(accounts.id, input.accountId))
+      .for("update")
+      .limit(1);
+
+    const row = existing[0];
+    if (!row) {
+      throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "目标账户不存在");
+    }
+    if (row.deletedAt !== null || row.status === "deleted") {
+      throw new IdentityError("ACCOUNT_DELETED", 409, "目标账户已注销");
+    }
+    if (row.status === "banned") {
+      throw new IdentityError("ACCOUNT_ALREADY_BANNED", 409, "目标账户已被永久封禁");
+    }
+
+    await tx
+      .update(accounts)
+      .set({
+        status: "banned",
+        bannedUntil: null,
+        updatedAt: now,
+      })
+      .where(eq(accounts.id, row.id));
+
+    return {
+      publicId: row.publicId,
+      previousStatus: row.status,
+    };
+  });
+
+  const revokedSessions = await revokeAllSessionsForAccount(
+    { db: deps.db, redis: deps.redis, clock: deps.clock },
+    input.accountId
+  );
+
+  return {
+    accountPublicId: updated.publicId,
+    previousStatus: updated.previousStatus,
+    newStatus: "banned",
+    revokedSessions,
+  };
+}
+
+/**
+ * 授予或撤销账户的社区 Moderator 角色（Admin 账号及已注销/封禁账号不可通过此方法变更）。
+ */
+export async function setAccountModeratorRole(
+  db: Database,
+  input: {
+    accountId: number;
+    role: "member" | "moderator";
+    now?: Date;
+  }
+): Promise<{ previousRole: string; newRole: "member" | "moderator" }> {
+  const now = input.now ?? systemClock.now();
+  return db.transaction(async (tx) => {
+    const existing = await tx
+      .select({
+        id: accounts.id,
+        role: accounts.role,
+        status: accounts.status,
+        deletedAt: accounts.deletedAt,
+      })
+      .from(accounts)
+      .where(eq(accounts.id, input.accountId))
+      .for("update")
+      .limit(1);
+
+    const row = existing[0];
+    if (!row || row.deletedAt !== null || row.status === "deleted") {
+      throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "目标账户不存在或已注销");
+    }
+    if (row.status === "banned") {
+      throw new IdentityError("ACCOUNT_BANNED", 409, "已封禁账户不可变更版主权限");
+    }
+    if (row.role === "admin") {
+      throw new IdentityError("CANNOT_MODIFY_ADMIN_ROLE", 403, "不可变更 Admin 账户角色");
+    }
+
+    await tx
+      .update(accounts)
+      .set({ role: input.role, updatedAt: now })
+      .where(eq(accounts.id, row.id));
+
+    return {
+      previousRole: row.role,
+      newRole: input.role,
     };
   });
 }

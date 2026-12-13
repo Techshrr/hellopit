@@ -55,10 +55,11 @@ export interface PublicAuthorSummary {
   displayName: string;
   trustLevel: number;
   deleted: boolean;
+  banned: boolean;
 }
 
 /**
- * 批量读取公开作者摘要（单次查询消除列表 N+1，已注销账号匿名化返回）。
+ * 批量读取公开作者摘要（单次查询消除列表 N+1，已注销账号匿名化返回，封禁账号保留封禁标识）。
  */
 export async function getPublicAuthorsByIds(
   db: Database,
@@ -87,6 +88,7 @@ export async function getPublicAuthorsByIds(
 
   for (const row of rows) {
     const deleted = row.deletedAt !== null || row.status === "deleted";
+    const banned = !deleted && row.status === "banned";
     map.set(row.id, {
       accountId: row.id,
       publicId: row.publicId,
@@ -94,6 +96,7 @@ export async function getPublicAuthorsByIds(
       displayName: deleted ? "已注销用户" : row.username,
       trustLevel: row.manualTrustLevelOverride ?? row.trustLevel,
       deleted,
+      banned,
     });
   }
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { RegisterForm } from "@/components/auth/RegisterForm";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { getRegistrationPolicy } from "@/modules/identity";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -16,7 +17,11 @@ export const metadata: Metadata = {
 export default async function RegisterPage() {
   const db = getDb();
   const env = getEnv();
-  const [tabs, nodes] = await Promise.all([listActiveTabs(db), listActiveNodes(db)]);
+  const [tabs, nodes, registrationPolicy] = await Promise.all([
+    listActiveTabs(db),
+    listActiveNodes(db),
+    getRegistrationPolicy(db),
+  ]);
 
   return (
     <SiteShell tabs={tabs} nodes={nodes}>
@@ -32,6 +37,7 @@ export default async function RegisterPage() {
         <RegisterForm
           turnstileMode={env.TURNSTILE_MODE}
           turnstileSiteKey={env.TURNSTILE_SITE_KEY}
+          registrationMode={registrationPolicy.mode}
         />
       </section>
     </SiteShell>
