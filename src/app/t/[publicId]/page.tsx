@@ -233,14 +233,16 @@ export default async function TopicDetailPage({
               </>
             ) : null}
           </div>
-          <TopicAuthorControls
-            topicPublicId={topic.publicId}
-            initialTitle={topic.title}
-            initialMarkdown={topic.bodyMarkdown}
-            isAuthor={Boolean(viewer && viewer.publicId === topic.author.publicId)}
-            isActive={topic.status === "active"}
-            isLocked={topic.isLocked}
-          />
+          {viewer && viewer.publicId === topic.author.publicId ? (
+            <TopicAuthorControls
+              topicPublicId={topic.publicId}
+              initialTitle={topic.title}
+              initialMarkdown={topic.bodyMarkdown}
+              isAuthor
+              isActive={topic.status === "active"}
+              isLocked={topic.isLocked}
+            />
+          ) : null}
         </div>
       </article>
 
