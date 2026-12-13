@@ -134,6 +134,13 @@
       "when": 1797197845396,
       "tag": "0018_safe_pretty_boy",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797198256381,
+      "tag": "0019_pale_riptide",
+      "breakpoints": true
     }
   ]
 }

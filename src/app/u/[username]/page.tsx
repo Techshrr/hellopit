@@ -121,7 +121,15 @@ export default async function UserProfilePage({ params }: UserProfilePageProps) 
               <div>
                 <dt className="text-neutral-500 dark:text-neutral-400">账户状态</dt>
                 <dd className="mt-0.5 text-neutral-900 dark:text-neutral-100">
-                  {resolution.profile.status === "active" ? "正常" : resolution.profile.status}
+                  {resolution.profile.status === "active" ? (
+                    "正常"
+                  ) : resolution.profile.status === "banned" ? (
+                    <span className="inline-block rounded bg-red-100 px-1.5 py-0.5 font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                      已永久封禁
+                    </span>
+                  ) : (
+                    resolution.profile.status
+                  )}
                 </dd>
               </div>
             </dl>

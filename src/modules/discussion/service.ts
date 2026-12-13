@@ -119,6 +119,7 @@ function toTopicListItem(
     displayName: "已注销用户",
     trustLevel: 0,
     deleted: true,
+    banned: false,
   };
 
   return {

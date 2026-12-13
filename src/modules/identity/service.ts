@@ -14,6 +14,7 @@ import {
   verifyPassword,
 } from "@/shared/security";
 import { IdentityError } from "./errors";
+import { consumeInviteCodeInTx, getRegistrationPolicy } from "./invite-service";
 import { accounts, authTokens } from "./schema";
 import {
   authenticateSessionToken,
@@ -63,6 +64,7 @@ export interface RegisterInput {
   username: string;
   password: string;
   turnstileToken: string;
+  inviteCode?: string;
   remoteIp?: string;
   userAgent?: string | null;
 }
@@ -136,6 +138,15 @@ export async function registerWithEmail(
   const { email, emailLower } = normalizeAndValidateEmail(input.email);
   const password = assertValidPassword(input.password);
 
+  const regPolicy = await getRegistrationPolicy(deps.db);
+  if (regPolicy.mode === "invite_only" && !input.inviteCode?.trim()) {
+    throw new IdentityError(
+      "INVITE_CODE_REQUIRED",
+      403,
+      "当前站点已开启仅邀请码注册，请提供有效邀请码"
+    );
+  }
+
   const emailCooldown = await acquireCooldown(deps.redis, `auth:register:email:${emailLower}`, 60);
   if (!emailCooldown.acquired) {
     throw new IdentityError("MAIL_COOLDOWN", 429, "请求过于频繁，请稍后再试");
@@ -203,6 +214,14 @@ export async function registerWithEmail(
           });
 
         const account = inserted[0]!;
+
+        if (regPolicy.mode === "invite_only") {
+          await consumeInviteCodeInTx(tx, {
+            rawCode: input.inviteCode ?? "",
+            accountId: account.id,
+            now,
+          });
+        }
 
         await tx.insert(authTokens).values({
           accountId: account.id,

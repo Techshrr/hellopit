@@ -1,6 +1,29 @@
 export const MODERATION_MODULE = "moderation" as const;
 
 export {
+  adminAssignModerator,
+  adminBanAccountPermanently,
+  adminClearTrustLevelOverride,
+  adminCreateInviteCode,
+  adminCreateNode,
+  adminCreateTab,
+  adminGetAccountTrustLevel,
+  adminGetEditableConfigs,
+  adminGetRegistrationOverview,
+  adminListNodeModerators,
+  adminListTaxonomy,
+  adminRevokeInviteCode,
+  adminSetRegistrationMode,
+  adminSetTrustLevelOverride,
+  adminUpdateNode,
+  adminUpdateSystemConfig,
+  adminUpdateTab,
+  V1_FEATURE_DEFAULTS_CONFIG_KEY,
+  type AdminEditableConfigItem,
+  type AdminModeratorBindingItem,
+  type AllowedAdminConfigKey,
+} from "./admin-service";
+export {
   legalPurgeContent,
   moderateFreezeTradeDispute,
   moderateHideReply,

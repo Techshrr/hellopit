@@ -3,6 +3,18 @@ export const IDENTITY_MODULE = "identity" as const;
 export { IdentityError } from "./errors";
 export { getIdentityDeps } from "./runtime";
 export {
+  createInviteCode,
+  getRegistrationPolicy,
+  listInviteCodes,
+  REGISTRATION_POLICY_CONFIG_KEY,
+  revokeInviteCode,
+  setRegistrationPolicy,
+  type CreatedInviteCodeResult,
+  type InviteCodeItem,
+  type RegistrationMode,
+  type RegistrationPolicyConfig,
+} from "./invite-service";
+export {
   changeUsername,
   confirmEmailChange,
   deleteAccount,
@@ -52,15 +64,18 @@ export type { AuthenticatedContext, PublicSessionUser, SessionInfo } from "./ses
 export {
   applyAutomaticTrustLevel,
   assertAccountNotMuted,
+  banAccountPermanently,
   clearManualTrustLevelOverride,
   getAccountModerationProfile,
   getAccountTrustLevelOverview,
   listAccountsForTrustEvaluation,
   setAccountMuteUntil,
+  setAccountModeratorRole,
   setManualTrustLevelOverride,
   type AccountModerationProfile,
   type AccountTrustLevelOverview,
   type ApplyAutomaticTrustLevelResult,
+  type PermanentBanResult,
   type TrustEvaluationAccountItem,
 } from "./trust-level-service";
 export { isValidUsername, USERNAME_REGEX } from "./validators";
