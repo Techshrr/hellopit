@@ -28,6 +28,13 @@ const envSchema = z.object({
   TURNSTILE_SITE_KEY: z.string().optional(),
   TURNSTILE_SECRET_KEY: z.string().optional(),
 
+  // GitHub OAuth 适配器配置（支持 fake / github 切换）
+  GITHUB_OAUTH_MODE: z.enum(["fake", "github"]).default("fake"),
+  GITHUB_CLIENT_ID: z.string().optional(),
+  GITHUB_CLIENT_SECRET: z.string().optional(),
+  GITHUB_OAUTH_BASE_URL: z.string().url().default("https://github.com"),
+  GITHUB_API_BASE_URL: z.string().url().default("https://api.github.com"),
+
   // 邮件适配器配置（支持 fake / http / smtp 可插拔切换）
   MAIL_TRANSPORT: z.enum(["fake", "http", "smtp"]).default("fake"),
   MAIL_FROM: z.string().default("HelloPit <noreply@hellopit.local>"),

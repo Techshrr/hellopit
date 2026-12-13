@@ -68,6 +68,7 @@ export const zhCN = {
     logoutButton: "退出登录",
     settingsTitle: "个人账户中心",
     settingsDesc: "管理账户基础状态与当前活跃登录会话。",
+    githubLoginButton: "使用 GitHub 登录",
   },
 } as const;
 

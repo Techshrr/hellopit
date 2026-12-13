@@ -28,6 +28,7 @@ export interface RunningNextServer {
 export async function startRealNextServer(envOverrides: {
   DATABASE_URL: string;
   REDIS_URL: string;
+  extraEnv?: Record<string, string>;
 }): Promise<RunningNextServer> {
   const cwd = process.cwd();
   const buildIdPath = path.join(cwd, ".next", "BUILD_ID");
@@ -50,6 +51,7 @@ export async function startRealNextServer(envOverrides: {
         APP_URL: `http://127.0.0.1:${port}`,
         DATABASE_URL: envOverrides.DATABASE_URL,
         REDIS_URL: envOverrides.REDIS_URL,
+        ...(envOverrides.extraEnv ?? {}),
       },
       stdio: ["ignore", "pipe", "pipe"],
     }

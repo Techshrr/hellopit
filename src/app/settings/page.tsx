@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
+import { SettingsCredentialsPanel } from "@/components/auth/SettingsCredentialsPanel";
 import { SettingsSessionsPanel } from "@/components/auth/SettingsSessionsPanel";
 import { SiteShell } from "@/components/layout/SiteShell";
-import { getIdentityDeps, listActiveSessions } from "@/modules/identity";
+import {
+  getAccountCredentialsSummary,
+  getIdentityDeps,
+  listActiveSessions,
+} from "@/modules/identity";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -25,10 +30,15 @@ export default async function SettingsPage() {
   }
 
   const db = getDb();
-  const [tabs, nodes, sessions] = await Promise.all([
+  const deps = getIdentityDeps();
+  const [tabs, nodes, sessions, credentialsSummary] = await Promise.all([
     listActiveTabs(db),
     listActiveNodes(db),
-    listActiveSessions(getIdentityDeps(), access.auth.accountId, access.auth.tokenHash),
+    listActiveSessions(deps, access.auth.accountId, access.auth.tokenHash),
+    getAccountCredentialsSummary(deps, {
+      accountId: access.auth.accountId,
+      sessionPublicId: access.auth.sessionPublicId,
+    }),
   ]);
 
   return (
@@ -63,6 +73,8 @@ export default async function SettingsPage() {
             </dd>
           </div>
         </dl>
+
+        <SettingsCredentialsPanel initialSummary={credentialsSummary} />
 
         <SettingsSessionsPanel initialSessions={sessions} />
       </section>
