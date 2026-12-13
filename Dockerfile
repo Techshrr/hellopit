@@ -16,7 +16,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm build
-RUN pnpm exec esbuild src/worker/index.ts --bundle --platform=node --format=cjs --external:pg-native --outfile=dist/worker.cjs \
+RUN pnpm exec esbuild src/worker/index.ts --bundle --platform=node --format=cjs --external:pg-native --external:sharp --outfile=dist/worker.cjs \
   && pnpm exec esbuild src/shared/db/migrate-cli.ts --bundle --platform=node --format=cjs --external:pg-native --outfile=dist/migrate.cjs
 
 FROM base AS runner
