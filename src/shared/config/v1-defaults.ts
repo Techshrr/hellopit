@@ -3,6 +3,21 @@ import { z } from "zod";
 export const TRADE_CURRENCIES = ["CNY", "USD", "HKD", "EUR", "JPY"] as const;
 export type TradeCurrency = (typeof TRADE_CURRENCIES)[number];
 
+export const TRADE_KINDS = ["sell", "buy", "service", "deal"] as const;
+export type TradeKind = (typeof TRADE_KINDS)[number];
+
+export const TRADE_STATUSES = [
+  "Active",
+  "Completed",
+  "Closed",
+  "Expired",
+  "Disputed",
+] as const;
+export type TradeStatus = (typeof TRADE_STATUSES)[number];
+
+export const CONTACT_VISIBILITIES = ["member", "tl1"] as const;
+export type ContactVisibility = (typeof CONTACT_VISIBILITIES)[number];
+
 export const V1_DEFAULT_CONFIG = {
   publicIdFormat: "base36-12",
   publicIdLength: 12,

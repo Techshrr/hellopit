@@ -97,6 +97,52 @@ export const appends = pgTable(
   ]
 );
 
+export const tradeDetails = pgTable(
+  "trade_details",
+  {
+    id: serial("id").primaryKey(),
+    topicId: integer("topic_id")
+      .notNull()
+      .unique()
+      .references(() => topics.id, { onDelete: "cascade" }),
+    tradeKind: varchar("trade_kind", { length: 16 }).notNull(),
+    tradeStatus: varchar("trade_status", { length: 24 }).notNull().default("Active"),
+    priceAmount: varchar("price_amount", { length: 32 }),
+    currency: varchar("currency", { length: 8 }),
+    isNegotiable: boolean("is_negotiable").notNull().default(false),
+    contactInfo: text("contact_info"),
+    contactVisibility: varchar("contact_visibility", { length: 16 })
+      .notNull()
+      .default("member"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("trade_details_kind_status_idx").on(table.tradeKind, table.tradeStatus),
+  ]
+);
+
+export const tradeStatusHistory = pgTable(
+  "trade_status_history",
+  {
+    id: serial("id").primaryKey(),
+    topicId: integer("topic_id")
+      .notNull()
+      .references(() => topics.id, { onDelete: "cascade" }),
+    actorAccountId: integer("actor_account_id"),
+    actorRole: varchar("actor_role", { length: 16 }).notNull(),
+    fromStatus: varchar("from_status", { length: 24 }),
+    toStatus: varchar("to_status", { length: 24 }).notNull(),
+    reason: text("reason").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("trade_status_history_topic_created_idx").on(table.topicId, table.createdAt),
+  ]
+);
+
 export type TopicRow = typeof topics.$inferSelect;
 export type ReplyRow = typeof replies.$inferSelect;
 export type AppendRow = typeof appends.$inferSelect;
+export type TradeDetailRow = typeof tradeDetails.$inferSelect;
+export type TradeStatusHistoryRow = typeof tradeStatusHistory.$inferSelect;

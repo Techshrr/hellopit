@@ -4,17 +4,46 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ImageUploadZone, type UploadedImageInfo } from "@/components/media/ImageUploadZone";
 import type { PublicNode } from "@/modules/taxonomy";
+import {
+  CONTACT_VISIBILITIES,
+  TRADE_CURRENCIES,
+  TRADE_KINDS,
+  type ContactVisibility,
+  type TradeCurrency,
+  type TradeKind,
+} from "@/shared/config/v1-defaults";
+
+const TRADE_KIND_OPTIONS: Array<{ value: TradeKind; label: string }> = [
+  { value: "sell", label: "出售" },
+  { value: "buy", label: "求购" },
+  { value: "service", label: "服务" },
+  { value: "deal", label: "优惠" },
+];
 
 export function TopicComposer({
   nodes,
   initialNodeSlug,
+  viewerTrustLevel = 0,
 }: {
   nodes: PublicNode[];
   initialNodeSlug?: string;
+  viewerTrustLevel?: number;
 }) {
   const router = useRouter();
   const [nodeSlug, setNodeSlug] = useState(
     initialNodeSlug || nodes[0]?.slug || ""
+  );
+  const selectedNode = nodes.find((n) => n.slug === nodeSlug) ?? null;
+  const [publishAsTrade, setPublishAsTrade] = useState(
+    Boolean(selectedNode?.isTradeEnabled && viewerTrustLevel >= 3)
+  );
+  const [tradeKind, setTradeKind] = useState<TradeKind>(TRADE_KINDS[0]);
+  const [priceAmount, setPriceAmount] = useState("");
+  const [currency, setCurrency] = useState<TradeCurrency>(TRADE_CURRENCIES[0]);
+  const [isNegotiable, setIsNegotiable] = useState(false);
+  const [contactInfo, setContactInfo] = useState("");
+  const [contactVisibility, setContactVisibility] = useState<ContactVisibility>(
+    CONTACT_VISIBILITIES[0]
   );
   const [title, setTitle] = useState("");
   const [bodyMarkdown, setBodyMarkdown] = useState("");
@@ -54,15 +83,27 @@ export function TopicComposer({
     setError(null);
 
     try {
+      const payload: Record<string, unknown> = {
+        nodeSlug,
+        title,
+        bodyMarkdown,
+        mediaAssetPublicIds: uploadedAssetIds,
+      };
+      if (selectedNode?.isTradeEnabled && publishAsTrade) {
+        payload.trade = {
+          tradeKind,
+          priceAmount: priceAmount.trim() || null,
+          currency,
+          isNegotiable,
+          contactInfo: contactInfo.trim() || null,
+          contactVisibility,
+        };
+      }
+
       const res = await fetch("/api/v1/topics", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          nodeSlug,
-          title,
-          bodyMarkdown,
-          mediaAssetPublicIds: uploadedAssetIds,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = (await res.json().catch(() => ({}))) as {
         topic?: { publicId: string };
@@ -105,7 +146,12 @@ export function TopicComposer({
             id="topic-node"
             value={nodeSlug}
             required
-            onChange={(e) => setNodeSlug(e.target.value)}
+            onChange={(e) => {
+              const nextSlug = e.target.value;
+              setNodeSlug(nextSlug);
+              const nextNode = nodes.find((n) => n.slug === nextSlug);
+              setPublishAsTrade(Boolean(nextNode?.isTradeEnabled && viewerTrustLevel >= 3));
+            }}
             className="mt-1 h-9 w-full rounded border border-neutral-300 bg-white px-2 text-xs text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
           >
             {nodes.map((node) => (
@@ -136,6 +182,115 @@ export function TopicComposer({
           />
         </div>
       </div>
+
+      {selectedNode?.isTradeEnabled ? (
+        <div className="space-y-3 rounded border border-amber-200 bg-amber-50/40 p-3 text-xs dark:border-amber-900/50 dark:bg-amber-950/20">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 font-medium text-neutral-800 dark:text-neutral-200">
+              <input
+                type="checkbox"
+                checked={publishAsTrade}
+                disabled={viewerTrustLevel < 3}
+                onChange={(e) => setPublishAsTrade(e.target.checked)}
+              />
+              <span>作为 Trade Topic（交易主题）发布</span>
+            </label>
+            {viewerTrustLevel < 3 ? (
+              <span className="text-[11px] text-amber-800 dark:text-amber-300">
+                当前为 TL{viewerTrustLevel}，需 TL3 及以上才可发布 Trade Topic
+              </span>
+            ) : null}
+          </div>
+
+          {publishAsTrade ? (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div>
+                <label className="block text-[11px] text-neutral-600 dark:text-neutral-400">
+                  交易类型
+                </label>
+                <select
+                  value={tradeKind}
+                  onChange={(e) => setTradeKind(e.target.value as TradeKind)}
+                  className="mt-1 h-8 w-full rounded border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+                >
+                  {TRADE_KIND_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-neutral-600 dark:text-neutral-400">
+                  价格与币种
+                </label>
+                <div className="mt-1 flex gap-1.5">
+                  <input
+                    type="text"
+                    value={priceAmount}
+                    onChange={(e) => setPriceAmount(e.target.value)}
+                    placeholder="如 199.00"
+                    className="h-8 min-w-0 flex-1 rounded border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+                  />
+                  <select
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value as TradeCurrency)}
+                    className="h-8 rounded border border-neutral-300 bg-white px-1.5 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+                  >
+                    {TRADE_CURRENCIES.map((cur) => (
+                      <option key={cur} value={cur}>
+                        {cur}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-end pb-1">
+                <label className="inline-flex items-center gap-1.5 text-xs text-neutral-700 dark:text-neutral-300">
+                  <input
+                    type="checkbox"
+                    checked={isNegotiable}
+                    onChange={(e) => setIsNegotiable(e.target.checked)}
+                  />
+                  <span>支持面议（出售未填金额时必选）</span>
+                </label>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] text-neutral-600 dark:text-neutral-400">
+                  可选外部联系方式（绝不写入正文与公开搜索）
+                </label>
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={contactInfo}
+                  onChange={(e) => setContactInfo(e.target.value)}
+                  placeholder="如 Telegram / 邮箱（可选）"
+                  className="mt-1 h-8 w-full rounded border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-neutral-600 dark:text-neutral-400">
+                  联系方式可见门槛
+                </label>
+                <select
+                  value={contactVisibility}
+                  onChange={(e) =>
+                    setContactVisibility(e.target.value as ContactVisibility)
+                  }
+                  className="mt-1 h-8 w-full rounded border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+                >
+                  <option value="member">已激活登录 Member</option>
+                  <option value="tl1">仅 TL1 及以上 Member</option>
+                </select>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="space-y-2">
         <div className="flex items-center justify-between border-b border-neutral-200 pb-1.5 dark:border-neutral-800">
