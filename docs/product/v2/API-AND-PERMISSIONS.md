@@ -110,7 +110,7 @@ Trust Level、Merchant Membership、Merchant Verification 和 Moderator Scope �
 ## 5. 幂等与并发
 
 以下操作必须具备数据库唯一约束和幂等保护：
-- LegalAcceptance：Member + DocumentVersion + AcceptanceType。
+- LegalAcceptance：Account + DocumentVersion + AcceptanceType（注册期可在 Member 激活前接受）。
 - MerchantApplication 提交：申请版本/状态锁。
 - Transaction 请求：请求幂等键和重复请求保护。
 - Transaction 状态变更：聚合版本或行锁 + TransactionEvent 唯一命令键。
