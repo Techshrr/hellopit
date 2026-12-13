@@ -5,6 +5,7 @@ import { systemClock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { DiscussionError } from "./errors";
+import { listAppendsByTargets, type PublicAppendItem } from "./lifecycle-service";
 import { enhanceDiscussionRefsHtml, renderSafeMarkdown } from "./markdown";
 import { replies, topics } from "./schema";
 import type { DiscussionDeps } from "./service";
@@ -19,6 +20,7 @@ export interface PublicReplyItem {
   withdrawnAt: string | null;
   createdAt: string;
   author: PublicAuthorSummary;
+  appends: PublicAppendItem[];
 }
 
 export interface ReplyPageResult {
@@ -39,7 +41,8 @@ export function resolveFloorPage(floor: number, pageSize = 50): number {
 
 function toPublicReplyItem(
   row: typeof replies.$inferSelect,
-  authorMap: Map<number, PublicAuthorSummary>
+  authorMap: Map<number, PublicAuthorSummary>,
+  appendsMap?: Map<number, PublicAppendItem[]>
 ): PublicReplyItem {
   const author = authorMap.get(row.authorAccountId) ?? {
     accountId: row.authorAccountId,
@@ -61,6 +64,7 @@ function toPublicReplyItem(
       withdrawnAt: row.withdrawnAt ? row.withdrawnAt.toISOString() : null,
       createdAt: row.createdAt.toISOString(),
       author,
+      appends: [],
     };
   }
 
@@ -74,6 +78,7 @@ function toPublicReplyItem(
     withdrawnAt: row.withdrawnAt ? row.withdrawnAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     author,
+    appends: appendsMap?.get(row.id) ?? [],
   };
 }
 
@@ -250,13 +255,17 @@ export async function listTopicReplies(
     .limit(pageSize)
     .offset((page - 1) * pageSize);
 
-  const authorMap = await getPublicAuthorsByIds(
-    db,
-    rows.map((r) => r.authorAccountId)
-  );
+  const activeReplyIds = rows.filter((r) => r.status === "active").map((r) => r.id);
+  const [authorMap, appendsMap] = await Promise.all([
+    getPublicAuthorsByIds(
+      db,
+      rows.map((r) => r.authorAccountId)
+    ),
+    listAppendsByTargets(db, "reply", activeReplyIds),
+  ]);
 
   return {
-    items: rows.map((row) => toPublicReplyItem(row, authorMap)),
+    items: rows.map((row) => toPublicReplyItem(row, authorMap, appendsMap)),
     page,
     pageSize,
     totalFloors,
@@ -307,6 +316,11 @@ export async function getReplyByFloor(
     return null;
   }
 
-  const authorMap = await getPublicAuthorsByIds(db, [row.authorAccountId]);
-  return toPublicReplyItem(row, authorMap);
+  const [authorMap, appendsMap] = await Promise.all([
+    getPublicAuthorsByIds(db, [row.authorAccountId]),
+    row.status === "active"
+      ? listAppendsByTargets(db, "reply", [row.id])
+      : Promise.resolve(new Map<number, PublicAppendItem[]>()),
+  ]);
+  return toPublicReplyItem(row, authorMap, appendsMap);
 }

@@ -70,5 +70,29 @@ export const replies = pgTable(
   ]
 );
 
+export const appends = pgTable(
+  "appends",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    targetType: varchar("target_type", { length: 16 }).notNull(),
+    targetId: integer("target_id").notNull(),
+    authorAccountId: integer("author_account_id").notNull(),
+    seq: integer("seq").notNull(),
+    bodyMarkdown: text("body_markdown").notNull(),
+    bodyHtml: text("body_html").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("appends_target_seq_uq").on(
+      table.targetType,
+      table.targetId,
+      table.seq
+    ),
+    index("appends_target_idx").on(table.targetType, table.targetId, table.seq),
+  ]
+);
+
 export type TopicRow = typeof topics.$inferSelect;
 export type ReplyRow = typeof replies.$inferSelect;
+export type AppendRow = typeof appends.$inferSelect;

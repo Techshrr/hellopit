@@ -13,6 +13,7 @@ import type { Database } from "@/shared/db";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { consumeRateLimit } from "@/shared/security";
 import { DiscussionError } from "./errors";
+import { listAppendsByTargets, type PublicAppendItem } from "./lifecycle-service";
 import { enhanceDiscussionRefsHtml, renderSafeMarkdown } from "./markdown";
 import { topics } from "./schema";
 
@@ -55,6 +56,8 @@ export interface TopicDetail extends TopicListItem {
   bodyMarkdown: string;
   bodyHtml: string;
   editedAt: string | null;
+  withdrawnAt: string | null;
+  appends: PublicAppendItem[];
 }
 
 export interface CreateTopicInput {
@@ -212,6 +215,8 @@ export async function createTopic(
     bodyMarkdown: inserted.bodyMarkdown,
     bodyHtml: inserted.bodyHtml,
     editedAt: inserted.editedAt ? inserted.editedAt.toISOString() : null,
+    withdrawnAt: inserted.withdrawnAt ? inserted.withdrawnAt.toISOString() : null,
+    appends: [],
   };
 }
 
@@ -298,7 +303,12 @@ export async function getPublicTopicByPublicId(
   const rows = await db
     .select()
     .from(topics)
-    .where(and(eq(topics.publicId, publicId), eq(topics.status, "active")))
+    .where(
+      and(
+        eq(topics.publicId, publicId),
+        inArray(topics.status, ["active", "withdrawn"])
+      )
+    )
     .limit(1);
 
   const row = rows[0];
@@ -306,17 +316,35 @@ export async function getPublicTopicByPublicId(
     return null;
   }
 
-  const [nodesList, authorMap] = await Promise.all([
+  const [nodesList, authorMap, appendsMap] = await Promise.all([
     listNodesByIds(db, [row.nodeId]),
     getPublicAuthorsByIds(db, [row.authorAccountId]),
+    row.status === "withdrawn"
+      ? Promise.resolve(new Map<number, PublicAppendItem[]>())
+      : listAppendsByTargets(db, "topic", [row.id]),
   ]);
   const nodeMap = new Map(nodesList.map((n) => [n.id, n]));
+  const baseItem = toTopicListItem(row, nodeMap, authorMap);
+
+  if (row.status === "withdrawn") {
+    return {
+      ...baseItem,
+      title: "[该主题已被作者撤回]",
+      bodyMarkdown: "",
+      bodyHtml: '<p class="hp-withdrawn">该 Topic 已在撤回窗口内被作者撤回，原文不再展示。</p>',
+      editedAt: row.editedAt ? row.editedAt.toISOString() : null,
+      withdrawnAt: row.withdrawnAt ? row.withdrawnAt.toISOString() : null,
+      appends: [],
+    };
+  }
 
   return {
-    ...toTopicListItem(row, nodeMap, authorMap),
+    ...baseItem,
     bodyMarkdown: row.bodyMarkdown,
     bodyHtml: row.bodyHtml,
     editedAt: row.editedAt ? row.editedAt.toISOString() : null,
+    withdrawnAt: row.withdrawnAt ? row.withdrawnAt.toISOString() : null,
+    appends: appendsMap.get(row.id) ?? [],
   };
 }
 

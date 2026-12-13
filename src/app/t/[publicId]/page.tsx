@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
+import {
+  AppendTimeline,
+  TopicAuthorControls,
+} from "@/components/discussion/TopicAuthorControls";
 import { TopicThreadClient } from "@/components/discussion/TopicThreadClient";
 import { SiteShell } from "@/components/layout/SiteShell";
 import {
@@ -150,12 +154,25 @@ export default async function TopicDetailPage({
           className="hp-markdown px-4 py-4 text-sm text-neutral-800 dark:text-neutral-200"
           dangerouslySetInnerHTML={{ __html: topic.bodyHtml }}
         />
+
+        <div className="px-4 pb-3">
+          <AppendTimeline appends={topic.appends} />
+          <TopicAuthorControls
+            topicPublicId={topic.publicId}
+            initialTitle={topic.title}
+            initialMarkdown={topic.bodyMarkdown}
+            isAuthor={Boolean(viewer && viewer.publicId === topic.author.publicId)}
+            isActive={topic.status === "active"}
+            isLocked={topic.isLocked}
+          />
+        </div>
       </article>
 
       <TopicThreadClient
         key={`${topic.publicId}-p${replyPage.page}`}
         topicPublicId={topic.publicId}
         topicAuthorUsername={topic.author.username}
+        viewerPublicId={viewer?.publicId ?? null}
         topicIsLocked={topic.isLocked}
         canReply={Boolean(viewer)}
         initialReplies={replyPage.items}

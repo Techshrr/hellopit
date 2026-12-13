@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from "react";
 import { ImageUploadZone, type UploadedImageInfo } from "@/components/media/ImageUploadZone";
 import type { PublicReplyItem } from "@/modules/discussion";
+import { AppendTimeline } from "./TopicAuthorControls";
 
 export interface TopicThreadClientProps {
   topicPublicId: string;
   topicAuthorUsername: string | null;
+  viewerPublicId?: string | null;
   topicIsLocked: boolean;
   canReply: boolean;
   initialReplies: PublicReplyItem[];
@@ -26,6 +28,7 @@ type PreviewPopoverState =
 export function TopicThreadClient({
   topicPublicId,
   topicAuthorUsername,
+  viewerPublicId = null,
   topicIsLocked,
   canReply,
   initialReplies,
@@ -361,6 +364,65 @@ export function TopicThreadClient({
                   className="hp-markdown text-sm text-neutral-800 dark:text-neutral-200"
                   dangerouslySetInnerHTML={{ __html: reply.bodyHtml }}
                 />
+
+                <AppendTimeline appends={reply.appends} />
+
+                {viewerPublicId &&
+                viewerPublicId === reply.author.publicId &&
+                reply.status === "active" &&
+                !topicIsLocked ? (
+                  <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = window.prompt("修改回复内容：", reply.bodyMarkdown);
+                        if (!next) return;
+                        void fetch(`/api/v1/replies/${encodeURIComponent(reply.publicId)}`, {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ bodyMarkdown: next }),
+                        }).then((res) => {
+                          if (res.ok) router.refresh();
+                        });
+                      }}
+                      className="text-neutral-500 underline hover:text-neutral-800"
+                    >
+                      限时编辑
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const extra = window.prompt("追加不可变 Append（最多 2,000 字）：");
+                        if (!extra) return;
+                        void fetch(`/api/v1/replies/${encodeURIComponent(reply.publicId)}/appends`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ bodyMarkdown: extra }),
+                        }).then((res) => {
+                          if (res.ok) router.refresh();
+                        });
+                      }}
+                      className="text-neutral-500 underline hover:text-neutral-800"
+                    >
+                      Append
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void fetch(`/api/v1/replies/${encodeURIComponent(reply.publicId)}/withdraw`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: "{}",
+                        }).then((res) => {
+                          if (res.ok) router.refresh();
+                        });
+                      }}
+                      className="text-red-600 underline hover:text-red-800"
+                    >
+                      撤回
+                    </button>
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>
