@@ -2,6 +2,15 @@ export const DISCUSSION_MODULE = "discussion" as const;
 
 export { DiscussionError } from "./errors";
 export {
+  createAppend,
+  editReply,
+  editTopic,
+  listAppendsByTargets,
+  withdrawReply,
+  withdrawTopic,
+  type PublicAppendItem,
+} from "./lifecycle-service";
+export {
   enhanceDiscussionRefsHtml,
   renderSafeMarkdown,
   validateSafeUrl,
