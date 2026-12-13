@@ -13,7 +13,7 @@ import type { Database } from "@/shared/db";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { consumeRateLimit } from "@/shared/security";
 import { DiscussionError } from "./errors";
-import { renderSafeMarkdown } from "./markdown";
+import { enhanceDiscussionRefsHtml, renderSafeMarkdown } from "./markdown";
 import { topics } from "./schema";
 
 export type TopicSortMode = "active" | "latest" | "hot";
@@ -27,6 +27,8 @@ export interface DiscussionDeps {
   tl0TopicLimitPerWindow?: number;
   tl0TopicWindowSeconds?: number;
   tl0AllowExternalLinks?: boolean;
+  replySelfBumpCooldownMinutes?: number;
+  replyPageSize?: number;
 }
 
 export interface TopicListItem {
@@ -144,6 +146,7 @@ export async function createTopic(
     appOrigin: deps.appUrl,
     mediaOrigin: deps.mediaPublicBaseUrl,
   });
+  const enhancedHtml = await enhanceDiscussionRefsHtml(rendered.html, deps.db);
 
   if (input.authorTrustLevel <= 0) {
     const allowExternal = deps.tl0AllowExternalLinks ?? false;
@@ -180,7 +183,7 @@ export async function createTopic(
         authorAccountId: input.authorAccountId,
         title,
         bodyMarkdown,
-        bodyHtml: rendered.html,
+        bodyHtml: enhancedHtml,
         topicType: "discussion",
         status: "active",
         lastActiveAt: now,

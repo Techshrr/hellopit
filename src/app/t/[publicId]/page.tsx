@@ -2,8 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
+import { TopicThreadClient } from "@/components/discussion/TopicThreadClient";
 import { SiteShell } from "@/components/layout/SiteShell";
-import { getPublicTopicByPublicId } from "@/modules/discussion";
+import {
+  getPublicTopicByPublicId,
+  listTopicReplies,
+  resolveFloorPage,
+} from "@/modules/discussion";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -13,10 +18,17 @@ export const dynamic = "force-dynamic";
 
 interface TopicDetailPageProps {
   params: Promise<{ publicId: string }>;
+  searchParams: Promise<{ page?: string | string[]; floor?: string | string[]; pageSize?: string | string[] }>;
 }
 
 function stripHtmlExcerpt(html: string): string {
   return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+}
+
+function parsePositiveInt(raw?: string | string[]): number | undefined {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  const num = Number(value);
+  return Number.isInteger(num) && num > 0 ? num : undefined;
 }
 
 export async function generateMetadata({
@@ -50,10 +62,20 @@ export async function generateMetadata({
   };
 }
 
-export default async function TopicDetailPage({ params }: TopicDetailPageProps) {
-  const { publicId } = await params;
+export default async function TopicDetailPage({
+  params,
+  searchParams,
+}: TopicDetailPageProps) {
+  const [{ publicId }, query] = await Promise.all([params, searchParams]);
   const decodedId = decodeURIComponent(publicId);
   const db = getDb();
+  const env = getEnv();
+
+  const pageSize = Math.min(100, parsePositiveInt(query.pageSize) ?? env.REPLY_PAGE_SIZE);
+  const requestedFloor = parsePositiveInt(query.floor);
+  const targetPage = requestedFloor
+    ? resolveFloorPage(requestedFloor, pageSize)
+    : (parsePositiveInt(query.page) ?? 1);
 
   const [tabs, topic, viewer] = await Promise.all([
     listActiveTabs(db),
@@ -65,7 +87,14 @@ export default async function TopicDetailPage({ params }: TopicDetailPageProps) 
     notFound();
   }
 
-  const nodes = await listActiveNodes(db, { tabSlug: topic.node.tabSlug });
+  const [nodes, replyPage] = await Promise.all([
+    listActiveNodes(db, { tabSlug: topic.node.tabSlug }),
+    listTopicReplies(db, {
+      topicPublicId: topic.publicId,
+      page: targetPage,
+      pageSize,
+    }),
+  ]);
 
   return (
     <SiteShell
@@ -123,9 +152,18 @@ export default async function TopicDetailPage({ params }: TopicDetailPageProps) 
         />
       </article>
 
-      <section className="rounded border border-neutral-200 bg-white px-4 py-3 text-xs text-neutral-500 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
-        线性楼层回复与跨页锚点功能将在下一步回复模块上线。
-      </section>
+      <TopicThreadClient
+        key={`${topic.publicId}-p${replyPage.page}`}
+        topicPublicId={topic.publicId}
+        topicAuthorUsername={topic.author.username}
+        topicIsLocked={topic.isLocked}
+        canReply={Boolean(viewer)}
+        initialReplies={replyPage.items}
+        page={replyPage.page}
+        pageSize={replyPage.pageSize}
+        totalFloors={replyPage.totalFloors}
+        totalPages={replyPage.totalPages}
+      />
     </SiteShell>
   );
 }

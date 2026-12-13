@@ -6,6 +6,7 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
   varchar,
 } from "drizzle-orm/pg-core";
 
@@ -45,4 +46,29 @@ export const topics = pgTable(
   ]
 );
 
+export const replies = pgTable(
+  "replies",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    topicId: integer("topic_id")
+      .notNull()
+      .references(() => topics.id, { onDelete: "cascade" }),
+    floor: integer("floor").notNull(),
+    authorAccountId: integer("author_account_id").notNull(),
+    bodyMarkdown: text("body_markdown").notNull(),
+    bodyHtml: text("body_html").notNull(),
+    status: varchar("status", { length: 24 }).notNull().default("active"),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+    withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("replies_topic_floor_uq").on(table.topicId, table.floor),
+    index("replies_author_created_idx").on(table.authorAccountId, table.createdAt),
+  ]
+);
+
 export type TopicRow = typeof topics.$inferSelect;
+export type ReplyRow = typeof replies.$inferSelect;

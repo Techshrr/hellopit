@@ -15,5 +15,7 @@ export function getDiscussionDeps(): DiscussionDeps {
     tl0TopicLimitPerWindow: env.TL0_TOPIC_LIMIT_PER_WINDOW,
     tl0TopicWindowSeconds: env.TL0_TOPIC_WINDOW_SECONDS,
     tl0AllowExternalLinks: env.TL0_ALLOW_EXTERNAL_LINKS ?? false,
+    replySelfBumpCooldownMinutes: env.REPLY_SELF_BUMP_COOLDOWN_MINUTES,
+    replyPageSize: env.REPLY_PAGE_SIZE,
   };
 }
