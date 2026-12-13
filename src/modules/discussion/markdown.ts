@@ -1,5 +1,7 @@
 import { Marked, type Tokens } from "marked";
 import sanitizeHtml from "sanitize-html";
+import { resolveMentions } from "@/modules/identity";
+import type { Database } from "@/shared/db";
 
 export interface SafeMarkdownOptions {
   appOrigin?: string;
@@ -230,4 +232,61 @@ export function renderSafeMarkdown(
     externalUrls,
     excerpt,
   };
+}
+
+const PROTECTED_HTML_SEGMENT_RE = /(<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>|<a\b[\s\S]*?<\/a>|<[^>]+>)/gi;
+const MENTION_TOKEN_RE = /(^|[^A-Za-z0-9_])@([A-Za-z0-9_]{3,20})\b/g;
+const FLOOR_TOKEN_RE = /(^|[^A-Za-z0-9_&#])#([1-9][0-9]{0,5})\b/g;
+
+/**
+ * 在已净化的 HTML 文本节点中安全注入 @成员（支持历史别名解析）与 #楼层 引用锚点，
+ * 自动跳过 <pre>、<code>、<a> 与任何标签属性内部，严防 HTML 破坏与 XSS。
+ */
+export async function enhanceDiscussionRefsHtml(
+  safeHtml: string,
+  db: Database
+): Promise<string> {
+  const segments = safeHtml.split(PROTECTED_HTML_SEGMENT_RE);
+  const candidateMentions = new Set<string>();
+
+  for (let i = 0; i < segments.length; i++) {
+    // 偶数位为非标签、非 <pre>/<code>/<a> 的纯文本节点
+    if (i % 2 === 1) continue;
+    const text = segments[i] ?? "";
+    for (const match of text.matchAll(MENTION_TOKEN_RE)) {
+      if (match[2]) {
+        candidateMentions.add(match[2]);
+      }
+    }
+  }
+
+  const mentionMap =
+    candidateMentions.size > 0
+      ? await resolveMentions(db, Array.from(candidateMentions))
+      : new Map();
+
+  for (let i = 0; i < segments.length; i++) {
+    if (i % 2 === 1) continue;
+    let text = segments[i] ?? "";
+
+    if (mentionMap.size > 0) {
+      text = text.replace(MENTION_TOKEN_RE, (full, prefix: string, rawUsername: string) => {
+        const resolved = mentionMap.get(rawUsername.toLowerCase());
+        if (!resolved) {
+          return full;
+        }
+        const safeCanonical = escapeHtml(resolved.username);
+        const safeRaw = escapeHtml(rawUsername);
+        return `${prefix}<a href="/u/${encodeURIComponent(resolved.username)}" class="hp-mention" data-mention-username="${safeCanonical}">@${safeRaw}</a>`;
+      });
+    }
+
+    text = text.replace(FLOOR_TOKEN_RE, (_full, prefix: string, floorDigits: string) => {
+      return `${prefix}<a href="#reply-${floorDigits}" class="hp-floor-ref" data-floor-ref="${floorDigits}">#${floorDigits}</a>`;
+    });
+
+    segments[i] = text;
+  }
+
+  return segments.join("");
 }

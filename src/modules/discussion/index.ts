@@ -2,11 +2,20 @@ export const DISCUSSION_MODULE = "discussion" as const;
 
 export { DiscussionError } from "./errors";
 export {
+  enhanceDiscussionRefsHtml,
   renderSafeMarkdown,
   validateSafeUrl,
   type RenderedMarkdown,
   type SafeMarkdownOptions,
 } from "./markdown";
+export {
+  createReply,
+  getReplyByFloor,
+  listTopicReplies,
+  resolveFloorPage,
+  type PublicReplyItem,
+  type ReplyPageResult,
+} from "./reply-service";
 export { getDiscussionDeps } from "./runtime";
 export {
   createTopic,

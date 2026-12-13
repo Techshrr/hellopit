@@ -63,6 +63,8 @@ const envSchema = z.object({
   TL0_TOPIC_LIMIT_PER_WINDOW: z.coerce.number().int().positive().default(5),
   TL0_TOPIC_WINDOW_SECONDS: z.coerce.number().int().positive().default(3600),
   TL0_ALLOW_EXTERNAL_LINKS: optionalBooleanFromEnv,
+  REPLY_SELF_BUMP_COOLDOWN_MINUTES: z.coerce.number().int().nonnegative().default(10),
+  REPLY_PAGE_SIZE: z.coerce.number().int().positive().max(100).default(50),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

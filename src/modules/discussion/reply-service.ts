@@ -1,0 +1,312 @@
+import { and, asc, eq, ne } from "drizzle-orm";
+import { getPublicAuthorsByIds, type PublicAuthorSummary } from "@/modules/identity";
+import { markMediaAssetsReferenced } from "@/modules/media";
+import { systemClock } from "@/shared/clock";
+import type { Database } from "@/shared/db";
+import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import { DiscussionError } from "./errors";
+import { enhanceDiscussionRefsHtml, renderSafeMarkdown } from "./markdown";
+import { replies, topics } from "./schema";
+import type { DiscussionDeps } from "./service";
+
+export interface PublicReplyItem {
+  publicId: string;
+  floor: number;
+  status: string;
+  bodyMarkdown: string;
+  bodyHtml: string;
+  editedAt: string | null;
+  withdrawnAt: string | null;
+  createdAt: string;
+  author: PublicAuthorSummary;
+}
+
+export interface ReplyPageResult {
+  items: PublicReplyItem[];
+  page: number;
+  pageSize: number;
+  totalFloors: number;
+  totalPages: number;
+}
+
+export function resolveFloorPage(floor: number, pageSize = 50): number {
+  const safeSize = Math.max(1, pageSize);
+  if (!Number.isFinite(floor) || floor <= 0) {
+    return 1;
+  }
+  return Math.max(1, Math.ceil(floor / safeSize));
+}
+
+function toPublicReplyItem(
+  row: typeof replies.$inferSelect,
+  authorMap: Map<number, PublicAuthorSummary>
+): PublicReplyItem {
+  const author = authorMap.get(row.authorAccountId) ?? {
+    accountId: row.authorAccountId,
+    publicId: "unknown00000",
+    username: null,
+    displayName: "已注销用户",
+    trustLevel: 0,
+    deleted: true,
+  };
+
+  if (row.status === "withdrawn") {
+    return {
+      publicId: row.publicId,
+      floor: row.floor,
+      status: row.status,
+      bodyMarkdown: "",
+      bodyHtml: '<p class="hp-withdrawn">该楼层内容已被作者撤回</p>',
+      editedAt: row.editedAt ? row.editedAt.toISOString() : null,
+      withdrawnAt: row.withdrawnAt ? row.withdrawnAt.toISOString() : null,
+      createdAt: row.createdAt.toISOString(),
+      author,
+    };
+  }
+
+  return {
+    publicId: row.publicId,
+    floor: row.floor,
+    status: row.status,
+    bodyMarkdown: row.bodyMarkdown,
+    bodyHtml: row.bodyHtml,
+    editedAt: row.editedAt ? row.editedAt.toISOString() : null,
+    withdrawnAt: row.withdrawnAt ? row.withdrawnAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+    author,
+  };
+}
+
+/**
+ * 发布线性楼层回复：
+ * - 在 PostgreSQL 事务内对目标 topics 行加 SELECT ... FOR UPDATE 锁；
+ * - 通过 topics.max_floor + 1 原子递增分配楼层，联合唯一约束 (topic_id, floor) 兜底（严禁 MAX(floor)+1）；
+ * - 连续自顶冷却窗口内不更新 last_active_at，防止刷屏无意义顶帖。
+ */
+export async function createReply(
+  deps: DiscussionDeps,
+  input: {
+    topicPublicId: string;
+    authorAccountId: number;
+    authorTrustLevel: number;
+    bodyMarkdown: string;
+    mediaAssetPublicIds?: string[];
+  }
+): Promise<{ reply: PublicReplyItem; bumped: boolean }> {
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+  const bodyMarkdown = input.bodyMarkdown.trim();
+
+  if (bodyMarkdown.length < 1 || bodyMarkdown.length > 20_000) {
+    throw new DiscussionError("INVALID_BODY", 400, "回复正文不能为空且不得超过 20,000 字符");
+  }
+
+  const rendered = renderSafeMarkdown(bodyMarkdown, {
+    appOrigin: deps.appUrl,
+    mediaOrigin: deps.mediaPublicBaseUrl,
+  });
+
+  if (input.authorTrustLevel <= 0) {
+    const allowExternal = deps.tl0AllowExternalLinks ?? false;
+    if (!allowExternal && rendered.externalLinkCount > 0) {
+      throw new DiscussionError(
+        "TL0_EXTERNAL_LINK_RESTRICTED",
+        403,
+        "TL0 新手成员暂不允许在回复中发布外部链接"
+      );
+    }
+  }
+
+  const enhancedHtml = await enhanceDiscussionRefsHtml(rendered.html, deps.db);
+  const cooldownMin = deps.replySelfBumpCooldownMinutes ?? 10;
+  const cooldownMs = cooldownMin * 60 * 1000;
+
+  const created = await withPublicIdCollisionRetry(async (publicId) => {
+    return deps.db.transaction(async (tx) => {
+      const lockedTopics = await tx
+        .select()
+        .from(topics)
+        .where(eq(topics.publicId, input.topicPublicId))
+        .for("update")
+        .limit(1);
+
+      const topic = lockedTopics[0];
+      if (!topic || topic.status !== "active") {
+        throw new DiscussionError("TOPIC_NOT_FOUND", 404, "目标 Topic 不存在或当前不可回复");
+      }
+      if (topic.isLocked) {
+        throw new DiscussionError("TOPIC_LOCKED", 403, "该 Topic 已被锁定，暂不允许新增回复");
+      }
+
+      const nextFloor = topic.maxFloor + 1;
+
+      let lastSpeakerId = topic.authorAccountId;
+      if (topic.maxFloor > 0) {
+        const lastReply = await tx
+          .select({ authorAccountId: replies.authorAccountId })
+          .from(replies)
+          .where(and(eq(replies.topicId, topic.id), eq(replies.floor, topic.maxFloor)))
+          .limit(1);
+        if (lastReply[0]) {
+          lastSpeakerId = lastReply[0].authorAccountId;
+        }
+      }
+
+      const isSelfConsecutive = lastSpeakerId === input.authorAccountId;
+      const withinSelfBumpCooldown =
+        now.getTime() - topic.lastActiveAt.getTime() < cooldownMs;
+      const bumped = !topic.isSunk && !(isSelfConsecutive && withinSelfBumpCooldown);
+
+      const insertedReplies = await tx
+        .insert(replies)
+        .values({
+          publicId,
+          topicId: topic.id,
+          floor: nextFloor,
+          authorAccountId: input.authorAccountId,
+          bodyMarkdown,
+          bodyHtml: enhancedHtml,
+          status: "active",
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+
+      const replyRow = insertedReplies[0]!;
+
+      await tx
+        .update(topics)
+        .set({
+          maxFloor: nextFloor,
+          replyCount: topic.replyCount + 1,
+          lastActiveAt: bumped ? now : topic.lastActiveAt,
+          updatedAt: now,
+        })
+        .where(eq(topics.id, topic.id));
+
+      if (input.mediaAssetPublicIds && input.mediaAssetPublicIds.length > 0) {
+        await markMediaAssetsReferenced(tx, {
+          assetPublicIds: input.mediaAssetPublicIds,
+          uploaderAccountId: input.authorAccountId,
+          targetType: "reply",
+          targetId: replyRow.id,
+        });
+      }
+
+      return { replyRow, bumped };
+    });
+  });
+
+  const authorMap = await getPublicAuthorsByIds(deps.db, [input.authorAccountId]);
+  return {
+    reply: toPublicReplyItem(created.replyRow, authorMap),
+    bumped: created.bumped,
+  };
+}
+
+export async function listTopicReplies(
+  db: Database,
+  options: {
+    topicPublicId: string;
+    page?: number;
+    pageSize?: number;
+  }
+): Promise<ReplyPageResult> {
+  const pageSize = Math.min(100, Math.max(1, options.pageSize ?? 50));
+  const requestedPage = Math.max(1, options.page ?? 1);
+
+  const topicRows = await db
+    .select({ id: topics.id, maxFloor: topics.maxFloor, status: topics.status })
+    .from(topics)
+    .where(
+      and(
+        eq(topics.publicId, options.topicPublicId),
+        ne(topics.status, "hidden"),
+        ne(topics.status, "purged")
+      )
+    )
+    .limit(1);
+
+  const topic = topicRows[0];
+  if (!topic) {
+    throw new DiscussionError("TOPIC_NOT_FOUND", 404, "Topic 不存在");
+  }
+
+  const totalFloors = topic.maxFloor;
+  const totalPages = Math.max(1, Math.ceil(totalFloors / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+
+  const rows = await db
+    .select()
+    .from(replies)
+    .where(
+      and(
+        eq(replies.topicId, topic.id),
+        ne(replies.status, "hidden"),
+        ne(replies.status, "purged")
+      )
+    )
+    .orderBy(asc(replies.floor))
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+
+  const authorMap = await getPublicAuthorsByIds(
+    db,
+    rows.map((r) => r.authorAccountId)
+  );
+
+  return {
+    items: rows.map((row) => toPublicReplyItem(row, authorMap)),
+    page,
+    pageSize,
+    totalFloors,
+    totalPages,
+  };
+}
+
+export async function getReplyByFloor(
+  db: Database,
+  input: { topicPublicId: string; floor: number }
+): Promise<PublicReplyItem | null> {
+  if (!Number.isInteger(input.floor) || input.floor <= 0) {
+    return null;
+  }
+
+  const topicRows = await db
+    .select({ id: topics.id, status: topics.status })
+    .from(topics)
+    .where(
+      and(
+        eq(topics.publicId, input.topicPublicId),
+        ne(topics.status, "hidden"),
+        ne(topics.status, "purged")
+      )
+    )
+    .limit(1);
+
+  const topic = topicRows[0];
+  if (!topic) {
+    return null;
+  }
+
+  const rows = await db
+    .select()
+    .from(replies)
+    .where(
+      and(
+        eq(replies.topicId, topic.id),
+        eq(replies.floor, input.floor),
+        ne(replies.status, "hidden"),
+        ne(replies.status, "purged")
+      )
+    )
+    .limit(1);
+
+  const row = rows[0];
+  if (!row) {
+    return null;
+  }
+
+  const authorMap = await getPublicAuthorsByIds(db, [row.authorAccountId]);
+  return toPublicReplyItem(row, authorMap);
+}

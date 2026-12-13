@@ -57,6 +57,13 @@
       "when": 1797190566649,
       "tag": "0007_spooky_pyro",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797191143613,
+      "tag": "0008_cold_madame_masque",
+      "breakpoints": true
     }
   ]
 }
