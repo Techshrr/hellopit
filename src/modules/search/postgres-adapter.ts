@@ -68,6 +68,7 @@ export class PostgresSearchAdapter implements SearchEngineAdapter {
         authorUsernameLower: doc.authorUsernameLower,
         authorDisplayName: doc.authorDisplayName,
         topicType: doc.topicType ?? "discussion",
+        tradeKind: doc.tradeKind ?? null,
         tradeStatus: doc.tradeStatus ?? null,
         title: doc.title,
         bodyPlain: doc.bodyPlain,
@@ -83,6 +84,7 @@ export class PostgresSearchAdapter implements SearchEngineAdapter {
           authorUsernameLower: doc.authorUsernameLower,
           authorDisplayName: doc.authorDisplayName,
           topicType: doc.topicType ?? "discussion",
+          tradeKind: doc.tradeKind ?? null,
           tradeStatus: doc.tradeStatus ?? null,
           title: doc.title,
           bodyPlain: doc.bodyPlain,
@@ -113,7 +115,14 @@ export class PostgresSearchAdapter implements SearchEngineAdapter {
     const page = Math.max(1, query.page ?? 1);
     const pageSize = Math.min(50, Math.max(1, query.pageSize ?? 20));
 
-    if (!q && !query.nodeSlug && !query.author && !query.topicType && !query.tradeStatus) {
+    if (
+      !q &&
+      !query.nodeSlug &&
+      !query.author &&
+      !query.topicType &&
+      !query.tradeKind &&
+      !query.tradeStatus
+    ) {
       return { items: [], total: 0, page, pageSize, hasMore: false };
     }
 
@@ -132,6 +141,9 @@ export class PostgresSearchAdapter implements SearchEngineAdapter {
     }
     if (query.topicType?.trim()) {
       conditions.push(eq(searchDocuments.topicType, query.topicType.trim()));
+    }
+    if (query.tradeKind?.trim()) {
+      conditions.push(eq(searchDocuments.tradeKind, query.tradeKind.trim()));
     }
     if (query.tradeStatus?.trim()) {
       conditions.push(eq(searchDocuments.tradeStatus, query.tradeStatus.trim()));
@@ -183,6 +195,7 @@ export class PostgresSearchAdapter implements SearchEngineAdapter {
       authorUsername: row.authorUsernameLower,
       authorDisplayName: row.authorDisplayName,
       topicType: row.topicType,
+      tradeKind: row.tradeKind,
       tradeStatus: row.tradeStatus,
       title: row.title,
       excerpt: buildExcerpt(row.title, row.bodyPlain, q),

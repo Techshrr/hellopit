@@ -39,6 +39,7 @@ export async function syncTopicSearchDocument(
     authorUsernameLower: string | null;
     authorDisplayName: string;
     topicType?: string;
+    tradeKind?: string | null;
     tradeStatus?: string | null;
     title: string;
     bodyMarkdown: string;
@@ -64,6 +65,7 @@ export async function syncTopicSearchDocument(
     authorUsernameLower: input.authorUsernameLower,
     authorDisplayName: input.authorDisplayName,
     topicType: input.topicType ?? "discussion",
+    tradeKind: input.tradeKind ?? null,
     tradeStatus: input.tradeStatus ?? null,
     title: input.title.trim(),
     bodyPlain: parts.filter(Boolean).join(" "),
@@ -85,6 +87,7 @@ export async function syncReplySearchDocument(
     authorUsernameLower: string | null;
     authorDisplayName: string;
     topicType?: string;
+    tradeKind?: string | null;
     tradeStatus?: string | null;
     bodyMarkdown: string;
     appendMarkdowns?: string[];
@@ -109,6 +112,7 @@ export async function syncReplySearchDocument(
     authorUsernameLower: input.authorUsernameLower,
     authorDisplayName: input.authorDisplayName,
     topicType: input.topicType ?? "discussion",
+    tradeKind: input.tradeKind ?? null,
     tradeStatus: input.tradeStatus ?? null,
     title: input.topicTitle.trim(),
     bodyPlain: parts.filter(Boolean).join(" "),

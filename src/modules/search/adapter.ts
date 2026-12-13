@@ -9,6 +9,7 @@ export interface SearchDocumentInput {
   authorUsernameLower: string | null;
   authorDisplayName: string;
   topicType?: string;
+  tradeKind?: string | null;
   tradeStatus?: string | null;
   title: string;
   bodyPlain: string;
@@ -22,6 +23,7 @@ export interface SearchQueryInput {
   author?: string;
   docType?: SearchDocType;
   topicType?: string;
+  tradeKind?: string;
   tradeStatus?: string;
   page?: number;
   pageSize?: number;
@@ -36,6 +38,7 @@ export interface SearchHit {
   authorUsername: string | null;
   authorDisplayName: string;
   topicType: string;
+  tradeKind: string | null;
   tradeStatus: string | null;
   title: string;
   excerpt: string;

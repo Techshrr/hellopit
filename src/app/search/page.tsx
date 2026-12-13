@@ -19,6 +19,8 @@ interface SearchPageProps {
     q?: string | string[];
     node?: string | string[];
     author?: string | string[];
+    tradeKind?: string | string[];
+    tradeStatus?: string | string[];
     page?: string | string[];
   }>;
 }
@@ -33,6 +35,8 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const q = firstParam(params.q);
   const nodeSlug = firstParam(params.node);
   const author = firstParam(params.author);
+  const tradeKind = firstParam(params.tradeKind);
+  const tradeStatus = firstParam(params.tradeStatus);
   const rawPage = Number(firstParam(params.page));
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
 
@@ -45,6 +49,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       q,
       nodeSlug: nodeSlug || undefined,
       author: author || undefined,
+      topicType: tradeKind || tradeStatus ? "trade" : undefined,
+      tradeKind: tradeKind || undefined,
+      tradeStatus: tradeStatus || undefined,
       page,
       pageSize: 20,
     }),
@@ -55,6 +62,8 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     if (q) sp.set("q", q);
     if (nodeSlug) sp.set("node", nodeSlug);
     if (author) sp.set("author", author);
+    if (tradeKind) sp.set("tradeKind", tradeKind);
+    if (tradeStatus) sp.set("tradeStatus", tradeStatus);
     if (nextPage > 1) sp.set("page", String(nextPage));
     const qs = sp.toString();
     return qs ? `/search?${qs}` : "/search";
@@ -110,9 +119,34 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
               搜索
             </button>
           </div>
+          <select
+            name="tradeKind"
+            defaultValue={tradeKind}
+            aria-label="交易类型筛选"
+            className="h-8 rounded border border-neutral-300 bg-neutral-50 px-2 text-xs text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+          >
+            <option value="">全部交易类型</option>
+            <option value="sell">出售</option>
+            <option value="buy">求购</option>
+            <option value="service">服务</option>
+            <option value="deal">优惠</option>
+          </select>
+          <select
+            name="tradeStatus"
+            defaultValue={tradeStatus}
+            aria-label="交易状态筛选"
+            className="h-8 rounded border border-neutral-300 bg-neutral-50 px-2 text-xs text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+          >
+            <option value="">全部交易状态</option>
+            <option value="Active">进行中</option>
+            <option value="Completed">已成交</option>
+            <option value="Closed">已关闭</option>
+            <option value="Expired">已过期</option>
+            <option value="Disputed">争议冻结</option>
+          </select>
         </form>
 
-        {!q && !nodeSlug && !author ? (
+        {!q && !nodeSlug && !author && !tradeKind && !tradeStatus ? (
           <p className="py-6 text-center text-xs text-neutral-500 dark:text-neutral-400">
             输入关键词、选择 Node 或指定作者即可开始搜索。
           </p>

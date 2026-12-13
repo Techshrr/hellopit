@@ -53,6 +53,7 @@ export {
   type TopicSortMode,
 } from "./service";
 export {
+  expireInactiveTradeTopics,
   getTradeDetailForTopic,
   getTradeSummaryMapByTopicIds,
   moveTopicNodeSafely,

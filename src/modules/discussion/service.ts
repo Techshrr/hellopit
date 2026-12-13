@@ -24,7 +24,12 @@ import {
   type PublicTradeDetail,
   type PublicTradeSummary,
 } from "./trade-service";
-import { normalizeTradeInput, type CreateTradeInput } from "./trade-state-machine";
+import {
+  normalizeTradeInput,
+  type CreateTradeInput,
+  type TradeKind,
+  type TradeStatus,
+} from "./trade-state-machine";
 
 export type TopicSortMode = "active" | "latest" | "hot";
 
@@ -300,6 +305,8 @@ export async function listTopics(
     sort?: TopicSortMode;
     tabSlug?: string;
     nodeSlug?: string;
+    tradeKind?: TradeKind;
+    tradeStatus?: TradeStatus;
     excludeTopicIds?: number[];
     page?: number;
     pageSize?: number;
@@ -317,6 +324,26 @@ export async function listTopics(
   const conditions = [eq(topics.status, "active")];
   if (options.excludeTopicIds && options.excludeTopicIds.length > 0) {
     conditions.push(notInArray(topics.id, options.excludeTopicIds));
+  }
+
+  if (options.tradeKind || options.tradeStatus) {
+    const tradeFilters = [];
+    if (options.tradeKind) {
+      tradeFilters.push(eq(tradeDetails.tradeKind, options.tradeKind));
+    }
+    if (options.tradeStatus) {
+      tradeFilters.push(eq(tradeDetails.tradeStatus, options.tradeStatus));
+    }
+    conditions.push(eq(topics.topicType, "trade"));
+    conditions.push(
+      inArray(
+        topics.id,
+        db
+          .select({ topicId: tradeDetails.topicId })
+          .from(tradeDetails)
+          .where(and(...tradeFilters))
+      )
+    );
   }
 
   if (options.nodeSlug) {

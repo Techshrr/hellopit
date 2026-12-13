@@ -1,7 +1,8 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import { getPublicAuthorsByIds } from "@/modules/identity";
 import { listNodesByIds } from "@/modules/taxonomy";
 import { systemClock } from "@/shared/clock";
+import { getValidatedV1Defaults } from "@/shared/config/v1-defaults";
 import type { Database } from "@/shared/db";
 import { DiscussionError } from "./errors";
 import { replies, topics, tradeDetails, tradeStatusHistory } from "./schema";
@@ -368,4 +369,118 @@ export async function moveTopicNodeSafely(
     targetNodeId: result.targetNodeId,
     topicType: result.topicType,
   };
+}
+
+/**
+ * 定时扫描超过可配置天数（默认 30 天）无新 Reply 且仍为 Active 的 Trade Topic，
+ * 幂等流转为 Expired 并留痕，不触发顶帖，同步更新搜索投影状态。
+ */
+export async function expireInactiveTradeTopics(
+  db: Database,
+  options: { now?: Date; expireDays?: number; batchSize?: number } = {}
+): Promise<{ scannedCount: number; expiredCount: number }> {
+  const now = options.now ?? systemClock.now();
+  const expireDays =
+    options.expireDays ?? getValidatedV1Defaults().tradeAutoExpireDays;
+  const cutoff = new Date(now.getTime() - expireDays * 24 * 3600 * 1000);
+  const batchSize = Math.min(200, Math.max(10, options.batchSize ?? 100));
+
+  let afterId = 0;
+  let scannedCount = 0;
+  let expiredCount = 0;
+
+  while (true) {
+    const candidates = await db
+      .select({
+        topicId: topics.id,
+        createdAt: topics.createdAt,
+      })
+      .from(topics)
+      .innerJoin(tradeDetails, eq(tradeDetails.topicId, topics.id))
+      .where(
+        and(
+          gt(topics.id, afterId),
+          eq(topics.topicType, "trade"),
+          eq(topics.status, "active"),
+          eq(tradeDetails.tradeStatus, "Active"),
+          lte(topics.createdAt, cutoff)
+        )
+      )
+      .orderBy(asc(topics.id))
+      .limit(batchSize);
+
+    if (candidates.length === 0) {
+      break;
+    }
+
+    const candidateIds = candidates.map((c) => c.topicId);
+    const replyStats = await db
+      .select({
+        topicId: replies.topicId,
+        lastReplyAt: sql<Date>`MAX(${replies.createdAt})`,
+      })
+      .from(replies)
+      .where(
+        and(inArray(replies.topicId, candidateIds), eq(replies.status, "active"))
+      )
+      .groupBy(replies.topicId);
+
+    const lastReplyMap = new Map<number, Date>();
+    for (const r of replyStats) {
+      if (r.lastReplyAt) {
+        lastReplyMap.set(r.topicId, new Date(r.lastReplyAt));
+      }
+    }
+
+    for (const candidate of candidates) {
+      scannedCount += 1;
+      const lastActivity = lastReplyMap.get(candidate.topicId) ?? candidate.createdAt;
+      if (lastActivity > cutoff) {
+        continue;
+      }
+
+      const transitioned = await db.transaction(async (tx) => {
+        const updated = await tx
+          .update(tradeDetails)
+          .set({
+            tradeStatus: "Expired",
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(tradeDetails.topicId, candidate.topicId),
+              eq(tradeDetails.tradeStatus, "Active")
+            )
+          )
+          .returning({ topicId: tradeDetails.topicId });
+
+        if (updated.length === 0) {
+          return false;
+        }
+
+        await tx.insert(tradeStatusHistory).values({
+          topicId: candidate.topicId,
+          actorAccountId: null,
+          actorRole: "system",
+          fromStatus: "Active",
+          toStatus: "Expired",
+          reason: "AUTO_EXPIRED_INACTIVE",
+          createdAt: now,
+        });
+        return true;
+      });
+
+      if (transitioned) {
+        expiredCount += 1;
+        await syncTopicSearchIndex(db, candidate.topicId);
+      }
+    }
+
+    afterId = candidates[candidates.length - 1]!.topicId;
+    if (candidates.length < batchSize) {
+      break;
+    }
+  }
+
+  return { scannedCount, expiredCount };
 }

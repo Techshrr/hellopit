@@ -18,6 +18,7 @@ export async function GET(request: Request) {
   const docType: SearchDocType | undefined =
     rawType === "topic" || rawType === "reply" ? rawType : undefined;
   const topicType = searchParams.get("topicType")?.trim() || undefined;
+  const tradeKind = searchParams.get("tradeKind")?.trim() || undefined;
   const tradeStatus = searchParams.get("tradeStatus")?.trim() || undefined;
   const page = parsePositiveInt(searchParams.get("page")) ?? 1;
   const pageSize = Math.min(50, parsePositiveInt(searchParams.get("pageSize")) ?? 20);
@@ -28,6 +29,7 @@ export async function GET(request: Request) {
     author,
     docType,
     topicType,
+    tradeKind,
     tradeStatus,
     page,
     pageSize,
