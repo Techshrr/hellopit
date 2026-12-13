@@ -1,6 +1,11 @@
 import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type Redis from "ioredis";
-import { getPublicAuthorsByIds, type PublicAuthorSummary } from "@/modules/identity";
+import {
+  assertAccountNotMuted,
+  getPublicAuthorsByIds,
+  IdentityError,
+  type PublicAuthorSummary,
+} from "@/modules/identity";
 import { markMediaAssetsReferenced } from "@/modules/media";
 import {
   getNodeBySlug,
@@ -54,6 +59,8 @@ export interface TopicListItem {
   replyCount: number;
   upvoteCount: number;
   isLocked: boolean;
+  isPinned: boolean;
+  isSunk: boolean;
   lastActiveAt: string;
   createdAt: string;
   node: {
@@ -88,14 +95,14 @@ export interface CreateTopicInput {
 
 function buildOrderBy(sort: TopicSortMode) {
   if (sort === "latest") {
-    return [desc(topics.createdAt), desc(topics.id)];
+    return [desc(topics.isPinned), desc(topics.createdAt), desc(topics.id)];
   }
   if (sort === "hot") {
     const liveFormula = sql`((${topics.replyCount} * 2.0 + ${topics.upvoteCount} * 3.0 + 1.0) / POWER(GREATEST(EXTRACT(EPOCH FROM (NOW() - ${topics.createdAt})) / 3600.0, 0.0) + 2.0, 1.5))`;
     const effectiveHot = sql`CASE WHEN ${topics.hotScore} > 0 THEN ${topics.hotScore} ELSE ${liveFormula} END`;
-    return [desc(effectiveHot), desc(topics.createdAt), desc(topics.id)];
+    return [desc(topics.isPinned), desc(effectiveHot), desc(topics.createdAt), desc(topics.id)];
   }
-  return [desc(topics.lastActiveAt), desc(topics.id)];
+  return [desc(topics.isPinned), desc(topics.lastActiveAt), desc(topics.id)];
 }
 
 function toTopicListItem(
@@ -122,6 +129,8 @@ function toTopicListItem(
     replyCount: row.replyCount,
     upvoteCount: row.upvoteCount,
     isLocked: row.isLocked,
+    isPinned: row.isPinned,
+    isSunk: row.isSunk,
     lastActiveAt: row.lastActiveAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
     node: node
@@ -163,6 +172,15 @@ export async function createTopic(
   const node = await getNodeBySlug(deps.db, input.nodeSlug);
   if (!node) {
     throw new DiscussionError("NODE_NOT_FOUND", 404, "目标 Node 不存在或尚未启用");
+  }
+
+  try {
+    await assertAccountNotMuted(deps.db, input.authorAccountId, now);
+  } catch (err) {
+    if (err instanceof IdentityError) {
+      throw new DiscussionError(err.code, err.status, err.message);
+    }
+    throw err;
   }
 
   let normalizedTrade: ReturnType<typeof normalizeTradeInput> | null = null;

@@ -11,6 +11,7 @@ import { TradeTopicCard } from "@/components/discussion/TradeTopicCard";
 import { TopicPreferenceBar } from "@/components/engagement/TopicPreferenceBar";
 import { UpvoteButton } from "@/components/engagement/UpvoteButton";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { ReportButton } from "@/components/moderation/ReportButton";
 import {
   getPublicTopicByPublicId,
   listTopicReplies,
@@ -204,10 +205,13 @@ export default async function TopicDetailPage({
               isOwnContent={Boolean(viewer && viewer.publicId === topic.author.publicId)}
             />
             {viewer && topic.status === "active" ? (
-              <TopicPreferenceBar
-                topicPublicId={topic.publicId}
-                initial={viewerPrefs}
-              />
+              <>
+                <TopicPreferenceBar
+                  topicPublicId={topic.publicId}
+                  initial={viewerPrefs}
+                />
+                <ReportButton targetType="topic" targetPublicId={topic.publicId} />
+              </>
             ) : null}
           </div>
           <TopicAuthorControls

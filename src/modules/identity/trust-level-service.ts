@@ -283,3 +283,99 @@ export async function getAccountTrustLevelOverview(
       : null,
   };
 }
+
+export interface AccountModerationProfile {
+  accountId: number;
+  publicId: string;
+  username: string;
+  role: string;
+  trustLevel: number;
+  status: string;
+  mutedUntil: Date | null;
+}
+
+/**
+ * 校验发帖/回复者是否处于有效禁言期内；禁言期内抛出 403 ACCOUNT_MUTED。
+ */
+export async function assertAccountNotMuted(
+  db: Pick<Database, "select">,
+  accountId: number,
+  now: Date = systemClock.now()
+): Promise<void> {
+  const rows = await db
+    .select({ mutedUntil: accounts.mutedUntil })
+    .from(accounts)
+    .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)))
+    .limit(1);
+
+  const mutedUntil = rows[0]?.mutedUntil ?? null;
+  if (mutedUntil && mutedUntil > now) {
+    throw new IdentityError(
+      "ACCOUNT_MUTED",
+      403,
+      `账户当前处于禁言期内（至 ${mutedUntil.toISOString().slice(0, 16).replace("T", " ")} UTC），暂不允许发布内容`
+    );
+  }
+}
+
+export async function getAccountModerationProfile(
+  db: Pick<Database, "select">,
+  publicId: string
+): Promise<AccountModerationProfile | null> {
+  const rows = await db
+    .select({
+      accountId: accounts.id,
+      publicId: accounts.publicId,
+      username: accounts.username,
+      role: accounts.role,
+      trustLevel: accounts.trustLevel,
+      manualTrustLevelOverride: accounts.manualTrustLevelOverride,
+      status: accounts.status,
+      mutedUntil: accounts.mutedUntil,
+    })
+    .from(accounts)
+    .where(and(eq(accounts.publicId, publicId), isNull(accounts.deletedAt)))
+    .limit(1);
+
+  const row = rows[0];
+  if (!row) return null;
+
+  return {
+    accountId: row.accountId,
+    publicId: row.publicId,
+    username: row.username,
+    role: row.role,
+    trustLevel: row.manualTrustLevelOverride ?? row.trustLevel,
+    status: row.status,
+    mutedUntil: row.mutedUntil,
+  };
+}
+
+export async function setAccountMuteUntil(
+  db: Database,
+  input: { accountId: number; mutedUntil: Date | null; now?: Date }
+): Promise<{ previousMutedUntil: Date | null; mutedUntil: Date | null }> {
+  const now = input.now ?? systemClock.now();
+  return db.transaction(async (tx) => {
+    const existing = await tx
+      .select({ mutedUntil: accounts.mutedUntil })
+      .from(accounts)
+      .where(and(eq(accounts.id, input.accountId), isNull(accounts.deletedAt)))
+      .for("update")
+      .limit(1);
+    const prev = existing[0];
+    if (!prev) {
+      throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "目标账户不存在");
+    }
+
+    await tx
+      .update(accounts)
+      .set({ mutedUntil: input.mutedUntil, updatedAt: now })
+      .where(eq(accounts.id, input.accountId));
+
+    return {
+      previousMutedUntil: prev.mutedUntil,
+      mutedUntil: input.mutedUntil,
+    };
+  });
+}

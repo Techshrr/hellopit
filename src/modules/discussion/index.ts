@@ -41,6 +41,13 @@ export {
 } from "./reply-service";
 export { getDiscussionDeps } from "./runtime";
 export {
+  getReplyModerationMeta,
+  getTopicModerationMeta,
+  setTopicModerationFlags,
+  type ReplyModerationMeta,
+  type TopicModerationMeta,
+} from "./moderation-bridge";
+export {
   createTopic,
   getPublicTopicByPublicId,
   listActiveTopicsForSitemap,

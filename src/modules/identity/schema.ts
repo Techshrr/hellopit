@@ -30,6 +30,7 @@ export const accounts = pgTable(
       withTimezone: true,
     }),
     status: varchar("status", { length: 24 }).notNull().default("active"),
+    mutedUntil: timestamp("muted_until", { withTimezone: true }),
     bannedUntil: timestamp("banned_until", { withTimezone: true }),
     usernameChangedAt: timestamp("username_changed_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

@@ -1,2 +1,81 @@
-// Moderation 模块独占 Drizzle Schema（后续 M6 切片在此定义举报、Moderation Log、邀请码与物理清除墓碑表）
-export {};
+import {
+  index,
+  integer,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+  varchar,
+} from "drizzle-orm/pg-core";
+
+export const reports = pgTable(
+  "reports",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    reporterAccountId: integer("reporter_account_id").notNull(),
+    targetType: varchar("target_type", { length: 16 }).notNull(),
+    targetPublicId: varchar("target_public_id", { length: 12 }).notNull(),
+    nodeId: integer("node_id"),
+    reason: text("reason").notNull(),
+    status: varchar("status", { length: 24 }).notNull().default("pending"),
+    handledByAccountId: integer("handled_by_account_id"),
+    resolutionNote: text("resolution_note").notNull().default(""),
+    handledAt: timestamp("handled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("reports_status_created_idx").on(table.status, table.createdAt),
+    index("reports_target_idx").on(table.targetType, table.targetPublicId),
+  ]
+);
+
+/**
+ * 不可篡改追加式社区治理审计日志：仅支持 INSERT，严禁提供任何 UPDATE / DELETE 接口。
+ */
+export const moderationLogs = pgTable(
+  "moderation_logs",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    actorAccountId: integer("actor_account_id").notNull(),
+    actorRole: varchar("actor_role", { length: 16 }).notNull(),
+    action: varchar("action", { length: 48 }).notNull(),
+    targetType: varchar("target_type", { length: 24 }).notNull(),
+    targetPublicId: varchar("target_public_id", { length: 32 }).notNull(),
+    nodeId: integer("node_id"),
+    beforeState: text("before_state").notNull().default(""),
+    afterState: text("after_state").notNull().default(""),
+    reason: text("reason").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("moderation_logs_target_idx").on(table.targetType, table.targetPublicId),
+    index("moderation_logs_actor_created_idx").on(table.actorAccountId, table.createdAt),
+    index("moderation_logs_created_idx").on(table.createdAt),
+  ]
+);
+
+/**
+ * 节点级 Moderator 授权边界表：若 Moderator 在此表有记录，仅可在授权 Node 内治理。
+ */
+export const nodeModerators = pgTable(
+  "node_moderators",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    nodeId: integer("node_id").notNull(),
+    grantedByAccountId: integer("granted_by_account_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("node_moderators_account_node_uq").on(table.accountId, table.nodeId),
+    index("node_moderators_account_idx").on(table.accountId),
+  ]
+);
+
+export type ReportRow = typeof reports.$inferSelect;
+export type ModerationLogRow = typeof moderationLogs.$inferSelect;
+export type NodeModeratorRow = typeof nodeModerators.$inferSelect;

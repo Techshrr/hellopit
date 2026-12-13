@@ -1,5 +1,10 @@
 import { and, asc, eq, ne } from "drizzle-orm";
-import { getPublicAuthorsByIds, type PublicAuthorSummary } from "@/modules/identity";
+import {
+  assertAccountNotMuted,
+  getPublicAuthorsByIds,
+  IdentityError,
+  type PublicAuthorSummary,
+} from "@/modules/identity";
 import { markMediaAssetsReferenced } from "@/modules/media";
 import { systemClock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
@@ -109,6 +114,15 @@ export async function createReply(
 
   if (bodyMarkdown.length < 1 || bodyMarkdown.length > 20_000) {
     throw new DiscussionError("INVALID_BODY", 400, "回复正文不能为空且不得超过 20,000 字符");
+  }
+
+  try {
+    await assertAccountNotMuted(deps.db, input.authorAccountId, now);
+  } catch (err) {
+    if (err instanceof IdentityError) {
+      throw new DiscussionError(err.code, err.status, err.message);
+    }
+    throw err;
   }
 
   const rendered = renderSafeMarkdown(bodyMarkdown, {
