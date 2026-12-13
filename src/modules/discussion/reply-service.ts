@@ -8,6 +8,7 @@ import { DiscussionError } from "./errors";
 import { listAppendsByTargets, type PublicAppendItem } from "./lifecycle-service";
 import { enhanceDiscussionRefsHtml, renderSafeMarkdown } from "./markdown";
 import { replies, topics } from "./schema";
+import { syncReplySearchIndex } from "./search-sync";
 import type { DiscussionDeps } from "./service";
 
 export interface PublicReplyItem {
@@ -204,6 +205,8 @@ export async function createReply(
       return { replyRow, bumped };
     });
   });
+
+  await syncReplySearchIndex(deps.db, created.replyRow.id);
 
   const authorMap = await getPublicAuthorsByIds(deps.db, [input.authorAccountId]);
   return {

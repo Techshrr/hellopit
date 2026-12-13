@@ -6,6 +6,7 @@ import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { DiscussionError } from "./errors";
 import { enhanceDiscussionRefsHtml, renderSafeMarkdown } from "./markdown";
 import { appends, replies, topics } from "./schema";
+import { syncReplySearchIndex, syncTopicSearchIndex } from "./search-sync";
 import type { DiscussionDeps } from "./service";
 
 export interface PublicAppendItem {
@@ -154,10 +155,19 @@ export async function editTopic(
       .where(eq(topics.id, topic.id));
 
     return {
+      id: topic.id,
       publicId: topic.publicId,
       title: finalTitle,
       bodyHtml: enhancedHtml,
       editedAt: now.toISOString(),
+    };
+  }).then(async (res) => {
+    await syncTopicSearchIndex(deps.db, res.id);
+    return {
+      publicId: res.publicId,
+      title: res.title,
+      bodyHtml: res.bodyHtml,
+      editedAt: res.editedAt,
     };
   });
 }
@@ -215,9 +225,17 @@ export async function withdrawTopic(
       .where(eq(topics.id, topic.id));
 
     return {
+      id: topic.id,
       publicId: topic.publicId,
       status: "withdrawn" as const,
       withdrawnAt: now.toISOString(),
+    };
+  }).then(async (res) => {
+    await syncTopicSearchIndex(deps.db, res.id);
+    return {
+      publicId: res.publicId,
+      status: res.status,
+      withdrawnAt: res.withdrawnAt,
     };
   });
 }
@@ -303,10 +321,19 @@ export async function editReply(
       .where(eq(replies.id, reply.id));
 
     return {
+      id: reply.id,
       publicId: reply.publicId,
       floor: reply.floor,
       bodyHtml: enhancedHtml,
       editedAt: now.toISOString(),
+    };
+  }).then(async (res) => {
+    await syncReplySearchIndex(deps.db, res.id);
+    return {
+      publicId: res.publicId,
+      floor: res.floor,
+      bodyHtml: res.bodyHtml,
+      editedAt: res.editedAt,
     };
   });
 }
@@ -366,10 +393,19 @@ export async function withdrawReply(
       .where(eq(replies.id, reply.id));
 
     return {
+      id: reply.id,
       publicId: reply.publicId,
       floor: reply.floor,
       status: "withdrawn" as const,
       withdrawnAt: now.toISOString(),
+    };
+  }).then(async (res) => {
+    await syncReplySearchIndex(deps.db, res.id);
+    return {
+      publicId: res.publicId,
+      floor: res.floor,
+      status: res.status,
+      withdrawnAt: res.withdrawnAt,
     };
   });
 }
@@ -503,12 +539,22 @@ export async function createAppend(
 
       const row = inserted[0]!;
       return {
-        publicId: row.publicId,
-        seq: row.seq,
-        bodyMarkdown: row.bodyMarkdown,
-        bodyHtml: row.bodyHtml,
-        createdAt: row.createdAt.toISOString(),
+        targetInternalId,
+        append: {
+          publicId: row.publicId,
+          seq: row.seq,
+          bodyMarkdown: row.bodyMarkdown,
+          bodyHtml: row.bodyHtml,
+          createdAt: row.createdAt.toISOString(),
+        },
       };
     });
+  }).then(async (res) => {
+    if (input.targetType === "topic") {
+      await syncTopicSearchIndex(deps.db, res.targetInternalId);
+    } else {
+      await syncReplySearchIndex(deps.db, res.targetInternalId);
+    }
+    return res.append;
   });
 }

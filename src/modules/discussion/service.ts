@@ -16,6 +16,7 @@ import { DiscussionError } from "./errors";
 import { listAppendsByTargets, type PublicAppendItem } from "./lifecycle-service";
 import { enhanceDiscussionRefsHtml, renderSafeMarkdown } from "./markdown";
 import { topics } from "./schema";
+import { syncTopicSearchIndex } from "./search-sync";
 
 export type TopicSortMode = "active" | "latest" | "hot";
 
@@ -207,6 +208,8 @@ export async function createTopic(
       targetId: inserted.id,
     });
   }
+
+  await syncTopicSearchIndex(deps.db, inserted.id);
 
   const authorMap = await getPublicAuthorsByIds(deps.db, [input.authorAccountId]);
   const nodeMap = new Map([[node.id, node]]);
