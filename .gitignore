@@ -7,8 +7,12 @@
 *.p12
 *.pfx
 *.crt
-*.secret*
-*credentials*
+*.secret.json
+*.secret.yaml
+*.secret.yml
+*.secret.env
+credentials.json
+*.credentials.*
 
 # Dependencies & package manager caches
 node_modules/
