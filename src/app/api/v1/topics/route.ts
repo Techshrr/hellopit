@@ -6,11 +6,14 @@ import {
   listTopics,
   type TopicSortMode,
 } from "@/modules/discussion";
+import { listIgnoredTopicIds } from "@/modules/engagement";
+import { getIdentityDeps, resolveViewerAccess } from "@/modules/identity";
 import { getDb } from "@/shared/db";
 import { jsonNoStore } from "@/shared/security";
 import {
   enforceCsrf,
   parseJsonBody,
+  readSessionTokenFromRequest,
   requireVerifiedMember,
 } from "../auth/_lib";
 
@@ -38,10 +41,21 @@ export async function GET(request: Request) {
   const page = Number(searchParams.get("page") ?? "1") || 1;
   const pageSize = Number(searchParams.get("pageSize") ?? "25") || 25;
 
-  const data = await listTopics(getDb(), {
+  const db = getDb();
+  const rawToken = readSessionTokenFromRequest(request);
+  const access = rawToken
+    ? await resolveViewerAccess(getIdentityDeps(), rawToken)
+    : ({ state: "anonymous" } as const);
+  const excludeTopicIds =
+    access.state === "verified"
+      ? await listIgnoredTopicIds(db, access.auth.accountId)
+      : undefined;
+
+  const data = await listTopics(db, {
     sort,
     tabSlug,
     nodeSlug,
+    excludeTopicIds,
     page,
     pageSize,
   });

@@ -67,6 +67,51 @@ export const creditLedger = pgTable(
   ]
 );
 
+export const bookmarks = pgTable(
+  "bookmarks",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    topicId: integer("topic_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("bookmarks_account_topic_uq").on(table.accountId, table.topicId),
+    index("bookmarks_account_created_idx").on(table.accountId, table.createdAt),
+  ]
+);
+
+export const watches = pgTable(
+  "watches",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    topicId: integer("topic_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("watches_account_topic_uq").on(table.accountId, table.topicId),
+    index("watches_topic_account_idx").on(table.topicId, table.accountId),
+  ]
+);
+
+export const topicIgnores = pgTable(
+  "topic_ignores",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id").notNull(),
+    topicId: integer("topic_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("topic_ignores_account_topic_uq").on(table.accountId, table.topicId),
+    index("topic_ignores_account_idx").on(table.accountId, table.topicId),
+  ]
+);
+
 export type UpvoteRow = typeof upvotes.$inferSelect;
 export type DailyCheckinRow = typeof dailyCheckins.$inferSelect;
 export type CreditLedgerRow = typeof creditLedger.$inferSelect;
+export type BookmarkRow = typeof bookmarks.$inferSelect;
+export type WatchRow = typeof watches.$inferSelect;
+export type TopicIgnoreRow = typeof topicIgnores.$inferSelect;

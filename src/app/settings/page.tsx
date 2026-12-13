@@ -4,8 +4,13 @@ import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { SettingsCredentialsPanel } from "@/components/auth/SettingsCredentialsPanel";
 import { SettingsLifecyclePanel } from "@/components/auth/SettingsLifecyclePanel";
 import { SettingsSessionsPanel } from "@/components/auth/SettingsSessionsPanel";
+import { SettingsPreferencesPanel } from "@/components/engagement/SettingsPreferencesPanel";
 import { SiteShell } from "@/components/layout/SiteShell";
-import { getAccountCreditSummary } from "@/modules/engagement";
+import {
+  getAccountCreditSummary,
+  listBookmarkedTopics,
+  listIgnoredTopics,
+} from "@/modules/engagement";
 import {
   getAccountCredentialsSummary,
   getIdentityDeps,
@@ -34,7 +39,15 @@ export default async function SettingsPage() {
 
   const db = getDb();
   const deps = getIdentityDeps();
-  const [tabs, nodes, sessions, credentialsSummary, creditSummary] = await Promise.all([
+  const [
+    tabs,
+    nodes,
+    sessions,
+    credentialsSummary,
+    creditSummary,
+    bookmarkedTopics,
+    ignoredTopics,
+  ] = await Promise.all([
     listActiveTabs(db),
     listActiveNodes(db),
     listActiveSessions(deps, access.auth.accountId, access.auth.tokenHash),
@@ -43,6 +56,8 @@ export default async function SettingsPage() {
       sessionPublicId: access.auth.sessionPublicId,
     }),
     getAccountCreditSummary(db, access.auth.accountId, 20),
+    listBookmarkedTopics(db, access.auth.accountId, 50),
+    listIgnoredTopics(db, access.auth.accountId, 50),
   ]);
 
   return (
@@ -146,6 +161,11 @@ export default async function SettingsPage() {
             </div>
           )}
         </section>
+
+        <SettingsPreferencesPanel
+          initialBookmarks={bookmarkedTopics}
+          initialIgnores={ignoredTopics}
+        />
 
         <SettingsSessionsPanel initialSessions={sessions} />
       </section>

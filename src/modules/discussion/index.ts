@@ -4,6 +4,7 @@ export { DiscussionError } from "./errors";
 export {
   adjustTargetUpvoteCount,
   getUpvoteTargetMeta,
+  resolveTopicInternalId,
   resolveUpvoteTargetIds,
   type UpvoteTargetMeta,
 } from "./engagement-bridge";
@@ -36,6 +37,7 @@ export {
   createTopic,
   getPublicTopicByPublicId,
   listActiveTopicsForSitemap,
+  listPublicTopicsByIds,
   listTopics,
   type CreateTopicInput,
   type DiscussionDeps,
