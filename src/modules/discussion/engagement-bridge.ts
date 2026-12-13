@@ -124,3 +124,74 @@ export async function resolveTopicInternalId(
     .limit(1);
   return rows[0]?.id ?? null;
 }
+
+export interface AccountContentContribution {
+  topicCount: number;
+  replyCount: number;
+  activeDates: string[];
+}
+
+/**
+ * 批量统计账号的公开主题/回复贡献数及活跃 UTC 日期，供 TL0–TL7 评估 Worker 使用。
+ */
+export async function getAccountContentContributionStats(
+  db: Pick<Database, "select">,
+  accountIds: number[]
+): Promise<Map<number, AccountContentContribution>> {
+  const uniqueIds = Array.from(
+    new Set(accountIds.filter((id) => Number.isInteger(id) && id > 0))
+  );
+  const result = new Map<number, AccountContentContribution>();
+  if (uniqueIds.length === 0) {
+    return result;
+  }
+
+  const dateMap = new Map<number, Set<string>>();
+  const ensure = (accountId: number) => {
+    let entry = result.get(accountId);
+    if (!entry) {
+      entry = { topicCount: 0, replyCount: 0, activeDates: [] };
+      result.set(accountId, entry);
+      dateMap.set(accountId, new Set<string>());
+    }
+    return { entry, dates: dateMap.get(accountId)! };
+  };
+
+  const [topicRows, replyRows] = await Promise.all([
+    db
+      .select({
+        authorAccountId: topics.authorAccountId,
+        createdAt: topics.createdAt,
+      })
+      .from(topics)
+      .where(and(inArray(topics.authorAccountId, uniqueIds), eq(topics.status, "active"))),
+    db
+      .select({
+        authorAccountId: replies.authorAccountId,
+        createdAt: replies.createdAt,
+      })
+      .from(replies)
+      .where(and(inArray(replies.authorAccountId, uniqueIds), eq(replies.status, "active"))),
+  ]);
+
+  for (const row of topicRows) {
+    const { entry, dates } = ensure(row.authorAccountId);
+    entry.topicCount += 1;
+    dates.add(row.createdAt.toISOString().slice(0, 10));
+  }
+
+  for (const row of replyRows) {
+    const { entry, dates } = ensure(row.authorAccountId);
+    entry.replyCount += 1;
+    dates.add(row.createdAt.toISOString().slice(0, 10));
+  }
+
+  for (const [accountId, dates] of dateMap.entries()) {
+    const entry = result.get(accountId);
+    if (entry) {
+      entry.activeDates = Array.from(dates);
+    }
+  }
+
+  return result;
+}

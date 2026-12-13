@@ -1,5 +1,6 @@
 import {
   boolean,
+  doublePrecision,
   index,
   integer,
   pgTable,
@@ -27,6 +28,7 @@ export const topics = pgTable(
     maxFloor: integer("max_floor").notNull().default(0),
     replyCount: integer("reply_count").notNull().default(0),
     upvoteCount: integer("upvote_count").notNull().default(0),
+    hotScore: doublePrecision("hot_score").notNull().default(0),
     lastActiveAt: timestamp("last_active_at", { withTimezone: true }).notNull().defaultNow(),
     editedAt: timestamp("edited_at", { withTimezone: true }),
     withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
@@ -36,6 +38,7 @@ export const topics = pgTable(
   (table) => [
     index("topics_status_active_idx").on(table.status, table.lastActiveAt, table.id),
     index("topics_status_created_idx").on(table.status, table.createdAt, table.id),
+    index("topics_status_hot_idx").on(table.status, table.hotScore, table.id),
     index("topics_node_status_active_idx").on(
       table.nodeId,
       table.status,

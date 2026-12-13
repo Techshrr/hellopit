@@ -3,11 +3,18 @@ export const DISCUSSION_MODULE = "discussion" as const;
 export { DiscussionError } from "./errors";
 export {
   adjustTargetUpvoteCount,
+  getAccountContentContributionStats,
   getUpvoteTargetMeta,
   resolveTopicInternalId,
   resolveUpvoteTargetIds,
+  type AccountContentContribution,
   type UpvoteTargetMeta,
 } from "./engagement-bridge";
+export {
+  computeTopicHotScore,
+  recalculateActiveTopicHotScores,
+  type HotScoreInput,
+} from "./hot-score";
 export {
   createAppend,
   editReply,

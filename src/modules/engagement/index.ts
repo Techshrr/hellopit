@@ -20,6 +20,18 @@ export {
   type ViewerTopicPreferences,
 } from "./preference-service";
 export {
+  evaluateTrustLevel,
+  loadTrustLevelPolicy,
+  runTrustLevelEvaluationBatch,
+  TRUST_LEVEL_POLICY_CONFIG_KEY,
+  trustLevelPolicySchema,
+  trustLevelThresholdSchema,
+  type TrustEvaluationBatchSummary,
+  type TrustLevelMetrics,
+  type TrustLevelPolicyConfig,
+  type TrustLevelThreshold,
+} from "./trust-level";
+export {
   getAccountCreditSummary,
   listViewerUpvotedTargets,
   performDailyCheckin,
