@@ -1,0 +1,28 @@
+services:
+  postgres_test:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: hellopit_test
+      POSTGRES_PASSWORD: hellopit_test
+      POSTGRES_DB: hellopit_test
+    ports:
+      - "55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hellopit_test -d hellopit_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  redis_test:
+    image: redis:7-alpine
+    ports:
+      - "56379:6379"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
