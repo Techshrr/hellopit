@@ -7,6 +7,7 @@ import {
   TopicAuthorControls,
 } from "@/components/discussion/TopicAuthorControls";
 import { TopicThreadClient } from "@/components/discussion/TopicThreadClient";
+import { TradeTopicCard } from "@/components/discussion/TradeTopicCard";
 import { TopicPreferenceBar } from "@/components/engagement/TopicPreferenceBar";
 import { UpvoteButton } from "@/components/engagement/UpvoteButton";
 import { SiteShell } from "@/components/layout/SiteShell";
@@ -87,13 +88,18 @@ export default async function TopicDetailPage({
     ? resolveFloorPage(requestedFloor, pageSize)
     : (parsePositiveInt(query.page) ?? 1);
 
-  const [tabs, topic, access] = await Promise.all([
+  const [tabs, access] = await Promise.all([
     listActiveTabs(db),
-    getPublicTopicByPublicId(db, decodedId),
     getServerViewerAccess(),
   ]);
   const viewer = access.state === "verified" ? access.auth.user : null;
   const viewerAccountId = access.state === "verified" ? access.auth.accountId : null;
+
+  const topic = await getPublicTopicByPublicId(
+    db,
+    decodedId,
+    viewer ? { trustLevel: viewer.trustLevel } : null
+  );
 
   if (!topic) {
     notFound();
@@ -177,6 +183,14 @@ export default async function TopicDetailPage({
           className="hp-markdown px-4 py-4 text-sm text-neutral-800 dark:text-neutral-200"
           dangerouslySetInnerHTML={{ __html: topic.bodyHtml }}
         />
+
+        {topic.trade ? (
+          <TradeTopicCard
+            topicPublicId={topic.publicId}
+            trade={topic.trade}
+            isAuthor={Boolean(viewer && viewer.publicId === topic.author.publicId)}
+          />
+        ) : null}
 
         <div className="px-4 pb-3">
           <AppendTimeline appends={topic.appends} />

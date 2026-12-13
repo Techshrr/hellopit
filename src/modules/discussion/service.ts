@@ -9,14 +9,22 @@ import {
   type PublicNode,
 } from "@/modules/taxonomy";
 import { systemClock, type Clock } from "@/shared/clock";
+import { getValidatedV1Defaults } from "@/shared/config/v1-defaults";
 import type { Database } from "@/shared/db";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { consumeRateLimit } from "@/shared/security";
 import { DiscussionError } from "./errors";
 import { listAppendsByTargets, type PublicAppendItem } from "./lifecycle-service";
 import { enhanceDiscussionRefsHtml, renderSafeMarkdown } from "./markdown";
-import { topics } from "./schema";
+import { topics, tradeDetails, tradeStatusHistory } from "./schema";
 import { syncTopicSearchIndex } from "./search-sync";
+import {
+  getTradeDetailForTopic,
+  getTradeSummaryMapByTopicIds,
+  type PublicTradeDetail,
+  type PublicTradeSummary,
+} from "./trade-service";
+import { normalizeTradeInput, type CreateTradeInput } from "./trade-state-machine";
 
 export type TopicSortMode = "active" | "latest" | "hot";
 
@@ -51,6 +59,7 @@ export interface TopicListItem {
     isTradeEnabled: boolean;
   };
   author: PublicAuthorSummary;
+  trade: PublicTradeSummary | null;
 }
 
 export interface TopicDetail extends TopicListItem {
@@ -59,6 +68,7 @@ export interface TopicDetail extends TopicListItem {
   editedAt: string | null;
   withdrawnAt: string | null;
   appends: PublicAppendItem[];
+  trade: PublicTradeDetail | null;
 }
 
 export interface CreateTopicInput {
@@ -68,6 +78,7 @@ export interface CreateTopicInput {
   title: string;
   bodyMarkdown: string;
   mediaAssetPublicIds?: string[];
+  trade?: CreateTradeInput;
 }
 
 function buildOrderBy(sort: TopicSortMode) {
@@ -85,7 +96,8 @@ function buildOrderBy(sort: TopicSortMode) {
 function toTopicListItem(
   row: typeof topics.$inferSelect,
   nodeMap: Map<number, PublicNode>,
-  authorMap: Map<number, PublicAuthorSummary>
+  authorMap: Map<number, PublicAuthorSummary>,
+  tradeMap?: Map<number, PublicTradeSummary>
 ): TopicListItem {
   const node = nodeMap.get(row.nodeId);
   const author = authorMap.get(row.authorAccountId) ?? {
@@ -123,6 +135,7 @@ function toTopicListItem(
           isTradeEnabled: false,
         },
     author,
+    trade: tradeMap?.get(row.id) ?? null,
   };
 }
 
@@ -145,6 +158,28 @@ export async function createTopic(
   const node = await getNodeBySlug(deps.db, input.nodeSlug);
   if (!node) {
     throw new DiscussionError("NODE_NOT_FOUND", 404, "目标 Node 不存在或尚未启用");
+  }
+
+  let normalizedTrade: ReturnType<typeof normalizeTradeInput> | null = null;
+  if (input.trade) {
+    if (!node.isTradeEnabled) {
+      throw new DiscussionError(
+        "NODE_NOT_TRADE_ENABLED",
+        400,
+        "当前 Node 未启用交易功能，无法发布 Trade Topic"
+      );
+    }
+    if (input.authorTrustLevel < 3) {
+      throw new DiscussionError(
+        "TRADE_TL3_REQUIRED",
+        403,
+        "发布 Trade Topic 需要 TL3 及以上信任等级"
+      );
+    }
+    normalizedTrade = normalizeTradeInput(
+      input.trade,
+      getValidatedV1Defaults().tradeSupportedCurrencies
+    );
   }
 
   const rendered = renderSafeMarkdown(bodyMarkdown, {
@@ -180,24 +215,53 @@ export async function createTopic(
   }
 
   const inserted = await withPublicIdCollisionRetry(async (publicId) => {
-    const rows = await deps.db
-      .insert(topics)
-      .values({
-        publicId,
-        nodeId: node.id,
-        authorAccountId: input.authorAccountId,
-        title,
-        bodyMarkdown,
-        bodyHtml: enhancedHtml,
-        topicType: "discussion",
-        status: "active",
-        lastActiveAt: now,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning();
+    return deps.db.transaction(async (tx) => {
+      const rows = await tx
+        .insert(topics)
+        .values({
+          publicId,
+          nodeId: node.id,
+          authorAccountId: input.authorAccountId,
+          title,
+          bodyMarkdown,
+          bodyHtml: enhancedHtml,
+          topicType: normalizedTrade ? "trade" : "discussion",
+          status: "active",
+          isLocked: false,
+          lastActiveAt: now,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
 
-    return rows[0]!;
+      const topicRow = rows[0]!;
+      if (normalizedTrade) {
+        await tx.insert(tradeDetails).values({
+          topicId: topicRow.id,
+          tradeKind: normalizedTrade.tradeKind,
+          tradeStatus: "Active",
+          priceAmount: normalizedTrade.priceAmount,
+          currency: normalizedTrade.currency,
+          isNegotiable: normalizedTrade.isNegotiable,
+          contactInfo: normalizedTrade.contactInfo,
+          contactVisibility: normalizedTrade.contactVisibility,
+          createdAt: now,
+          updatedAt: now,
+        });
+
+        await tx.insert(tradeStatusHistory).values({
+          topicId: topicRow.id,
+          actorAccountId: input.authorAccountId,
+          actorRole: "author",
+          fromStatus: null,
+          toStatus: "Active",
+          reason: "CREATED",
+          createdAt: now,
+        });
+      }
+
+      return topicRow;
+    });
   });
 
   if (input.mediaAssetPublicIds && input.mediaAssetPublicIds.length > 0) {
@@ -211,7 +275,12 @@ export async function createTopic(
 
   await syncTopicSearchIndex(deps.db, inserted.id);
 
-  const authorMap = await getPublicAuthorsByIds(deps.db, [input.authorAccountId]);
+  const [authorMap, tradeDetail] = await Promise.all([
+    getPublicAuthorsByIds(deps.db, [input.authorAccountId]),
+    normalizedTrade
+      ? getTradeDetailForTopic(deps.db, inserted.id, { trustLevel: input.authorTrustLevel })
+      : Promise.resolve(null),
+  ]);
   const nodeMap = new Map([[node.id, node]]);
 
   return {
@@ -221,6 +290,7 @@ export async function createTopic(
     editedAt: inserted.editedAt ? inserted.editedAt.toISOString() : null,
     withdrawnAt: inserted.withdrawnAt ? inserted.withdrawnAt.toISOString() : null,
     appends: [],
+    trade: tradeDetail,
   };
 }
 
@@ -283,8 +353,10 @@ export async function listTopics(
     return { items: [], page, pageSize, hasMore: false };
   }
 
-  // 受控批量查询：仅 2 次 IN 查询即可组装全页 Node 与作者信息，严格消除 N+1
-  const [nodesList, authorMap] = await Promise.all([
+  const tradeIds = pageRows.filter((r) => r.topicType === "trade").map((r) => r.id);
+
+  // 受控批量查询：仅 2–3 次 IN 查询即可组装全页 Node、作者与交易摘要，严格消除 N+1
+  const [nodesList, authorMap, tradeMap] = await Promise.all([
     listNodesByIds(
       db,
       pageRows.map((r) => r.nodeId)
@@ -293,11 +365,14 @@ export async function listTopics(
       db,
       pageRows.map((r) => r.authorAccountId)
     ),
+    tradeIds.length > 0
+      ? getTradeSummaryMapByTopicIds(db, tradeIds)
+      : Promise.resolve(new Map<number, PublicTradeSummary>()),
   ]);
   const nodeMap = new Map(nodesList.map((n) => [n.id, n]));
 
   return {
-    items: pageRows.map((row) => toTopicListItem(row, nodeMap, authorMap)),
+    items: pageRows.map((row) => toTopicListItem(row, nodeMap, authorMap, tradeMap)),
     page,
     pageSize,
     hasMore,
@@ -325,7 +400,8 @@ export async function listPublicTopicsByIds(
     return [];
   }
 
-  const [nodesList, authorMap] = await Promise.all([
+  const tradeIds = rows.filter((r) => r.topicType === "trade").map((r) => r.id);
+  const [nodesList, authorMap, tradeMap] = await Promise.all([
     listNodesByIds(
       db,
       rows.map((r) => r.nodeId)
@@ -334,6 +410,9 @@ export async function listPublicTopicsByIds(
       db,
       rows.map((r) => r.authorAccountId)
     ),
+    tradeIds.length > 0
+      ? getTradeSummaryMapByTopicIds(db, tradeIds)
+      : Promise.resolve(new Map<number, PublicTradeSummary>()),
   ]);
   const nodeMap = new Map(nodesList.map((n) => [n.id, n]));
   const rowMap = new Map(rows.map((r) => [r.id, r]));
@@ -342,7 +421,7 @@ export async function listPublicTopicsByIds(
   for (const id of uniqueIds) {
     const row = rowMap.get(id);
     if (row) {
-      ordered.push(toTopicListItem(row, nodeMap, authorMap));
+      ordered.push(toTopicListItem(row, nodeMap, authorMap, tradeMap));
     }
   }
   return ordered;
@@ -350,7 +429,8 @@ export async function listPublicTopicsByIds(
 
 export async function getPublicTopicByPublicId(
   db: Database,
-  publicId: string
+  publicId: string,
+  viewer: { trustLevel: number } | null = null
 ): Promise<TopicDetail | null> {
   const rows = await db
     .select()
@@ -368,12 +448,15 @@ export async function getPublicTopicByPublicId(
     return null;
   }
 
-  const [nodesList, authorMap, appendsMap] = await Promise.all([
+  const [nodesList, authorMap, appendsMap, tradeDetail] = await Promise.all([
     listNodesByIds(db, [row.nodeId]),
     getPublicAuthorsByIds(db, [row.authorAccountId]),
     row.status === "withdrawn"
       ? Promise.resolve(new Map<number, PublicAppendItem[]>())
       : listAppendsByTargets(db, "topic", [row.id]),
+    row.status !== "withdrawn" && row.topicType === "trade"
+      ? getTradeDetailForTopic(db, row.id, viewer)
+      : Promise.resolve(null),
   ]);
   const nodeMap = new Map(nodesList.map((n) => [n.id, n]));
   const baseItem = toTopicListItem(row, nodeMap, authorMap);
@@ -387,6 +470,7 @@ export async function getPublicTopicByPublicId(
       editedAt: row.editedAt ? row.editedAt.toISOString() : null,
       withdrawnAt: row.withdrawnAt ? row.withdrawnAt.toISOString() : null,
       appends: [],
+      trade: null,
     };
   }
 
@@ -397,6 +481,7 @@ export async function getPublicTopicByPublicId(
     editedAt: row.editedAt ? row.editedAt.toISOString() : null,
     withdrawnAt: row.withdrawnAt ? row.withdrawnAt.toISOString() : null,
     appends: appendsMap.get(row.id) ?? [],
+    trade: tradeDetail,
   };
 }
 

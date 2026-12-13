@@ -5,11 +5,13 @@ import {
   getDiscussionDeps,
   getPublicTopicByPublicId,
 } from "@/modules/discussion";
+import { getIdentityDeps, resolveViewerAccess } from "@/modules/identity";
 import { getDb } from "@/shared/db";
 import { jsonNoStore } from "@/shared/security";
 import {
   enforceCsrf,
   parseJsonBody,
+  readSessionTokenFromRequest,
   requireVerifiedMember,
 } from "../../auth/_lib";
 
@@ -21,11 +23,18 @@ const editTopicSchema = z.object({
 });
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ publicId: string }> }
 ) {
   const { publicId } = await context.params;
-  const topic = await getPublicTopicByPublicId(getDb(), decodeURIComponent(publicId));
+  const rawToken = readSessionTokenFromRequest(request);
+  const access = rawToken
+    ? await resolveViewerAccess(getIdentityDeps(), rawToken)
+    : ({ state: "anonymous" } as const);
+  const viewer =
+    access.state === "verified" ? { trustLevel: access.auth.user.trustLevel } : null;
+
+  const topic = await getPublicTopicByPublicId(getDb(), decodeURIComponent(publicId), viewer);
   if (!topic) {
     return jsonNoStore(
       { error: { code: "TOPIC_NOT_FOUND", message: "Topic 不存在或已隐藏" } },

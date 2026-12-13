@@ -1,11 +1,14 @@
 import { z } from "zod";
 import {
+  CONTACT_VISIBILITIES,
   createTopic,
   DiscussionError,
   getDiscussionDeps,
   listTopics,
+  TRADE_KINDS,
   type TopicSortMode,
 } from "@/modules/discussion";
+import { TRADE_CURRENCIES } from "@/shared/config/v1-defaults";
 import { listIgnoredTopicIds } from "@/modules/engagement";
 import { getIdentityDeps, resolveViewerAccess } from "@/modules/identity";
 import { getDb } from "@/shared/db";
@@ -19,11 +22,21 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const tradeCreateSchema = z.object({
+  tradeKind: z.enum(TRADE_KINDS),
+  priceAmount: z.string().trim().max(32).nullable().optional(),
+  currency: z.enum(TRADE_CURRENCIES).nullable().optional(),
+  isNegotiable: z.boolean().optional(),
+  contactInfo: z.string().trim().max(300).nullable().optional(),
+  contactVisibility: z.enum(CONTACT_VISIBILITIES).optional(),
+});
+
 const createTopicSchema = z.object({
   nodeSlug: z.string().min(1, "请选择目标 Node"),
   title: z.string().min(1, "请输入标题").max(160),
   bodyMarkdown: z.string().min(1, "请输入正文内容").max(50_000),
   mediaAssetPublicIds: z.array(z.string().min(1)).max(20).optional(),
+  trade: tradeCreateSchema.optional(),
 });
 
 function parseSortParam(raw: string | null): TopicSortMode {
@@ -81,6 +94,7 @@ export async function POST(request: Request) {
       title: parsed.data.title,
       bodyMarkdown: parsed.data.bodyMarkdown,
       mediaAssetPublicIds: parsed.data.mediaAssetPublicIds,
+      trade: parsed.data.trade,
     });
 
     return jsonNoStore({ topic }, { status: 201 });

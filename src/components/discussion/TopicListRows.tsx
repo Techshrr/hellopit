@@ -71,7 +71,28 @@ export function TopicListRows({
           className="flex items-center justify-between gap-3 px-3 py-2.5 outline-none transition hover:bg-neutral-50 focus:bg-neutral-50 dark:hover:bg-neutral-800/40 dark:focus:bg-neutral-800/50"
         >
           <div className="min-w-0 flex-1 space-y-1">
-            <h2 className="truncate text-sm font-medium text-neutral-900 dark:text-neutral-100">
+            <h2 className="flex flex-wrap items-center gap-1.5 truncate text-sm font-medium text-neutral-900 dark:text-neutral-100">
+              {item.trade ? (
+                <span
+                  className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                    item.trade.tradeStatus === "Expired"
+                      ? "bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400"
+                      : item.trade.tradeStatus === "Disputed"
+                        ? "bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-200"
+                        : "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200"
+                  }`}
+                >
+                  {`${
+                    item.trade.tradeKind === "sell"
+                      ? "出售"
+                      : item.trade.tradeKind === "buy"
+                        ? "求购"
+                        : item.trade.tradeKind === "service"
+                          ? "服务"
+                          : "优惠"
+                  } · ${item.trade.tradeStatus}`}
+                </span>
+              ) : null}
               <Link
                 href={`/t/${encodeURIComponent(item.publicId)}`}
                 className="hover:underline"

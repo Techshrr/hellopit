@@ -52,3 +52,28 @@ export {
   type TopicListItem,
   type TopicSortMode,
 } from "./service";
+export {
+  getTradeDetailForTopic,
+  getTradeSummaryMapByTopicIds,
+  moveTopicNodeSafely,
+  transitionTradeStatusByAuthor,
+  transitionTradeStatusByGovernance,
+  type PublicTradeDetail,
+  type PublicTradeSummary,
+  type TradeStatusHistoryItem,
+  type TradeStatusTransitionResult,
+} from "./trade-service";
+export {
+  assertValidTradeTransition,
+  CONTACT_VISIBILITIES,
+  normalizeTradeInput,
+  resolveVisibleTradeContact,
+  TRADE_KINDS,
+  TRADE_STATUSES,
+  type ContactVisibility,
+  type CreateTradeInput,
+  type TradeKind,
+  type TradeStatus,
+  type TradeTransitionRole,
+  type VisibleTradeContactResult,
+} from "./trade-state-machine";

@@ -8,7 +8,7 @@ import {
 } from "@/modules/search";
 import { listNodesByIds } from "@/modules/taxonomy";
 import type { Database } from "@/shared/db";
-import { appends, replies, topics } from "./schema";
+import { appends, replies, topics, tradeDetails } from "./schema";
 
 /**
  * 将活跃 Topic 及其 Append 合并同步到 Search 公开索引；若状态非 active 则整篇剔除。
@@ -30,7 +30,7 @@ export async function syncTopicSearchIndex(
     return;
   }
 
-  const [nodesList, authorMap, appendRows] = await Promise.all([
+  const [nodesList, authorMap, appendRows, tradeRows] = await Promise.all([
     listNodesByIds(db, [topic.nodeId]),
     getPublicAuthorsByIds(db, [topic.authorAccountId]),
     db
@@ -38,11 +38,19 @@ export async function syncTopicSearchIndex(
       .from(appends)
       .where(and(eq(appends.targetType, "topic"), eq(appends.targetId, topic.id)))
       .orderBy(asc(appends.seq)),
+    topic.topicType === "trade"
+      ? db
+          .select({ tradeStatus: tradeDetails.tradeStatus })
+          .from(tradeDetails)
+          .where(eq(tradeDetails.topicId, topic.id))
+          .limit(1)
+      : Promise.resolve([]),
   ]);
 
   const node = nodesList[0];
   const author = authorMap.get(topic.authorAccountId);
 
+  // 严禁把 trade_details.contact_info 写入搜索索引
   await syncTopicSearchDocument(
     { db },
     {
@@ -51,7 +59,7 @@ export async function syncTopicSearchIndex(
       authorUsernameLower: author?.username ? author.username.toLowerCase() : null,
       authorDisplayName: author?.displayName ?? "已注销用户",
       topicType: topic.topicType,
-      tradeStatus: null,
+      tradeStatus: tradeRows[0]?.tradeStatus ?? null,
       title: topic.title,
       bodyMarkdown: topic.bodyMarkdown,
       appendMarkdowns: appendRows.map((a) => a.bodyMarkdown),
@@ -88,7 +96,7 @@ export async function syncReplySearchIndex(
     return;
   }
 
-  const [nodesList, authorMap, appendRows] = await Promise.all([
+  const [nodesList, authorMap, appendRows, tradeRows] = await Promise.all([
     listNodesByIds(db, [topic.nodeId]),
     getPublicAuthorsByIds(db, [reply.authorAccountId]),
     db
@@ -96,6 +104,13 @@ export async function syncReplySearchIndex(
       .from(appends)
       .where(and(eq(appends.targetType, "reply"), eq(appends.targetId, reply.id)))
       .orderBy(asc(appends.seq)),
+    topic.topicType === "trade"
+      ? db
+          .select({ tradeStatus: tradeDetails.tradeStatus })
+          .from(tradeDetails)
+          .where(eq(tradeDetails.topicId, topic.id))
+          .limit(1)
+      : Promise.resolve([]),
   ]);
 
   const node = nodesList[0];
@@ -112,7 +127,7 @@ export async function syncReplySearchIndex(
       authorUsernameLower: author?.username ? author.username.toLowerCase() : null,
       authorDisplayName: author?.displayName ?? "已注销用户",
       topicType: topic.topicType,
-      tradeStatus: null,
+      tradeStatus: tradeRows[0]?.tradeStatus ?? null,
       bodyMarkdown: reply.bodyMarkdown,
       appendMarkdowns: appendRows.map((a) => a.bodyMarkdown),
       createdAt: reply.createdAt,

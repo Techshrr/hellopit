@@ -44,7 +44,11 @@ export default async function NewTopicPage({
             请在对应 Node 下发起结构化技术讨论或问题求助。
           </p>
         </header>
-        <TopicComposer nodes={nodes} initialNodeSlug={initialNodeSlug} />
+        <TopicComposer
+          nodes={nodes}
+          initialNodeSlug={initialNodeSlug}
+          viewerTrustLevel={access.auth.user.trustLevel}
+        />
       </section>
     </SiteShell>
   );
