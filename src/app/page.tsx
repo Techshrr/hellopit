@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { getTabBySlug, listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
@@ -52,16 +53,17 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const requestedTabSlug = normalizeTabParam(params.tab);
   const db = getDb();
 
-  const [tabs, activeTab] = await Promise.all([
+  const [tabs, activeTab, viewer] = await Promise.all([
     listActiveTabs(db),
     requestedTabSlug ? getTabBySlug(db, requestedTabSlug) : Promise.resolve(null),
+    getVerifiedPublicViewer(),
   ]);
 
   const effectiveTabSlug = activeTab?.slug;
   const nodes = await listActiveNodes(db, { tabSlug: effectiveTabSlug });
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} activeTabSlug={effectiveTabSlug}>
+    <SiteShell tabs={tabs} nodes={nodes} activeTabSlug={effectiveTabSlug} viewer={viewer}>
       <section className="rounded border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-3 py-2.5 dark:border-neutral-800">
           <div>

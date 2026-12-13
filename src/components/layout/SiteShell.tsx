@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { PublicSessionUser } from "@/modules/identity";
 import type { PublicNode, PublicTab } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { ThemeToggle } from "./ThemeToggle";
@@ -9,6 +10,7 @@ export interface SiteShellProps {
   nodes: PublicNode[];
   activeTabSlug?: string;
   activeNodeSlug?: string;
+  viewer?: PublicSessionUser | null;
   children: ReactNode;
 }
 
@@ -17,6 +19,7 @@ export function SiteShell({
   nodes,
   activeTabSlug,
   activeNodeSlug,
+  viewer = null,
   children,
 }: SiteShellProps) {
   return (
@@ -44,18 +47,34 @@ export function SiteShell({
 
           <div className="flex shrink-0 items-center gap-2">
             <ThemeToggle />
-            <Link
-              href="/login"
-              className="hidden rounded border border-neutral-200 px-2 py-1 text-xs text-neutral-700 hover:bg-neutral-50 sm:inline-block dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
-            >
-              {zhCN.nav.login}
-            </Link>
-            <Link
-              href="/register"
-              className="hidden rounded bg-neutral-900 px-2 py-1 text-xs font-medium text-white hover:bg-neutral-800 sm:inline-block dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
-            >
-              {zhCN.nav.register}
-            </Link>
+            {viewer ? (
+              <>
+                <Link
+                  href="/settings"
+                  className="inline-flex items-center gap-1.5 rounded border border-neutral-200 px-2.5 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                >
+                  <span>{viewer.username}</span>
+                  <span className="rounded bg-neutral-100 px-1 py-0.5 text-[10px] text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+                    TL{viewer.trustLevel}
+                  </span>
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="hidden rounded border border-neutral-200 px-2 py-1 text-xs text-neutral-700 hover:bg-neutral-50 sm:inline-block dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                >
+                  {zhCN.nav.login}
+                </Link>
+                <Link
+                  href="/register"
+                  className="hidden rounded bg-neutral-900 px-2 py-1 text-xs font-medium text-white hover:bg-neutral-800 sm:inline-block dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
+                >
+                  {zhCN.nav.register}
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -100,13 +119,15 @@ export function SiteShell({
         <main className="min-w-0 space-y-3">{children}</main>
 
         <aside className="min-w-0 space-y-3">
-          {/* 个人卡片与签到占位 */}
+          {/* 个人卡片与签到占位（未验证账户按匿名访客降级，不暴露私有信息） */}
           <section className="rounded border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900">
             <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-              {zhCN.sidebar.welcomeTitle}
+              {viewer ? viewer.username : zhCN.sidebar.welcomeTitle}
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
-              {zhCN.sidebar.welcomeDesc}
+              {viewer
+                ? `已认证 Member · 当前信任等级 TL${viewer.trustLevel}`
+                : zhCN.sidebar.welcomeDesc}
             </p>
             <div className="mt-2.5 border-t border-neutral-100 pt-2 text-xs text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
               {zhCN.sidebar.checkinPlaceholder}

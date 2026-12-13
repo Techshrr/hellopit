@@ -7,14 +7,14 @@ import { clearSessionCookie, jsonNoStore } from "@/shared/security";
 import {
   enforceCsrf,
   handleAuthRouteError,
-  requireAuthenticatedSession,
+  requireVerifiedMember,
 } from "../_lib";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const authRes = await requireAuthenticatedSession(request);
+    const authRes = await requireVerifiedMember(request);
     if ("response" in authRes) return authRes.response;
 
     const sessions = await listActiveSessions(
@@ -37,7 +37,7 @@ export async function DELETE(request: Request) {
   if (csrfError) return csrfError;
 
   try {
-    const authRes = await requireAuthenticatedSession(request);
+    const authRes = await requireVerifiedMember(request);
     if ("response" in authRes) return authRes.response;
 
     const { searchParams } = new URL(request.url);

@@ -98,6 +98,18 @@ describe("T03 真实 Next.js HTTP 认证 Cookie、CSRF 与防缓存集成测试"
     const cookiePair2 = extractSessionCookie(loginRes.headers.get("set-cookie"));
     const loginBody = (await loginRes.json()) as { sessionPublicId: string };
 
+    // 未验证邮箱前访问 Member 私有会话接口应被 T04 门禁拦截返回 403 EMAIL_NOT_VERIFIED
+    const unverifiedListRes = await fetch(`${server.baseUrl}/api/v1/auth/sessions`, {
+      headers: { Cookie: cookiePair1 },
+    });
+    expect(unverifiedListRes.status).toBe(403);
+
+    // 激活该测试账号邮箱以继续测试正式 Member 的会话查询与即时吊销逻辑
+    await pool.query(
+      "UPDATE accounts SET email_verified_at = NOW() WHERE public_id = $1",
+      [regBody.user.publicId]
+    );
+
     // 查询活跃会话（Session 1 与 Session 2 均在列且响应禁止公共缓存）
     const listRes = await fetch(`${server.baseUrl}/api/v1/auth/sessions`, {
       headers: { Cookie: cookiePair1 },

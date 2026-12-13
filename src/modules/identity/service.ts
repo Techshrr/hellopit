@@ -554,3 +554,235 @@ export async function confirmPasswordReset(
     revokedSessions,
   };
 }
+
+export type ViewerAccess =
+  | { state: "anonymous" }
+  | { state: "unverified"; auth: AuthenticatedContext }
+  | { state: "verified"; auth: AuthenticatedContext };
+
+/**
+ * 解析访问者三态权限（匿名访客 / 已注册但未验证邮箱 / 已验证正式 Member）。
+ * 公开内容页仅在 state === "verified" 时展现已登录态，未验证账户严格降级为匿名访客视图。
+ */
+export async function resolveViewerAccess(
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock">,
+  rawToken: string | undefined | null
+): Promise<ViewerAccess> {
+  const auth = await getSessionContext(deps, rawToken);
+  if (!auth) {
+    return { state: "anonymous" };
+  }
+  if (!auth.user.emailVerified) {
+    return { state: "unverified", auth };
+  }
+  return { state: "verified", auth };
+}
+
+/**
+ * 以 POST 确认提交一次性邮箱验证令牌（严禁通过 GET 请求调用以防邮件安全网关预抓取消耗）。
+ */
+export async function verifyEmailWithToken(
+  deps: Pick<IdentityDeps, "db" | "clock">,
+  input: { token: string }
+): Promise<{ user: PublicSessionUser }> {
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+  const rawToken = input.token?.trim();
+
+  if (!rawToken || rawToken.length < 16) {
+    throw new IdentityError("INVALID_OR_EXPIRED_TOKEN", 400, "验证链接无效、已过期或已被使用");
+  }
+
+  const tokenHash = hashSecretToken(rawToken);
+
+  const verifiedUser = await deps.db.transaction(async (tx) => {
+    const consumed = await tx
+      .update(authTokens)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(authTokens.tokenHash, tokenHash),
+          eq(authTokens.purpose, "email_verification"),
+          isNull(authTokens.consumedAt),
+          gt(authTokens.expiresAt, now)
+        )
+      )
+      .returning({
+        accountId: authTokens.accountId,
+        targetEmail: authTokens.targetEmail,
+      });
+
+    const tokenRow = consumed[0];
+    if (!tokenRow) {
+      throw new IdentityError("INVALID_OR_EXPIRED_TOKEN", 400, "验证链接无效、已过期或已被使用");
+    }
+
+    const accountRows = await tx
+      .select({
+        id: accounts.id,
+        publicId: accounts.publicId,
+        username: accounts.username,
+        emailLower: accounts.emailLower,
+        emailVerifiedAt: accounts.emailVerifiedAt,
+        role: accounts.role,
+        trustLevel: accounts.trustLevel,
+        manualTrustLevelOverride: accounts.manualTrustLevelOverride,
+        status: accounts.status,
+        bannedUntil: accounts.bannedUntil,
+        deletedAt: accounts.deletedAt,
+      })
+      .from(accounts)
+      .where(and(eq(accounts.id, tokenRow.accountId), isNull(accounts.deletedAt)))
+      .limit(1);
+
+    const account = accountRows[0];
+    if (!account) {
+      throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "对应账户不存在或已注销");
+    }
+    if (
+      account.status === "banned" &&
+      (!account.bannedUntil || account.bannedUntil > now)
+    ) {
+      throw new IdentityError("ACCOUNT_BANNED", 403, "您的账户已被封禁，暂无法激活");
+    }
+    if (tokenRow.targetEmail && account.emailLower !== tokenRow.targetEmail) {
+      throw new IdentityError("INVALID_OR_EXPIRED_TOKEN", 400, "验证链接与当前绑定邮箱不匹配");
+    }
+
+    const updated = await tx
+      .update(accounts)
+      .set({
+        emailVerifiedAt: sql`COALESCE(${accounts.emailVerifiedAt}, ${now})`,
+        updatedAt: now,
+      })
+      .where(eq(accounts.id, account.id))
+      .returning({
+        publicId: accounts.publicId,
+        username: accounts.username,
+        role: accounts.role,
+        trustLevel: accounts.trustLevel,
+        manualTrustLevelOverride: accounts.manualTrustLevelOverride,
+        emailVerifiedAt: accounts.emailVerifiedAt,
+        status: accounts.status,
+      });
+
+    const updatedRow = updated[0]!;
+
+    await tx
+      .update(authTokens)
+      .set({ consumedAt: sql`COALESCE(${authTokens.consumedAt}, ${now})` })
+      .where(
+        and(
+          eq(authTokens.accountId, account.id),
+          eq(authTokens.purpose, "email_verification"),
+          isNull(authTokens.consumedAt)
+        )
+      );
+
+    return {
+      publicId: updatedRow.publicId,
+      username: updatedRow.username,
+      role: updatedRow.role,
+      trustLevel: updatedRow.manualTrustLevelOverride ?? updatedRow.trustLevel,
+      emailVerified: updatedRow.emailVerifiedAt !== null,
+      status: updatedRow.status,
+    } satisfies PublicSessionUser;
+  });
+
+  return { user: verifiedUser };
+}
+
+/**
+ * 为尚未完成邮箱验证的登录账户重发验证邮件（带限流与冷却，并作废旧的未消费验证令牌）。
+ */
+export async function resendVerificationEmail(
+  deps: IdentityDeps,
+  input: { accountId: number; remoteIp?: string }
+): Promise<{ sent: true; message: string }> {
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+  const ipKey = input.remoteIp?.trim() || "unknown";
+
+  const ipLimit = await consumeRateLimit(deps.redis, `auth:resend-verify:ip:${ipKey}`, {
+    limit: 10,
+    windowSeconds: 600,
+  });
+  if (!ipLimit.allowed) {
+    throw new IdentityError("RATE_LIMITED", 429, "操作过于频繁，请稍后再试");
+  }
+
+  const cooldown = await acquireCooldown(
+    deps.redis,
+    `auth:resend-verify:acct:${input.accountId}`,
+    60
+  );
+  if (!cooldown.acquired) {
+    throw new IdentityError("MAIL_COOLDOWN", 429, "发送过于频繁，请等待 60 秒后重试");
+  }
+
+  const rows = await deps.db
+    .select({
+      id: accounts.id,
+      publicId: accounts.publicId,
+      username: accounts.username,
+      email: accounts.email,
+      emailLower: accounts.emailLower,
+      emailVerifiedAt: accounts.emailVerifiedAt,
+      status: accounts.status,
+      deletedAt: accounts.deletedAt,
+    })
+    .from(accounts)
+    .where(and(eq(accounts.id, input.accountId), isNull(accounts.deletedAt)))
+    .limit(1);
+
+  const account = rows[0];
+  if (!account) {
+    throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "对应账户不存在或已注销");
+  }
+  if (account.emailVerifiedAt !== null) {
+    throw new IdentityError("ALREADY_VERIFIED", 409, "您的邮箱已完成验证，无需重复发送");
+  }
+  if (!account.email || !account.emailLower) {
+    throw new IdentityError("NO_EMAIL_BOUND", 400, "当前账户未绑定可用邮箱");
+  }
+
+  const verifyTtlMin = deps.emailTokenTtlMinutes ?? 60;
+  const expiresAt = new Date(now.getTime() + verifyTtlMin * 60 * 1000);
+  const rawToken = generateOpaqueToken(32);
+  const tokenHash = hashSecretToken(rawToken);
+
+  await deps.db.transaction(async (tx) => {
+    await tx
+      .update(authTokens)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(authTokens.accountId, account.id),
+          eq(authTokens.purpose, "email_verification"),
+          isNull(authTokens.consumedAt)
+        )
+      );
+
+    await tx.insert(authTokens).values({
+      accountId: account.id,
+      purpose: "email_verification",
+      tokenHash,
+      targetEmail: account.emailLower,
+      expiresAt,
+      createdAt: now,
+    });
+  });
+
+  const verifyUrl = `${getAppUrl(deps)}/verify-email?token=${encodeURIComponent(rawToken)}`;
+  await deps.mailAdapter.send({
+    to: account.email,
+    subject: "请验证您的 HelloPit 注册邮箱",
+    text: `您好 ${account.username}，\n\n请访问以下链接完成邮箱验证（${verifyTtlMin} 分钟内有效）：\n${verifyUrl}\n\n如非本人操作，请忽略此邮件。`,
+    idempotencyKey: `resend-verify-${account.publicId}-${tokenHash.slice(0, 12)}`,
+  });
+
+  return {
+    sent: true,
+    message: "验证邮件已重新发送，请注意查收",
+  };
+}

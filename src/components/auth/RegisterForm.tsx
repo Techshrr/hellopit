@@ -47,7 +47,7 @@ export function RegisterForm({ turnstileMode, turnstileSiteKey }: RegisterFormPr
         return;
       }
 
-      router.push("/");
+      router.push("/verify-email");
       router.refresh();
     } catch {
       setError("网络请求失败，请稍后重试");
