@@ -35,7 +35,7 @@ Trust Level、Merchant Membership、Merchant Verification 和 Moderator Scope �
 ### Legal
 - GET /api/v1/legal/documents
 - GET /api/v1/legal/documents/{slug}/versions/{version}
-- POST /api/v1/legal/acceptances
+- POST /api/v1/legal/acceptances（注册期可由未激活 Account 在受限注册上下文中提交）
 - POST /api/v1/legal/privacy-requests
 - GET /api/v1/legal/privacy-requests
 - POST /api/v1/legal/privacy-requests/{id}/messages
@@ -76,7 +76,8 @@ Trust Level、Merchant Membership、Merchant Verification 和 Moderator Scope �
 - GET /api/v1/campaigns/{publicId}/results
 
 ### Link Safety / Directory
-- GET /out/{signedToken}
+- GET /out/{signedToken}：只渲染外链中间页，不自动跳转
+- POST /out/{signedToken}/continue：用户明确点击继续后再次校验签名/策略并执行 302 跳转
 - POST /api/v1/outbound-reports
 - POST /api/v1/link-submissions
 - GET /api/v1/link-directory
