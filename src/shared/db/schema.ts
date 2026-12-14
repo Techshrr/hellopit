@@ -11,3 +11,6 @@ export * from "../../modules/notification/schema";
 export * from "../../modules/moderation/schema";
 export * from "../../modules/media/schema";
 export * from "../../modules/search/schema";
+export * from "../../modules/merchant/schema";
+export * from "../../modules/marketplace/schema";
+export * from "../../modules/legal/schema";

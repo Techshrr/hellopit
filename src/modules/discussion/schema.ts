@@ -18,6 +18,10 @@ export const topics = pgTable(
     publicId: varchar("public_id", { length: 12 }).notNull().unique(),
     nodeId: integer("node_id").notNull(),
     authorAccountId: integer("author_account_id").notNull(),
+    authorPartyType: varchar("author_party_type", { length: 16 })
+      .notNull()
+      .default("member"),
+    merchantId: integer("merchant_id"),
     title: varchar("title", { length: 160 }).notNull(),
     bodyMarkdown: text("body_markdown").notNull(),
     bodyHtml: text("body_html").notNull(),

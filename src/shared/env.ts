@@ -15,6 +15,12 @@ const envSchema = z.object({
     .min(1)
     .default("postgresql://hellopit:hellopit@localhost:5432/hellopit"),
   REDIS_URL: z.string().min(1).default("redis://localhost:6379"),
+  MIGRATION_LOCK_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(300_000)
+    .default(10_000),
 
   // 认证与会话配置
   AUTH_COOKIE_NAME: z.string().min(1).default("hellopit_session"),

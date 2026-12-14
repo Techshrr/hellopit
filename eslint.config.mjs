@@ -10,7 +10,38 @@ const MODULES = [
   "moderation",
   "media",
   "search",
+  "merchant",
+  "marketplace",
+  "legal",
 ];
+
+// 有向无环分层规则（DAG）：禁止下层模块反向同步导入上层模块，破环须走 shared/ports 或 Outbox 事件
+const DISALLOWED_LAYER_DEPENDENCIES = {
+  identity: [
+    "notification",
+    "merchant",
+    "marketplace",
+    "discussion",
+    "engagement",
+    "moderation",
+    "search",
+  ],
+  taxonomy: [
+    "identity",
+    "discussion",
+    "engagement",
+    "notification",
+    "moderation",
+    "media",
+    "search",
+    "merchant",
+    "marketplace",
+    "legal",
+  ],
+  legal: ["merchant", "marketplace", "discussion", "notification"],
+  merchant: ["discussion", "marketplace", "notification"],
+  discussion: ["marketplace"],
+};
 
 function createModuleBoundaryRules() {
   return MODULES.map((currentModule) => {
@@ -25,6 +56,14 @@ function createModuleBoundaryRules() {
         message: `模块 "${currentModule}" 禁止通过相对路径访问 "${other}"；请仅通过 "@/modules/${other}" 导入公开 Service。`,
       },
     ]);
+
+    const disallowedTargets = DISALLOWED_LAYER_DEPENDENCIES[currentModule] ?? [];
+    for (const target of disallowedTargets) {
+      patterns.push({
+        group: [`@/modules/${target}`, `../${target}`],
+        message: `模块 "${currentModule}" 禁止反向同步依赖上层或同级禁止模块 "${target}"（遵守 11 模块 DAG 分层，破环请使用 shared 端口或 Outbox 事件）。`,
+      });
+    }
 
     patterns.push({
       group: ["@/shared/db/schema", "**/shared/db/schema"],

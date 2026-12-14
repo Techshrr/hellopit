@@ -141,6 +141,13 @@
       "when": 1797198256381,
       "tag": "0019_pale_riptide",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797211216755,
+      "tag": "0020_v2_t01_schema_extensions",
+      "breakpoints": true
     }
   ]
 }
