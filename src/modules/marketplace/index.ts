@@ -29,11 +29,13 @@ export {
   type CollaborationDeps,
 } from "./collaboration-service";
 export {
+  assertActorCanReportTransaction,
   cancelTradeTransaction,
   claimTransactionCompletion,
   COMPLETION_CLAIM_STATUSES,
   confirmTransactionCompletion,
   getTradeTransactionDetail,
+  getTransactionModerationTargetContext,
   listMyTradeTransactions,
   rejectCompletionClaim,
   timeoutCompletionClaims,
@@ -50,6 +52,7 @@ export {
   type TradeTransactionEventView,
   type TradeTransactionSummaryView,
   type TransactionDeps,
+  type TransactionReportTargetContext,
 } from "./transaction-service";
 export { getMarketplaceDeps } from "./runtime";
 export {

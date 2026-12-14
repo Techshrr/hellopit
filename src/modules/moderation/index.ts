@@ -57,3 +57,13 @@ export {
   type PublicReportItem,
   type TopicFlagModerationAction,
 } from "./service";
+export {
+  createTransactionReport,
+  listMyReports,
+  moderateApplyTransactionGovernance,
+  TRANSACTION_REPORT_CATEGORIES,
+  TRANSACTION_REPORT_CATEGORY_LABELS,
+  updateReportProgressForModeration,
+  type MyReportItem,
+  type TransactionReportCategory,
+} from "./transaction-report-service";

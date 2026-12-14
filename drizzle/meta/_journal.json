@@ -225,6 +225,13 @@
       "when": 1797254451608,
       "tag": "0031_v2_t14_contacts_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797258673480,
+      "tag": "0032_v2_t15_reports_public_fields",
+      "breakpoints": true
     }
   ]
 }

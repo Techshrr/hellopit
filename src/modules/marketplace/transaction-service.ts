@@ -1561,3 +1561,133 @@ export async function timeoutCompletionClaims(
 
   return { scannedCount, timedOutCount };
 }
+
+export interface TransactionReportTargetContext {
+  transactionId: number;
+  transactionPublicId: string;
+  topicPublicId: string;
+  status: TradeTransactionStatus;
+  reporterSide: "buyer" | "seller";
+  buyerParty: TradePartyRef;
+  sellerParty: TradePartyRef;
+  relatedMerchantPublicId: string | null;
+}
+
+/**
+ * 交易异常举报前权限与关联信息校验（全五态适用）：
+ * - 仅该笔交易买方/卖方主体或其有效授权 Owner / Trade Manager 可举报（Editor 与外部账号返回 403）；
+ * - 允许被暂停商家（Suspended）交易的未受限参与方正常举报，绝不触碰或改变 trade_transactions.status。
+ */
+export async function assertActorCanReportTransaction(
+  db: Database,
+  input: {
+    transactionPublicId: string;
+    actorAccountId: number;
+  }
+): Promise<TransactionReportTargetContext> {
+  const rows = await db
+    .select()
+    .from(tradeTransactions)
+    .where(eq(tradeTransactions.publicId, input.transactionPublicId.trim()))
+    .limit(1);
+  const row = rows[0];
+  if (!row) {
+    throw new MarketplaceError("TRANSACTION_NOT_FOUND", 404, "对应交易记录不存在");
+  }
+
+  const sideInfo = await resolveActorSideInTransaction(db, row, input.actorAccountId, {
+    blockSuspendedMerchant: false,
+  });
+
+  const buyerParty: TradePartyRef = {
+    partyType: row.buyerPartyType as "member" | "merchant",
+    partyId: row.buyerPartyId,
+  };
+  const sellerParty: TradePartyRef = {
+    partyType: row.sellerPartyType as "member" | "merchant",
+    partyId: row.sellerPartyId,
+  };
+
+  let relatedMerchantPublicId: string | null = null;
+  const preferredMerchantParty =
+    sideInfo.counterparty.partyType === "merchant"
+      ? sideInfo.counterparty
+      : sideInfo.party.partyType === "merchant"
+        ? sideInfo.party
+        : null;
+  if (preferredMerchantParty) {
+    const map = await resolveTradePartyDisplayMap(db, [preferredMerchantParty]);
+    const display = map.get(partyKey(preferredMerchantParty));
+    relatedMerchantPublicId = display?.publicId || null;
+  }
+
+  return {
+    transactionId: row.id,
+    transactionPublicId: row.publicId,
+    topicPublicId: row.topicPublicId,
+    status: row.status as TradeTransactionStatus,
+    reporterSide: sideInfo.side,
+    buyerParty,
+    sellerParty,
+    relatedMerchantPublicId,
+  };
+}
+
+/**
+ * 供 Moderation 工作人员（非普通用户）核查涉事交易上下文（绝不暴露联系方式明文，绝不修改交易状态）。
+ */
+export async function getTransactionModerationTargetContext(
+  db: Database,
+  transactionPublicId: string
+): Promise<{
+  transactionPublicId: string;
+  topicPublicId: string;
+  status: TradeTransactionStatus;
+  buyerParty: TradePartyRef;
+  sellerParty: TradePartyRef;
+  buyerNotificationAccountIds: number[];
+  sellerNotificationAccountIds: number[];
+  relatedMerchantPublicId: string | null;
+} | null> {
+  const rows = await db
+    .select()
+    .from(tradeTransactions)
+    .where(eq(tradeTransactions.publicId, transactionPublicId.trim()))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+
+  const buyerParty: TradePartyRef = {
+    partyType: row.buyerPartyType as "member" | "merchant",
+    partyId: row.buyerPartyId,
+  };
+  const sellerParty: TradePartyRef = {
+    partyType: row.sellerPartyType as "member" | "merchant",
+    partyId: row.sellerPartyId,
+  };
+
+  const [partyMap, buyerNotificationAccountIds, sellerNotificationAccountIds] =
+    await Promise.all([
+      resolveTradePartyDisplayMap(db, [buyerParty, sellerParty]),
+      resolvePartyNotificationAccountIds(db, buyerParty),
+      resolvePartyNotificationAccountIds(db, sellerParty),
+    ]);
+
+  const merchantDisplay =
+    sellerParty.partyType === "merchant"
+      ? partyMap.get(partyKey(sellerParty))
+      : buyerParty.partyType === "merchant"
+        ? partyMap.get(partyKey(buyerParty))
+        : undefined;
+
+  return {
+    transactionPublicId: row.publicId,
+    topicPublicId: row.topicPublicId,
+    status: row.status as TradeTransactionStatus,
+    buyerParty,
+    sellerParty,
+    buyerNotificationAccountIds,
+    sellerNotificationAccountIds,
+    relatedMerchantPublicId: merchantDisplay?.publicId || null,
+  };
+}

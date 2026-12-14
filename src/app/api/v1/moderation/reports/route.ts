@@ -25,7 +25,11 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const rawStatus = searchParams.get("status")?.trim();
   const status =
-    rawStatus === "pending" || rawStatus === "resolved" || rawStatus === "dismissed"
+    rawStatus === "pending" ||
+    rawStatus === "under_review" ||
+    rawStatus === "needs_info" ||
+    rawStatus === "resolved" ||
+    rawStatus === "dismissed"
       ? rawStatus
       : undefined;
 

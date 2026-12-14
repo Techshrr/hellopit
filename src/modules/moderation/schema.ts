@@ -15,6 +15,8 @@ export const reports = pgTable(
     id: serial("id").primaryKey(),
     publicId: varchar("public_id", { length: 12 }).notNull().unique(),
     reporterAccountId: integer("reporter_account_id").notNull(),
+    reporterPartyType: varchar("reporter_party_type", { length: 16 }),
+    reporterPartyId: integer("reporter_party_id"),
     targetType: varchar("target_type", { length: 32 }).notNull(),
     targetPublicId: varchar("target_public_id", { length: 32 }).notNull(),
     nodeId: integer("node_id"),
@@ -22,6 +24,7 @@ export const reports = pgTable(
     relatedTopicPublicId: varchar("related_topic_public_id", { length: 12 }),
     relatedMerchantPublicId: varchar("related_merchant_public_id", { length: 12 }),
     reporterVisibleStatus: varchar("reporter_visible_status", { length: 32 }),
+    publicSummary: text("public_summary").notNull().default(""),
     reason: text("reason").notNull(),
     status: varchar("status", { length: 24 }).notNull().default("pending"),
     handledByAccountId: integer("handled_by_account_id"),
@@ -33,6 +36,7 @@ export const reports = pgTable(
   (table) => [
     index("reports_status_created_idx").on(table.status, table.createdAt),
     index("reports_target_idx").on(table.targetType, table.targetPublicId),
+    index("reports_reporter_created_idx").on(table.reporterAccountId, table.createdAt),
   ]
 );
 

@@ -6,6 +6,7 @@ import {
   setTopicModerationFlags,
 } from "@/modules/discussion";
 import {
+  getAccountEmailContactForNotification,
   getAccountModerationProfile,
   getPublicAuthorsByIds,
   setAccountMuteUntil,
@@ -13,6 +14,9 @@ import {
 import { getNodeBySlug } from "@/modules/taxonomy";
 import { systemClock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
+import { getEnv } from "@/shared/env";
+import { formatDateTimeInZone } from "@/shared/i18n";
+import { enqueueOutboxEvent, type DbOrTx } from "@/shared/outbox";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { ModerationError } from "./errors";
 import {
@@ -30,6 +34,11 @@ export interface PublicReportItem {
   targetType: string;
   targetPublicId: string;
   nodeId: number | null;
+  category: string | null;
+  relatedTopicPublicId: string | null;
+  relatedMerchantPublicId: string | null;
+  reporterVisibleStatus: string | null;
+  publicSummary: string;
   reason: string;
   status: string;
   resolutionNote: string;
@@ -54,6 +63,40 @@ export interface PublicModerationLogItem {
   createdAt: string;
 }
 
+export async function enqueueModerationEmail(
+  tx: DbOrTx,
+  db: Database,
+  input: {
+    eventType: string;
+    idempotencyKey: string;
+    recipientAccountId: number;
+    variablesBuilder: (contact: {
+      locale: string;
+      timeZone: string;
+    }) => Record<string, string | number | boolean>;
+    now?: Date;
+  }
+): Promise<void> {
+  const contact = await getAccountEmailContactForNotification(db, input.recipientAccountId);
+  if (!contact || !contact.email || !contact.emailVerified) return;
+  const now = input.now ?? systemClock.now();
+  await enqueueOutboxEvent(tx, {
+    eventType: input.eventType,
+    idempotencyKey: input.idempotencyKey,
+    payload: {
+      to: contact.email,
+      recipientAccountId: input.recipientAccountId,
+      locale: contact.locale,
+      timeZone: contact.timeZone,
+      variables: input.variablesBuilder({
+        locale: contact.locale,
+        timeZone: contact.timeZone,
+      }),
+    },
+    clock: { now: () => now, nowMs: () => now.getTime() },
+  });
+}
+
 export async function appendModerationLog(
   db: Pick<Database, "insert">,
   input: {
@@ -74,7 +117,9 @@ export async function appendModerationLog(
       | "jurisdiction"
       | "privacy_request"
       | "merchant"
-      | "merchant_application";
+      | "merchant_application"
+      | "trade_transaction"
+      | "trade_review";
     targetPublicId: string;
     nodeId?: number | null;
     beforeState?: string;
@@ -156,7 +201,10 @@ export async function createReport(
 export async function listReports(
   db: Database,
   actor: ModerationActor,
-  options: { status?: "pending" | "resolved" | "dismissed"; limit?: number } = {}
+  options: {
+    status?: "pending" | "under_review" | "needs_info" | "resolved" | "dismissed";
+    limit?: number;
+  } = {}
 ): Promise<PublicReportItem[]> {
   const staffRole = assertStaffRole(actor);
   const limit = Math.min(100, Math.max(1, options.limit ?? 50));
@@ -191,6 +239,11 @@ export async function listReports(
       targetType: row.targetType,
       targetPublicId: row.targetPublicId,
       nodeId: row.nodeId,
+      category: row.category,
+      relatedTopicPublicId: row.relatedTopicPublicId,
+      relatedMerchantPublicId: row.relatedMerchantPublicId,
+      reporterVisibleStatus: row.reporterVisibleStatus,
+      publicSummary: row.publicSummary,
       reason: row.reason,
       status: row.status,
       resolutionNote: row.resolutionNote,
@@ -209,13 +262,19 @@ export async function resolveReport(
     reportPublicId: string;
     resolutionStatus: "resolved" | "dismissed";
     note: string;
+    publicSummary?: string;
+    appUrl?: string;
     now?: Date;
   }
-): Promise<{ publicId: string; status: string }> {
+): Promise<{ publicId: string; status: string; reporterVisibleStatus: string }> {
   const now = input.now ?? systemClock.now();
   const note = input.note.trim();
   if (note.length === 0) {
     throw new ModerationError("INVALID_REASON", 400, "处理举报必须填写审核结论");
+  }
+  const cleanPublicSummary = input.publicSummary?.trim() ?? "";
+  if (cleanPublicSummary.length > 300) {
+    throw new ModerationError("INVALID_PUBLIC_SUMMARY", 400, "对外公开结论摘要不得超过 300 字符");
   }
 
   const existing = await db
@@ -233,11 +292,22 @@ export async function resolveReport(
       ? await assertCanModerateNode(db, actor, report.nodeId)
       : assertStaffRole(actor);
 
+  const visibleStatus =
+    input.resolutionStatus === "resolved" ? "resolved_action_taken" : "closed_no_action";
+  const outcomeSummary =
+    cleanPublicSummary ||
+    (input.resolutionStatus === "resolved"
+      ? "举报核查已完成，相关对象已依据社区治理规范处置（平台治理不裁定现实合同责任）。"
+      : "举报核查已完成，经评估暂未发现需进一步社区治理处置的情形。");
+  const appUrl = (input.appUrl ?? getEnv().APP_URL).replace(/\/+$/, "");
+
   await db.transaction(async (tx) => {
     await tx
       .update(reports)
       .set({
         status: input.resolutionStatus,
+        reporterVisibleStatus: visibleStatus,
+        publicSummary: outcomeSummary,
         handledByAccountId: actor.accountId,
         resolutionNote: note,
         handledAt: now,
@@ -257,9 +327,26 @@ export async function resolveReport(
       reason: note,
       now,
     });
+
+    await enqueueModerationEmail(tx, db, {
+      eventType: "moderation.report.resolved.v1",
+      idempotencyKey: `mod-report-resolved:${report.publicId}:${now.getTime()}`,
+      recipientAccountId: report.reporterAccountId,
+      now,
+      variablesBuilder: ({ locale, timeZone }) => ({
+        reportPublicId: report.publicId,
+        outcomeSummary,
+        resolvedAtFormatted: formatDateTimeInZone(now, { locale, timeZone }),
+        myReportsUrl: `${appUrl}/moderation/my-reports`,
+      }),
+    });
   });
 
-  return { publicId: report.publicId, status: input.resolutionStatus };
+  return {
+    publicId: report.publicId,
+    status: input.resolutionStatus,
+    reporterVisibleStatus: visibleStatus,
+  };
 }
 
 export type TopicFlagModerationAction =
@@ -401,6 +488,7 @@ export async function moderateMuteAccount(
     targetAccountPublicId: string;
     durationHours: number;
     reason: string;
+    appUrl?: string;
     now?: Date;
   }
 ): Promise<{ targetPublicId: string; mutedUntil: string | null }> {
@@ -441,6 +529,22 @@ export async function moderateMuteAccount(
     reason,
     now,
   });
+
+  if (input.durationHours > 0) {
+    const appUrl = (input.appUrl ?? getEnv().APP_URL).replace(/\/+$/, "");
+    await enqueueModerationEmail(db, db, {
+      eventType: "moderation.governance.notified.v1",
+      idempotencyKey: `mod-gov-mute:${target.publicId}:${now.getTime()}`,
+      recipientAccountId: target.accountId,
+      now,
+      variablesBuilder: () => ({
+        targetTypeLabel: "社区账号",
+        actionSummary: `限制互动发言 ${Math.round(input.durationHours)} 小时`,
+        reasonSummary: reason,
+        appealOrSupportUrl: `${appUrl}/legal/privacy-requests`,
+      }),
+    });
+  }
 
   return {
     targetPublicId: target.publicId,

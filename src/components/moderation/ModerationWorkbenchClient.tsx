@@ -28,12 +28,17 @@ export function ModerationWorkbenchClient({
   const [muteHours, setMuteHours] = useState("24");
   const [muteReason, setMuteReason] = useState("");
 
-  async function handleResolve(
+  async function handleProgressAction(
     reportPublicId: string,
-    resolutionStatus: "resolved" | "dismissed"
+    action: "under_review" | "needs_info"
   ) {
-    const note = window.prompt("填写审核结论：") ?? "";
-    if (!note.trim()) return;
+    const internalNote = window.prompt("填写内部审核记录（仅治理人员可见，绝不透传举报人）：") ?? "";
+    if (!internalNote.trim()) return;
+    let publicPrompt = "";
+    if (action === "needs_info") {
+      publicPrompt = window.prompt("填写面向举报人的补充说明要求：") ?? "";
+      if (publicPrompt.trim().length < 2) return;
+    }
     setFeedback(null);
 
     const res = await fetch(
@@ -41,7 +46,56 @@ export function ModerationWorkbenchClient({
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resolutionStatus, note: note.trim() }),
+        body: JSON.stringify({
+          action,
+          internalNote: internalNote.trim(),
+          publicPrompt: publicPrompt.trim() || undefined,
+        }),
+      }
+    );
+    const json = (await res.json().catch(() => ({}))) as {
+      error?: { message?: string };
+    };
+    if (!res.ok) {
+      setFeedback(json.error?.message ?? "更新举报状态失败");
+      return;
+    }
+    setReports((prev) =>
+      prev.map((r) =>
+        r.publicId === reportPublicId
+          ? {
+              ...r,
+              status: action,
+              reporterVisibleStatus: action,
+              publicSummary: publicPrompt.trim() || r.publicSummary,
+            }
+          : r
+      )
+    );
+    setFeedback(`举报 ${reportPublicId} 已推进为 ${action}`);
+    router.refresh();
+  }
+
+  async function handleResolve(
+    reportPublicId: string,
+    resolutionStatus: "resolved" | "dismissed"
+  ) {
+    const note = window.prompt("填写内部审核结论（仅治理团队可见）：") ?? "";
+    if (!note.trim()) return;
+    const publicSummary =
+      window.prompt("填写面向举报人的公开处置摘要（留空则使用标准脱敏文案）：") ?? "";
+    setFeedback(null);
+
+    const res = await fetch(
+      `/api/v1/moderation/reports/${encodeURIComponent(reportPublicId)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          resolutionStatus,
+          note: note.trim(),
+          publicSummary: publicSummary.trim() || undefined,
+        }),
       }
     );
     const json = (await res.json().catch(() => ({}))) as {
@@ -214,15 +268,50 @@ export function ModerationWorkbenchClient({
         ) : (
           <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
             {reports.map((r) => (
-              <li key={r.publicId} className="flex items-center justify-between gap-2 py-2">
-                <div>
-                  <span className="font-mono font-medium">{`[${r.status}] ${r.targetType}:${r.targetPublicId}`}</span>
-                  <span className="ml-2 text-neutral-600 dark:text-neutral-400">
+              <li key={r.publicId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div className="space-y-0.5">
+                  <div>
+                    <span className="font-mono font-medium">{`[${r.status}] ${r.targetType}:${r.targetPublicId}`}</span>
+                    {r.category ? (
+                      <span className="ml-2 rounded bg-amber-100 px-1 py-0.5 text-[10px] text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                        {r.category}
+                      </span>
+                    ) : null}
+                    {r.relatedTopicPublicId ? (
+                      <span className="ml-2 font-mono text-[10px] text-neutral-500">
+                        {`topic:${r.relatedTopicPublicId}`}
+                      </span>
+                    ) : null}
+                    {r.relatedMerchantPublicId ? (
+                      <span className="ml-2 font-mono text-[10px] text-neutral-500">
+                        {`merchant:${r.relatedMerchantPublicId}`}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="text-neutral-600 dark:text-neutral-400">
                     {`${r.reporterDisplayName}：${r.reason}`}
-                  </span>
+                  </div>
                 </div>
-                {r.status === "pending" ? (
-                  <div className="flex shrink-0 gap-2">
+                {r.status === "pending" ||
+                r.status === "under_review" ||
+                r.status === "needs_info" ? (
+                  <div className="flex shrink-0 flex-wrap gap-1.5">
+                    {r.status === "pending" ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleProgressAction(r.publicId, "under_review")}
+                        className="rounded border border-sky-300 px-2 py-0.5 text-sky-700"
+                      >
+                        受理核查
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => void handleProgressAction(r.publicId, "needs_info")}
+                      className="rounded border border-amber-300 px-2 py-0.5 text-amber-700"
+                    >
+                      要求补证
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handleResolve(r.publicId, "resolved")}

@@ -29,6 +29,9 @@ export function TransactionDetailClient({
   const [contactValue, setContactValue] = useState("");
   const [contactNote, setContactNote] = useState("");
   const [progressBody, setProgressBody] = useState("");
+  const [reportCategory, setReportCategory] = useState<string>("fraud");
+  const [reportReason, setReportReason] = useState("");
+  const [reportCreatedId, setReportCreatedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -495,6 +498,97 @@ export function TransactionDetailClient({
             ))}
           </ul>
         )}
+      </div>
+
+      <div className="rounded border border-neutral-200 bg-white p-4 space-y-3 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">
+            交易异常举报（仅限社区治理）
+          </h2>
+          <Link
+            href="/moderation/my-reports"
+            className="text-[11px] text-sky-600 hover:underline dark:text-sky-400"
+          >
+            查看我的举报进度 →
+          </Link>
+        </div>
+        <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+          无论交易处于进行中、已完成、已取消或已过期，参与方均可举报涉嫌欺诈、虚假信息或冒充行为。社区治理审核不会修改本笔交易状态、不会重开 Completed，也不构成现实合同或资金仲裁。
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <select
+            aria-label="举报异常类型"
+            value={reportCategory}
+            onChange={(e) => setReportCategory(e.target.value)}
+            className="rounded border border-neutral-300 bg-white px-2 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+          >
+            <option value="fraud">涉嫌欺诈或骗取财物</option>
+            <option value="false_info">虚假交易信息或误导承诺</option>
+            <option value="merchant_impersonation">冒充商家或伪造主体资质</option>
+            <option value="harassment">恶意骚扰、威胁或不当言行</option>
+            <option value="identity_spoofing">身份冒用或异常多号刷单</option>
+            <option value="prohibited_item_or_service">发布违规违禁商品或服务</option>
+            <option value="other_severe_violation">其他严重违反社区规则行为</option>
+          </select>
+          <input
+            type="text"
+            maxLength={500}
+            value={reportReason}
+            onChange={(e) => setReportReason(e.target.value)}
+            placeholder="请描述异常事实（5–500 字，勿包含外部密码或隐私证件原文）"
+            className="flex-1 rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+          />
+          <button
+            type="button"
+            disabled={busy || reportReason.trim().length < 5}
+            onClick={async () => {
+              if (busy) return;
+              setBusy(true);
+              setError(null);
+              setMessage(null);
+              try {
+                const res = await fetch(
+                  `/api/v1/transactions/${encodeURIComponent(tx.publicId)}/reports`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      category: reportCategory,
+                      reason: reportReason.trim(),
+                    }),
+                  }
+                );
+                const data = (await res.json().catch(() => ({}))) as {
+                  error?: { message?: string };
+                  report?: { publicId: string };
+                };
+                if (!res.ok || !data.report) {
+                  setError(data.error?.message ?? "提交交易举报失败");
+                  return;
+                }
+                setReportCreatedId(data.report.publicId);
+                setReportReason("");
+                setMessage(`交易异常举报已受理（编号 ${data.report.publicId}），请勿泄露审核内参。`);
+              } catch {
+                setError("网络请求失败");
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="rounded border border-red-300 px-3 py-1 font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/30"
+          >
+            提交举报
+          </button>
+        </div>
+        {reportCreatedId ? (
+          <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+            最新受理编号：<span className="font-mono">{reportCreatedId}</span>，可在{" "}
+            <Link href="/moderation/my-reports" className="underline">
+              我的举报记录
+            </Link>{" "}
+            追踪公开进度。
+          </p>
+        ) : null}
       </div>
 
       <div className="rounded border border-neutral-200 bg-white p-4 space-y-2 dark:border-neutral-800 dark:bg-neutral-900">
