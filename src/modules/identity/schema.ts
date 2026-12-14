@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   index,
   integer,
+  jsonb,
   pgTable,
   serial,
   text,
@@ -155,9 +157,47 @@ export const inviteCodes = pgTable(
   ]
 );
 
+export const emailDomainAllowlist = pgTable("email_domain_allowlist", {
+  id: serial("id").primaryKey(),
+  normalizedDomain: varchar("normalized_domain", { length: 253 }).notNull().unique(),
+  isEnabled: boolean("is_enabled").notNull().default(true),
+  allowSubdomains: boolean("allow_subdomains").notNull().default(false),
+  note: text("note").notNull().default(""),
+  createdByAccountId: integer("created_by_account_id").references(() => accounts.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const emailDomainAllowlistAudits = pgTable(
+  "email_domain_allowlist_audits",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    action: varchar("action", { length: 32 }).notNull(),
+    normalizedDomain: varchar("normalized_domain", { length: 253 }).notNull(),
+    actorAccountId: integer("actor_account_id").references(() => accounts.id, {
+      onDelete: "set null",
+    }),
+    actorLabel: varchar("actor_label", { length: 128 }).notNull(),
+    source: varchar("source", { length: 32 }).notNull(),
+    beforeState: jsonb("before_state").$type<Record<string, unknown> | null>(),
+    afterState: jsonb("after_state").$type<Record<string, unknown> | null>(),
+    reason: text("reason").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("email_allowlist_audits_domain_idx").on(table.normalizedDomain, table.createdAt),
+    index("email_allowlist_audits_created_idx").on(table.createdAt),
+  ]
+);
+
 export type AccountRow = typeof accounts.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 export type AuthTokenRow = typeof authTokens.$inferSelect;
 export type OAuthIdentityRow = typeof oauthIdentities.$inferSelect;
 export type UsernameAliasRow = typeof usernameAliases.$inferSelect;
 export type InviteCodeRow = typeof inviteCodes.$inferSelect;
+export type EmailDomainAllowlistRow = typeof emailDomainAllowlist.$inferSelect;
+export type EmailDomainAllowlistAuditRow = typeof emailDomainAllowlistAudits.$inferSelect;

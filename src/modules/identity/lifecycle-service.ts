@@ -8,6 +8,7 @@ import {
   generateOpaqueToken,
   hashSecretToken,
 } from "@/shared/security";
+import { assertEmailDomainAllowed } from "./email-allowlist-service";
 import { IdentityError } from "./errors";
 import { isSessionReauthenticated } from "./oauth-service";
 import { accounts, authTokens, oauthIdentities, usernameAliases } from "./schema";
@@ -135,6 +136,7 @@ export async function requestEmailChange(
   const { email: newEmail, emailLower: newEmailLower } = normalizeAndValidateEmail(
     input.newEmail
   );
+  await assertEmailDomainAllowed(deps, newEmailLower, { expectEmailAddress: true });
 
   const cooldown = await acquireCooldown(
     deps.redis,
@@ -241,7 +243,7 @@ export async function requestEmailChange(
  * 第二阶段：通过 POST 确认一次性换绑 Token，原子切换主邮箱并清除 pending_email。
  */
 export async function confirmEmailChange(
-  deps: Pick<IdentityDeps, "db" | "clock">,
+  deps: Pick<IdentityDeps, "db" | "clock"> & { redis?: IdentityDeps["redis"] },
   input: { token: string }
 ): Promise<{ email: string }> {
   const clock = deps.clock ?? systemClock;
@@ -255,6 +257,32 @@ export async function confirmEmailChange(
   const tokenHash = hashSecretToken(rawToken);
 
   return deps.db.transaction(async (tx) => {
+    const lookup = await tx
+      .select({
+        accountId: authTokens.accountId,
+        targetEmail: authTokens.targetEmail,
+      })
+      .from(authTokens)
+      .where(
+        and(
+          eq(authTokens.tokenHash, tokenHash),
+          eq(authTokens.purpose, "email_change"),
+          isNull(authTokens.consumedAt),
+          gt(authTokens.expiresAt, now)
+        )
+      )
+      .limit(1);
+
+    const preview = lookup[0];
+    if (!preview || !preview.targetEmail) {
+      throw new IdentityError("INVALID_OR_EXPIRED_TOKEN", 400, "换绑链接无效、已过期或已被使用");
+    }
+    await assertEmailDomainAllowed(
+      { db: deps.db, redis: deps.redis, clock: deps.clock },
+      preview.targetEmail,
+      { expectEmailAddress: true }
+    );
+
     const consumed = await tx
       .update(authTokens)
       .set({ consumedAt: now })

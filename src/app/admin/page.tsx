@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { AdminConsoleClient } from "@/components/admin/AdminConsoleClient";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { listEmailDomainAllowlist } from "@/modules/identity";
 import {
   adminGetEditableConfigs,
   adminGetRegistrationOverview,
@@ -45,11 +46,12 @@ export default async function AdminPage() {
   const modDb = getModerationDb();
   const actor = { accountId: access.auth.accountId, role: "admin" as const };
 
-  const [taxonomy, moderatorBindings, regOverview, configs] = await Promise.all([
+  const [taxonomy, moderatorBindings, regOverview, configs, emailAllowlist] = await Promise.all([
     adminListTaxonomy(modDb, actor),
     adminListNodeModerators(modDb, actor),
     adminGetRegistrationOverview(modDb, actor),
     adminGetEditableConfigs(modDb, actor),
+    listEmailDomainAllowlist(db, 30),
   ]);
 
   return (
@@ -71,6 +73,7 @@ export default async function AdminPage() {
           initialRegistrationMode={regOverview.mode}
           initialInviteCodes={regOverview.inviteCodes}
           initialConfigs={configs}
+          initialEmailAllowlist={emailAllowlist}
         />
       </section>
     </SiteShell>

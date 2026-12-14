@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeEmailDomainForAllowlist } from "./email-allowlist-service";
 import { IdentityError } from "./errors";
 
 export const USERNAME_REGEX = /^[A-Za-z0-9_]{3,20}$/;
@@ -28,14 +29,20 @@ export function assertValidUsername(raw: string): { username: string; usernameLo
 }
 
 export function normalizeAndValidateEmail(raw: string): { email: string; emailLower: string } {
-  const parsed = emailSchema.safeParse(raw);
+  const trimmed = typeof raw === "string" ? raw.trim() : "";
+  const domainParsed = normalizeEmailDomainForAllowlist(trimmed, {
+    expectEmailAddress: true,
+  });
+  if (!domainParsed || !domainParsed.emailLower) {
+    throw new IdentityError("INVALID_EMAIL", 400, "请输入有效的邮箱地址");
+  }
+  const parsed = emailSchema.safeParse(domainParsed.emailLower);
   if (!parsed.success) {
     throw new IdentityError("INVALID_EMAIL", 400, "请输入有效的邮箱地址");
   }
-  const email = parsed.data;
   return {
-    email,
-    emailLower: email.toLowerCase(),
+    email: domainParsed.emailLower,
+    emailLower: domainParsed.emailLower,
   };
 }
 

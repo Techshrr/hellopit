@@ -14,6 +14,7 @@ import {
   verifyPassword,
 } from "@/shared/security";
 import { IdentityError } from "./errors";
+import { assertEmailDomainAllowed } from "./email-allowlist-service";
 import { consumeInviteCodeInTx, getRegistrationPolicy } from "./invite-service";
 import { accounts, authTokens } from "./schema";
 import {
@@ -136,6 +137,7 @@ export async function registerWithEmail(
 
   const { username, usernameLower } = assertValidUsername(input.username);
   const { email, emailLower } = normalizeAndValidateEmail(input.email);
+  await assertEmailDomainAllowed(deps, emailLower, { expectEmailAddress: true });
   const password = assertValidPassword(input.password);
 
   const regPolicy = await getRegistrationPolicy(deps.db);
@@ -298,8 +300,9 @@ export async function loginWithPassword(
     throw new IdentityError("RATE_LIMITED", 429, "登录尝试过于频繁，请稍后再试");
   }
 
-  const emailLower = input.email.trim().toLowerCase();
-  if (!emailLower || !input.password) {
+  const emailLower = normalizeAndValidateEmail(input.email).emailLower;
+  await assertEmailDomainAllowed(deps, emailLower, { expectEmailAddress: true });
+  if (!input.password) {
     throw new IdentityError("INVALID_CREDENTIALS", 401, "邮箱或密码错误");
   }
 
@@ -436,6 +439,9 @@ export async function requestPasswordReset(
     return neutralResponse;
   }
 
+  // 防枚举：先校验中央邮箱白名单，非白名单统一拒之而不泄露是否已注册
+  await assertEmailDomainAllowed(deps, emailLower, { expectEmailAddress: true });
+
   const cooldown = await acquireCooldown(deps.redis, `auth:pwreset:email:${emailLower}`, 60);
   if (!cooldown.acquired) {
     throw new IdentityError("MAIL_COOLDOWN", 429, "请求过于频繁，请稍后再试");
@@ -514,6 +520,34 @@ export async function confirmPasswordReset(
   const tokenHash = hashSecretToken(input.token.trim());
 
   const accountInfo = await deps.db.transaction(async (tx) => {
+    const tokenLookup = await tx
+      .select({
+        accountId: authTokens.accountId,
+        targetEmail: authTokens.targetEmail,
+      })
+      .from(authTokens)
+      .where(
+        and(
+          eq(authTokens.tokenHash, tokenHash),
+          eq(authTokens.purpose, "password_reset"),
+          isNull(authTokens.consumedAt),
+          gt(authTokens.expiresAt, now)
+        )
+      )
+      .limit(1);
+
+    const preview = tokenLookup[0];
+    if (!preview) {
+      throw new IdentityError("INVALID_OR_EXPIRED_TOKEN", 400, "重置链接无效、已过期或已被使用");
+    }
+    if (preview.targetEmail) {
+      await assertEmailDomainAllowed(
+        { db: deps.db, redis: deps.redis, clock: deps.clock },
+        preview.targetEmail,
+        { expectEmailAddress: true }
+      );
+    }
+
     const consumed = await tx
       .update(authTokens)
       .set({ consumedAt: now })
@@ -539,12 +573,24 @@ export async function confirmPasswordReset(
         updatedAt: now,
       })
       .where(and(eq(accounts.id, tokenRow.accountId), isNull(accounts.deletedAt)))
-      .returning({ id: accounts.id, publicId: accounts.publicId });
+      .returning({
+        id: accounts.id,
+        publicId: accounts.publicId,
+        emailLower: accounts.emailLower,
+      });
 
     const account = updatedAccounts[0];
     if (!account) {
       throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "对应账户不存在或已注销");
     }
+    if (!account.emailLower) {
+      throw new IdentityError("NO_EMAIL_BOUND", 400, "当前账户未绑定可用邮箱");
+    }
+    await assertEmailDomainAllowed(
+      { db: deps.db, redis: deps.redis, clock: deps.clock },
+      account.emailLower,
+      { expectEmailAddress: true }
+    );
 
     // 同步清理同一账户其他未消费的重置令牌
     await tx
@@ -596,7 +642,7 @@ export async function resolveViewerAccess(
  * 以 POST 确认提交一次性邮箱验证令牌（严禁通过 GET 请求调用以防邮件安全网关预抓取消耗）。
  */
 export async function verifyEmailWithToken(
-  deps: Pick<IdentityDeps, "db" | "clock">,
+  deps: Pick<IdentityDeps, "db" | "clock"> & { redis?: IdentityDeps["redis"] },
   input: { token: string }
 ): Promise<{ user: PublicSessionUser }> {
   const clock = deps.clock ?? systemClock;
@@ -610,6 +656,34 @@ export async function verifyEmailWithToken(
   const tokenHash = hashSecretToken(rawToken);
 
   const verifiedUser = await deps.db.transaction(async (tx) => {
+    const lookup = await tx
+      .select({
+        accountId: authTokens.accountId,
+        targetEmail: authTokens.targetEmail,
+      })
+      .from(authTokens)
+      .where(
+        and(
+          eq(authTokens.tokenHash, tokenHash),
+          eq(authTokens.purpose, "email_verification"),
+          isNull(authTokens.consumedAt),
+          gt(authTokens.expiresAt, now)
+        )
+      )
+      .limit(1);
+
+    const preview = lookup[0];
+    if (!preview) {
+      throw new IdentityError("INVALID_OR_EXPIRED_TOKEN", 400, "验证链接无效、已过期或已被使用");
+    }
+    if (preview.targetEmail) {
+      await assertEmailDomainAllowed(
+        { db: deps.db, redis: deps.redis, clock: deps.clock },
+        preview.targetEmail,
+        { expectEmailAddress: true }
+      );
+    }
+
     const consumed = await tx
       .update(authTokens)
       .set({ consumedAt: now })
@@ -659,6 +733,14 @@ export async function verifyEmailWithToken(
     ) {
       throw new IdentityError("ACCOUNT_BANNED", 403, "您的账户已被封禁，暂无法激活");
     }
+    if (!account.emailLower) {
+      throw new IdentityError("NO_EMAIL_BOUND", 400, "当前账户未绑定可用邮箱");
+    }
+    await assertEmailDomainAllowed(
+      { db: deps.db, redis: deps.redis, clock: deps.clock },
+      account.emailLower,
+      { expectEmailAddress: true }
+    );
     if (tokenRow.targetEmail && account.emailLower !== tokenRow.targetEmail) {
       throw new IdentityError("INVALID_OR_EXPIRED_TOKEN", 400, "验证链接与当前绑定邮箱不匹配");
     }
@@ -759,6 +841,9 @@ export async function resendVerificationEmail(
   if (!account.email || !account.emailLower) {
     throw new IdentityError("NO_EMAIL_BOUND", 400, "当前账户未绑定可用邮箱");
   }
+  await assertEmailDomainAllowed(deps, account.emailLower, {
+    expectEmailAddress: true,
+  });
 
   const verifyTtlMin = deps.emailTokenTtlMinutes ?? 60;
   const expiresAt = new Date(now.getTime() + verifyTtlMin * 60 * 1000);

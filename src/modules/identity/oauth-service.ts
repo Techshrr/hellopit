@@ -14,6 +14,11 @@ import {
   verifyPassword,
 } from "@/shared/security";
 import { IdentityError } from "./errors";
+import {
+  assertEmailDomainAllowed,
+  isEmailDomainAllowed,
+  normalizeEmailDomainForAllowlist,
+} from "./email-allowlist-service";
 import { getRegistrationPolicy } from "./invite-service";
 import { accounts, authTokens, oauthIdentities } from "./schema";
 import type { AuthSessionResult, IdentityDeps } from "./service";
@@ -279,6 +284,17 @@ export async function handleGitHubOAuthCallback(
       );
     }
 
+    const bindAccountRows = await deps.db
+      .select({ emailLower: accounts.emailLower })
+      .from(accounts)
+      .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)))
+      .limit(1);
+    const bindEmail = bindAccountRows[0]?.emailLower;
+    if (!bindEmail) {
+      throw new IdentityError("EMAIL_DOMAIN_NOT_ALLOWED", 403, "绑定第三方凭据前需先绑定白名单内的可用邮箱");
+    }
+    await assertEmailDomainAllowed(deps, bindEmail, { expectEmailAddress: true });
+
     await deps.db.transaction(async (tx) => {
       const existingByUid = await tx
         .select({ accountId: oauthIdentities.accountId })
@@ -346,6 +362,7 @@ export async function handleGitHubOAuthCallback(
         id: accounts.id,
         publicId: accounts.publicId,
         username: accounts.username,
+        emailLower: accounts.emailLower,
         emailVerifiedAt: accounts.emailVerifiedAt,
         role: accounts.role,
         trustLevel: accounts.trustLevel,
@@ -368,6 +385,10 @@ export async function handleGitHubOAuthCallback(
     ) {
       throw new IdentityError("ACCOUNT_BANNED", 403, "您的账户已被封禁，暂无法登录");
     }
+
+    const emailDomainAllowed = account.emailLower
+      ? await isEmailDomainAllowed(deps, account.emailLower, { expectEmailAddress: true })
+      : false;
 
     await deps.db
       .update(oauthIdentities)
@@ -398,6 +419,7 @@ export async function handleGitHubOAuthCallback(
         role: account.role,
         trustLevel: account.manualTrustLevelOverride ?? account.trustLevel,
         emailVerified: account.emailVerifiedAt !== null,
+        emailDomainAllowed,
         status: account.status,
       },
       sessionPublicId: session.sessionPublicId,
@@ -416,9 +438,32 @@ export async function handleGitHubOAuthCallback(
     );
   }
 
-  // 新建 GitHub OAuth 账号：防未验证本地账号邮箱接管漏洞
-  const emailNormalized = profile.email?.trim() || null;
-  const emailLower = emailNormalized ? emailNormalized.toLowerCase() : null;
+  // 新建 GitHub OAuth 账号：强制要求存在且属于中央白名单域名，严禁无白名单邮箱建号绕过
+  const rawProfileEmail = profile.email?.trim() || "";
+  if (!rawProfileEmail) {
+    throw new IdentityError(
+      "EMAIL_DOMAIN_NOT_ALLOWED",
+      403,
+      "GitHub 账户未提供可用的已允许域名邮箱，无法直接注册"
+    );
+  }
+  const normalizedDomainCheck = normalizeEmailDomainForAllowlist(rawProfileEmail, {
+    expectEmailAddress: true,
+  });
+  if (!normalizedDomainCheck?.emailLower) {
+    throw new IdentityError(
+      "EMAIL_DOMAIN_NOT_ALLOWED",
+      403,
+      "当前邮箱域名暂未开放使用，请更换受支持的邮箱域名"
+    );
+  }
+  await assertEmailDomainAllowed(deps, normalizedDomainCheck.emailLower, {
+    expectEmailAddress: true,
+  });
+
+  // 防未验证本地账号邮箱接管漏洞
+  const emailNormalized = normalizedDomainCheck.emailLower;
+  const emailLower = normalizedDomainCheck.emailLower;
   const isConfirmedVerifiedEmail = Boolean(emailLower && profile.emailVerified);
   const rawVerifyToken = !isConfirmedVerifiedEmail && emailLower ? generateOpaqueToken(32) : null;
   const verifyTokenHash = rawVerifyToken ? hashSecretToken(rawVerifyToken) : null;

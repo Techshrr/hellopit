@@ -3,6 +3,23 @@ export const IDENTITY_MODULE = "identity" as const;
 export { IdentityError } from "./errors";
 export { getIdentityDeps } from "./runtime";
 export {
+  addEmailDomainAllowlistEntry,
+  assertEmailDomainAllowed,
+  bootstrapEmailDomainAllowlist,
+  evaluateEmailDomainAllowance,
+  invalidateEmailAllowlistCache,
+  isEmailAllowlistConfigured,
+  isEmailDomainAllowed,
+  listEmailDomainAllowlist,
+  matchDomainAgainstAllowlistRules,
+  normalizeEmailDomainForAllowlist,
+  removeEmailDomainAllowlistEntry,
+  type EmailAllowlistAuditItem,
+  type EmailAllowlistDeps,
+  type EmailAllowlistRule,
+  type EmailAllowanceDecision,
+} from "./email-allowlist-service";
+export {
   createInviteCode,
   getRegistrationPolicy,
   listInviteCodes,

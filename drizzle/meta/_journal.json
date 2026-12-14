@@ -148,6 +148,13 @@
       "when": 1797211216755,
       "tag": "0020_v2_t01_schema_extensions",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797212498418,
+      "tag": "0021_v2_t03_email_domain_allowlist",
+      "breakpoints": true
     }
   ]
 }

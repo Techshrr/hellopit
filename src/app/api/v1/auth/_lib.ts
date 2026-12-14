@@ -54,10 +54,12 @@ export async function requireAuthenticatedSession(
 }
 
 /**
- * 正式 Member 守卫：未登录返回 401，未验证邮箱返回 403 EMAIL_NOT_VERIFIED。
+ * 正式 Member 守卫：未登录返回 401，未验证邮箱返回 403 EMAIL_NOT_VERIFIED，
+ * 原邮箱域名已被移出中央白名单时返回 403 EMAIL_DOMAIN_NOT_ALLOWED（仅明确标注自救恢复的端点豁免以允许换绑）。
  */
 export async function requireVerifiedMember(
-  request: Request
+  request: Request,
+  options: { allowDisallowedEmailDomainForRecovery?: boolean } = {}
 ): Promise<{ auth: AuthenticatedContext } | { response: NextResponse }> {
   const rawToken = readSessionTokenFromRequest(request);
   const access = await resolveViewerAccess(getIdentityDeps(), rawToken);
@@ -79,6 +81,23 @@ export async function requireVerifiedMember(
           error: {
             code: "EMAIL_NOT_VERIFIED",
             message: zhCN.errors.emailNotVerified,
+          },
+        },
+        { status: 403 }
+      ),
+    };
+  }
+
+  if (
+    !options.allowDisallowedEmailDomainForRecovery &&
+    access.auth.user.emailDomainAllowed === false
+  ) {
+    return {
+      response: jsonNoStore(
+        {
+          error: {
+            code: "EMAIL_DOMAIN_NOT_ALLOWED",
+            message: "您当前绑定的邮箱域名已不在允许使用范围，请前往设置换绑受支持的新邮箱",
           },
         },
         { status: 403 }

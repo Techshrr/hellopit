@@ -7,6 +7,7 @@ import {
   TRUST_LEVEL_POLICY_CONFIG_KEY,
 } from "@/modules/engagement";
 import {
+  bootstrapEmailDomainAllowlist,
   getPublicAuthorsByIds,
   getSessionContext,
   handleGitHubOAuthCallback,
@@ -74,6 +75,15 @@ describe("T21 Admin 治理后台：Tab/Node 编排、TL 手动调整与解除、
       "TRUNCATE TABLE invite_codes, notifications, outbox_events, processed_jobs, moderation_logs, node_moderators, reports, search_documents, credit_ledger, daily_checkins, upvotes, bookmarks, watches, topic_ignores, appends, replies, trade_status_history, trade_details, topics, media_assets, oauth_identities, auth_tokens, sessions, username_aliases, accounts, nodes, tabs, system_configs RESTART IDENTITY CASCADE"
     );
     await redis.flushdb();
+    await bootstrapEmailDomainAllowlist(
+      { db, redis, clock },
+      {
+        domains: ["example.com", "b.com"],
+        actorLabel: "vitest-admin-panel-cleanall",
+        reason: "Restore isolated test allowlist after CASCADE truncate",
+        source: "test_setup",
+      }
+    );
     mailAdapter.clear();
   }
 

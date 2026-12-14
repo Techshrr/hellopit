@@ -18,7 +18,8 @@
     "test:security": "vitest run tests/http/v1-security-regression.http.test.ts",
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx src/shared/db/migrate-cli.ts"
+    "db:migrate": "tsx src/shared/db/migrate-cli.ts",
+    "db:bootstrap-allowlist": "tsx src/shared/db/bootstrap-allowlist-cli.ts"
   },
   "dependencies": {
     "bullmq": "^6.7.14",

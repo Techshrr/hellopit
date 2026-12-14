@@ -9,7 +9,7 @@ export const handleAdminRouteError = handleModerationRouteError;
 export async function requireVerifiedAdmin(
   request: Request
 ): Promise<
-  | { actor: ModerationActor; accountPublicId: string }
+  | { actor: ModerationActor; accountPublicId: string; actorUsername: string }
   | { response: NextResponse }
 > {
   const authRes = await requireVerifiedMember(request);
@@ -37,5 +37,6 @@ export async function requireVerifiedAdmin(
       role: "admin",
     },
     accountPublicId: authRes.auth.user.publicId,
+    actorUsername: authRes.auth.user.username,
   };
 }

@@ -18,7 +18,9 @@ export async function POST(request: Request) {
   const csrfError = enforceCsrf(request);
   if (csrfError) return csrfError;
 
-  const authRes = await requireVerifiedMember(request);
+  const authRes = await requireVerifiedMember(request, {
+    allowDisallowedEmailDomainForRecovery: true,
+  });
   if ("response" in authRes) return authRes.response;
 
   const parsed = await parseJsonBody(request, reauthSchema);

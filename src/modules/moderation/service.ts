@@ -68,7 +68,8 @@ export async function appendModerationLog(
       | "node"
       | "tab"
       | "invite_code"
-      | "config";
+      | "config"
+      | "email_allowlist";
     targetPublicId: string;
     nodeId?: number | null;
     beforeState?: string;

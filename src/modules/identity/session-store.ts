@@ -4,6 +4,7 @@ import { systemClock, type Clock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { generateOpaqueToken, hashSecretToken } from "@/shared/security";
+import { isEmailDomainAllowed } from "./email-allowlist-service";
 import { accounts, sessions } from "./schema";
 
 const REDIS_SESSION_PREFIX = "sess:";
@@ -14,6 +15,7 @@ export interface PublicSessionUser {
   role: string;
   trustLevel: number;
   emailVerified: boolean;
+  emailDomainAllowed?: boolean;
   status: string;
   locale?: string;
   timeZone?: string;
@@ -60,6 +62,7 @@ function toPublicUser(row: {
   trustLevel: number;
   manualTrustLevelOverride: number | null;
   emailVerifiedAt: Date | null;
+  emailDomainAllowed?: boolean;
   status: string;
   locale?: string;
   timeZone?: string;
@@ -70,6 +73,7 @@ function toPublicUser(row: {
     role: row.role,
     trustLevel: row.manualTrustLevelOverride ?? row.trustLevel,
     emailVerified: row.emailVerifiedAt !== null,
+    emailDomainAllowed: row.emailDomainAllowed ?? true,
     status: row.status,
     locale: row.locale ?? "zh-CN",
     timeZone: row.timeZone ?? "UTC",
@@ -218,6 +222,7 @@ export async function authenticateSessionToken(
       id: accounts.id,
       publicId: accounts.publicId,
       username: accounts.username,
+      emailLower: accounts.emailLower,
       role: accounts.role,
       locale: accounts.locale,
       timeZone: accounts.timeZone,
@@ -238,11 +243,22 @@ export async function authenticateSessionToken(
     return null;
   }
 
+  const emailDomainAllowed = account.emailLower
+    ? await isEmailDomainAllowed(
+        { db: deps.db, redis: deps.redis, clock: deps.clock },
+        account.emailLower,
+        { expectEmailAddress: true }
+      )
+    : false;
+
   return {
     accountId: account.id,
     sessionPublicId: sessionMeta.sessionPublicId,
     tokenHash,
-    user: toPublicUser(account),
+    user: toPublicUser({
+      ...account,
+      emailDomainAllowed,
+    }),
   };
 }
 

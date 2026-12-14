@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { isEmailAllowlistConfigured } from "@/modules/identity";
 import { systemClock } from "@/shared/clock";
 import { zhCN } from "@/shared/copy/zh-CN";
-import { checkDatabaseHealth } from "@/shared/db";
+import { checkDatabaseHealth, getDb } from "@/shared/db";
 import { createLogger } from "@/shared/logger";
 import { checkRedisHealth } from "@/shared/redis";
 
@@ -17,6 +18,10 @@ export async function GET(request: Request) {
     checkRedisHealth(),
   ]);
 
+  const allowlistConfigured = pgHealthy
+    ? await isEmailAllowlistConfigured(getDb()).catch(() => false)
+    : false;
+
   const healthy = pgHealthy && redisHealthy;
   const status = healthy ? 200 : 503;
 
@@ -24,6 +29,7 @@ export async function GET(request: Request) {
     requestId,
     postgres: pgHealthy ? "ok" : "error",
     redis: redisHealthy ? "ok" : "error",
+    allowlistConfigured,
     httpStatus: status,
   });
 
@@ -34,7 +40,9 @@ export async function GET(request: Request) {
       checks: {
         postgres: pgHealthy ? "ok" : "error",
         redis: redisHealthy ? "ok" : "error",
+        emailAllowlist: allowlistConfigured ? "configured" : "empty_default_deny",
       },
+      allowlistConfigured,
       timestamp: systemClock.now().toISOString(),
     },
     {

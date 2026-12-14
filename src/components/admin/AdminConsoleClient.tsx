@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type {
+  EmailAllowlistAuditItem,
+  EmailAllowlistRule,
   InviteCodeItem,
   RegistrationMode,
 } from "@/modules/identity";
@@ -19,6 +21,10 @@ export interface AdminConsoleClientProps {
   initialRegistrationMode: RegistrationMode;
   initialInviteCodes: InviteCodeItem[];
   initialConfigs: AdminEditableConfigItem[];
+  initialEmailAllowlist?: {
+    entries: EmailAllowlistRule[];
+    audits: EmailAllowlistAuditItem[];
+  };
 }
 
 export function AdminConsoleClient({
@@ -28,6 +34,7 @@ export function AdminConsoleClient({
   initialRegistrationMode,
   initialInviteCodes,
   initialConfigs,
+  initialEmailAllowlist,
 }: AdminConsoleClientProps) {
   const router = useRouter();
   const [tabs, setTabs] = useState(initialTabs);
@@ -36,6 +43,16 @@ export function AdminConsoleClient({
   const [regMode, setRegMode] = useState<RegistrationMode>(initialRegistrationMode);
   const [invites, setInvites] = useState(initialInviteCodes);
   const [configs, setConfigs] = useState(initialConfigs);
+  const [allowlistEntries, setAllowlistEntries] = useState<EmailAllowlistRule[]>(
+    initialEmailAllowlist?.entries ?? []
+  );
+  const [allowlistAudits, setAllowlistAudits] = useState<EmailAllowlistAuditItem[]>(
+    initialEmailAllowlist?.audits ?? []
+  );
+  const [allowlistDomainInput, setAllowlistDomainInput] = useState("");
+  const [allowlistSubdomains, setAllowlistSubdomains] = useState(false);
+  const [allowlistNote, setAllowlistNote] = useState("");
+  const [allowlistReason, setAllowlistReason] = useState("");
 
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -984,6 +1001,172 @@ export function AdminConsoleClient({
             </button>
           </div>
         </form>
+      </section>
+
+      <section className="space-y-3 rounded border border-neutral-200 p-3 dark:border-neutral-800">
+        <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+          6. 中央邮箱域名白名单（Default Deny）
+        </h2>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            clearFeedback();
+            setBusy(true);
+            try {
+              const res = await fetch("/api/v1/admin/email-allowlist", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  domain: allowlistDomainInput,
+                  allowSubdomains: allowlistSubdomains,
+                  note: allowlistNote,
+                  reason: allowlistReason,
+                }),
+              });
+              const data = (await res.json().catch(() => ({}))) as {
+                entry?: EmailAllowlistRule;
+                error?: { message?: string };
+              };
+              if (!res.ok || !data.entry) {
+                setError(data.error?.message ?? "添加白名单域名失败");
+                return;
+              }
+              const listRes = await fetch("/api/v1/admin/email-allowlist");
+              if (listRes.ok) {
+                const listData = (await listRes.json()) as {
+                  entries: EmailAllowlistRule[];
+                  audits: EmailAllowlistAuditItem[];
+                };
+                setAllowlistEntries(listData.entries);
+                setAllowlistAudits(listData.audits);
+              }
+              setAllowlistDomainInput("");
+              setAllowlistNote("");
+              setAllowlistReason("");
+              setNotice(`已启用允许域名：${data.entry.normalizedDomain}`);
+              router.refresh();
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+        >
+          <input
+            type="text"
+            required
+            placeholder="允许域名（例如 example.com）"
+            value={allowlistDomainInput}
+            onChange={(e) => setAllowlistDomainInput(e.target.value)}
+            className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+          />
+          <input
+            type="text"
+            required
+            placeholder="审批/变更理由（必填，写不可篡改审计）"
+            value={allowlistReason}
+            onChange={(e) => setAllowlistReason(e.target.value)}
+            className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+          />
+          <input
+            type="text"
+            placeholder="备注（可选）"
+            value={allowlistNote}
+            onChange={(e) => setAllowlistNote(e.target.value)}
+            className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+          />
+          <label className="flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300">
+            <input
+              type="checkbox"
+              checked={allowlistSubdomains}
+              onChange={(e) => setAllowlistSubdomains(e.target.checked)}
+            />
+            显式允许子域名（默认关闭）
+          </label>
+          <button
+            type="submit"
+            disabled={busy}
+            className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 sm:col-span-2 dark:bg-neutral-100 dark:text-neutral-900"
+          >
+            新增 / 启用允许域名
+          </button>
+        </form>
+
+        <div className="space-y-1">
+          {allowlistEntries.length === 0 ? (
+            <p className="text-neutral-500">当前白名单为空（系统处于 EMPTY_ALLOWLIST → DENY 保护态）。</p>
+          ) : (
+            allowlistEntries.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-100 px-2 py-1.5 dark:border-neutral-800"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="font-mono font-medium">{item.normalizedDomain}</span>
+                  <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] dark:bg-neutral-800">
+                    {item.isEnabled ? "已启用" : "已禁用"}
+                  </span>
+                  {item.allowSubdomains ? (
+                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                      含子域名
+                    </span>
+                  ) : null}
+                </div>
+                {item.isEnabled ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      clearFeedback();
+                      setBusy(true);
+                      try {
+                        const res = await fetch(
+                          `/api/v1/admin/email-allowlist/${encodeURIComponent(item.normalizedDomain)}`,
+                          {
+                            method: "DELETE",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              reason: allowlistReason.trim() || "管理员从后台移出允许域名",
+                            }),
+                          }
+                        );
+                        const data = (await res.json().catch(() => ({}))) as {
+                          error?: { message?: string };
+                        };
+                        if (!res.ok) {
+                          setError(data.error?.message ?? "移出白名单域名失败");
+                          return;
+                        }
+                        const listRes = await fetch("/api/v1/admin/email-allowlist");
+                        if (listRes.ok) {
+                          const listData = (await listRes.json()) as {
+                            entries: EmailAllowlistRule[];
+                            audits: EmailAllowlistAuditItem[];
+                          };
+                          setAllowlistEntries(listData.entries);
+                          setAllowlistAudits(listData.audits);
+                        }
+                        setNotice(`已移出允许域名：${item.normalizedDomain}`);
+                        router.refresh();
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="rounded border border-red-300 px-2 py-0.5 text-[11px] text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300"
+                  >
+                    移出
+                  </button>
+                ) : null}
+              </div>
+            ))
+          )}
+        </div>
+
+        {allowlistAudits.length > 0 ? (
+          <div className="border-t border-neutral-100 pt-2 text-[11px] text-neutral-500 dark:border-neutral-800">
+            最近审计：{allowlistAudits[0]!.action} · {allowlistAudits[0]!.normalizedDomain} ·{" "}
+            {allowlistAudits[0]!.actorLabel}（{allowlistAudits[0]!.reason}）
+          </div>
+        ) : null}
       </section>
     </div>
   );
