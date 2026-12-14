@@ -98,6 +98,13 @@ const envSchema = z.object({
   MERCHANT_VERIFICATION_VALIDITY_DAYS: z.coerce.number().int().positive().max(1825).default(365),
   MERCHANT_EXPIRING_REMINDER_DAYS: z.coerce.number().int().positive().max(90).default(14),
   MERCHANT_EVIDENCE_RETENTION_DAYS: z.coerce.number().int().positive().max(3650).default(90),
+
+  // V2 商家双轨发帖独立反滥用频控配置（绝不套用个人 TL0 限流）
+  MERCHANT_NEW_AGE_HOURS: z.coerce.number().int().positive().max(2160).default(168),
+  MERCHANT_NEW_TOPIC_LIMIT_PER_WINDOW: z.coerce.number().int().positive().max(1000).default(5),
+  MERCHANT_TOPIC_LIMIT_PER_WINDOW: z.coerce.number().int().positive().max(1000).default(20),
+  MERCHANT_TOPIC_WINDOW_SECONDS: z.coerce.number().int().positive().max(86400).default(3600),
+  MERCHANT_OPERATOR_TOPIC_LIMIT_PER_WINDOW: z.coerce.number().int().positive().max(1000).default(15),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

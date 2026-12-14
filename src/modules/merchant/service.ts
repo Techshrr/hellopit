@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, ne, or } from "drizzle-orm";
 import type Redis from "ioredis";
 import {
   assertEmailDomainAllowed,
@@ -1494,4 +1494,194 @@ export async function listAllActiveMerchantIdsForAccount(
       )
     );
   return rows.map((r) => r.merchantId);
+}
+
+export interface PublicMerchantBadgeSummary {
+  publicId: string;
+  slug: string;
+  displayName: string;
+  merchantType: MerchantType;
+  operatingStatus: MerchantOperatingStatus;
+  badgeScope: string;
+}
+
+export interface PublicMerchantProfileView extends PublicMerchantBadgeSummary {
+  bio: string;
+  verificationCountryCode: string | null;
+  registrationCountryCode: string | null;
+  operatingCountryCode: string | null;
+  publicWebsiteUrl: string | null;
+  publicSupportUrl: string | null;
+  publicContactInfo: string;
+  showPublicContactInfo: boolean;
+  verificationFactBadgeLabel: string;
+  disclaimerText: string;
+  verifiedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+function getVerificationFactBadgeLabel(
+  row: typeof merchants.$inferSelect
+): string {
+  if (row.operatingStatus === "verified") {
+    return row.merchantType === "individual"
+      ? "Verified Individual Merchant（个人主体核验通过）"
+      : "Verified Business Merchant（企业主体核验通过）";
+  }
+  if (row.operatingStatus === "expired") return "核验已过期（Expired）";
+  if (row.operatingStatus === "withdrawn") return "已主动退出（Withdrawn）";
+  if (row.operatingStatus === "suspended") return "已被平台暂停（Suspended）";
+  return "待完成核验（Pending Verification）";
+}
+
+const PUBLIC_MERCHANT_DISCLAIMER =
+  "主体核验徽章仅证明平台曾审核对应申报材料，绝不代表 HelloPit 对商品、服务、付款或实际履约提供担保，亦不提升成员社区信任等级（TL）。";
+
+/**
+ * 公开商家主页视图（V2-T11）：严禁返回 legalName、个人身份摘要、内部审核笔记或未勾选公开的联系方式。
+ */
+export async function getPublicMerchantProfile(
+  db: Database,
+  slugOrPublicId: string
+): Promise<PublicMerchantProfileView> {
+  const row = await getMerchantByPublicIdOrSlug(db, slugOrPublicId);
+  return {
+    publicId: row.publicId,
+    slug: row.slug,
+    displayName: row.displayName,
+    merchantType: row.merchantType as MerchantType,
+    operatingStatus: row.operatingStatus as MerchantOperatingStatus,
+    badgeScope: row.badgeScope,
+    bio: row.bio,
+    verificationCountryCode: row.verificationCountryCode,
+    registrationCountryCode: row.registrationCountryCode,
+    operatingCountryCode: row.operatingCountryCode,
+    publicWebsiteUrl: row.publicWebsiteUrl,
+    publicSupportUrl: row.publicSupportUrl,
+    publicContactInfo: row.showPublicContactInfo ? row.publicContactInfo : "",
+    showPublicContactInfo: row.showPublicContactInfo,
+    verificationFactBadgeLabel: getVerificationFactBadgeLabel(row),
+    disclaimerText: PUBLIC_MERCHANT_DISCLAIMER,
+    verifiedAt: row.verifiedAt ? row.verifiedAt.toISOString() : null,
+    expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export async function listPublicMerchantsByIds(
+  db: Database,
+  merchantIds: number[]
+): Promise<Map<number, PublicMerchantBadgeSummary>> {
+  const uniqueIds = Array.from(new Set(merchantIds.filter((id) => Number.isInteger(id) && id > 0)));
+  const map = new Map<number, PublicMerchantBadgeSummary>();
+  if (uniqueIds.length === 0) return map;
+
+  const rows = await db
+    .select()
+    .from(merchants)
+    .where(inArray(merchants.id, uniqueIds));
+
+  for (const r of rows) {
+    map.set(r.id, {
+      publicId: r.publicId,
+      slug: r.slug,
+      displayName: r.displayName,
+      merchantType: r.merchantType as MerchantType,
+      operatingStatus: r.operatingStatus as MerchantOperatingStatus,
+      badgeScope: r.badgeScope,
+    });
+  }
+  return map;
+}
+
+export async function searchPublicVerifiedMerchants(
+  db: Database,
+  query: string,
+  limit = 10
+): Promise<PublicMerchantProfileView[]> {
+  const cleaned = query.trim();
+  if (!cleaned) return [];
+  const pattern = `%${cleaned}%`;
+  const rows = await db
+    .select()
+    .from(merchants)
+    .where(
+      and(
+        eq(merchants.operatingStatus, "verified"),
+        or(
+          ilike(merchants.displayName, pattern),
+          ilike(merchants.slug, pattern),
+          ilike(merchants.bio, pattern)
+        )
+      )
+    )
+    .orderBy(desc(merchants.verifiedAt), desc(merchants.id))
+    .limit(Math.min(20, Math.max(1, limit)));
+
+  return rows.map((row) => ({
+    publicId: row.publicId,
+    slug: row.slug,
+    displayName: row.displayName,
+    merchantType: row.merchantType as MerchantType,
+    operatingStatus: row.operatingStatus as MerchantOperatingStatus,
+    badgeScope: row.badgeScope,
+    bio: row.bio,
+    verificationCountryCode: row.verificationCountryCode,
+    registrationCountryCode: row.registrationCountryCode,
+    operatingCountryCode: row.operatingCountryCode,
+    publicWebsiteUrl: row.publicWebsiteUrl,
+    publicSupportUrl: row.publicSupportUrl,
+    publicContactInfo: row.showPublicContactInfo ? row.publicContactInfo : "",
+    showPublicContactInfo: row.showPublicContactInfo,
+    verificationFactBadgeLabel: getVerificationFactBadgeLabel(row),
+    disclaimerText: PUBLIC_MERCHANT_DISCLAIMER,
+    verifiedAt: row.verifiedAt ? row.verifiedAt.toISOString() : null,
+    expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+  }));
+}
+
+export async function getMerchantOperatingStatusById(
+  db: Database,
+  merchantId: number
+): Promise<MerchantOperatingStatus | null> {
+  const rows = await db
+    .select({ operatingStatus: merchants.operatingStatus })
+    .from(merchants)
+    .where(eq(merchants.id, merchantId))
+    .limit(1);
+  return (rows[0]?.operatingStatus as MerchantOperatingStatus | undefined) ?? null;
+}
+
+export async function listEligibleMerchantsForTradeTopic(
+  db: Database,
+  accountId: number
+): Promise<Array<PublicMerchantBadgeSummary & { role: "owner" | "trade_manager" }>> {
+  const rows = await db
+    .select({
+      merchant: merchants,
+      role: merchantMemberships.role,
+    })
+    .from(merchantMemberships)
+    .innerJoin(merchants, eq(merchants.id, merchantMemberships.merchantId))
+    .where(
+      and(
+        eq(merchantMemberships.accountId, accountId),
+        eq(merchantMemberships.status, "active"),
+        inArray(merchantMemberships.role, ["owner", "trade_manager"]),
+        eq(merchants.operatingStatus, "verified")
+      )
+    )
+    .orderBy(desc(merchants.verifiedAt));
+
+  return rows.map((r) => ({
+    publicId: r.merchant.publicId,
+    slug: r.merchant.slug,
+    displayName: r.merchant.displayName,
+    merchantType: r.merchant.merchantType as MerchantType,
+    operatingStatus: r.merchant.operatingStatus as MerchantOperatingStatus,
+    badgeScope: r.merchant.badgeScope,
+    role: r.role as "owner" | "trade_manager",
+  }));
 }

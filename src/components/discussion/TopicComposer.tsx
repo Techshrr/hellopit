@@ -20,20 +20,32 @@ const TRADE_KIND_OPTIONS: Array<{ value: TradeKind; label: string }> = [
   { value: "deal", label: "优惠" },
 ];
 
+export interface EligibleMerchantOption {
+  publicId: string;
+  slug: string;
+  displayName: string;
+  role: "owner" | "trade_manager";
+}
+
 export function TopicComposer({
   nodes,
   initialNodeSlug,
   viewerTrustLevel = 0,
+  eligibleMerchants = [],
 }: {
   nodes: PublicNode[];
   initialNodeSlug?: string;
   viewerTrustLevel?: number;
+  eligibleMerchants?: EligibleMerchantOption[];
 }) {
   const router = useRouter();
   const [nodeSlug, setNodeSlug] = useState(
     initialNodeSlug || nodes[0]?.slug || ""
   );
   const selectedNode = nodes.find((n) => n.slug === nodeSlug) ?? null;
+  const [selectedMerchantPublicId, setSelectedMerchantPublicId] = useState<string>("");
+  const canPublishTrade =
+    viewerTrustLevel >= 3 || selectedMerchantPublicId.length > 0;
   const [publishAsTrade, setPublishAsTrade] = useState(
     Boolean(selectedNode?.isTradeEnabled && viewerTrustLevel >= 3)
   );
@@ -89,6 +101,10 @@ export function TopicComposer({
         bodyMarkdown,
         mediaAssetPublicIds: uploadedAssetIds,
       };
+      if (selectedMerchantPublicId) {
+        payload.partyType = "merchant";
+        payload.merchantPublicId = selectedMerchantPublicId;
+      }
       if (selectedNode?.isTradeEnabled && publishAsTrade) {
         payload.trade = {
           tradeKind,
@@ -185,19 +201,45 @@ export function TopicComposer({
 
       {selectedNode?.isTradeEnabled ? (
         <div className="space-y-3 rounded border border-amber-200 bg-amber-50/40 p-3 text-xs dark:border-amber-900/50 dark:bg-amber-950/20">
+          {eligibleMerchants.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="font-medium text-neutral-700 dark:text-neutral-300">
+                发布身份：
+              </label>
+              <select
+                value={selectedMerchantPublicId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedMerchantPublicId(val);
+                  if (!val && viewerTrustLevel < 3) {
+                    setPublishAsTrade(false);
+                  }
+                }}
+                className="h-8 rounded border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+              >
+                <option value="">个人社区账号（TL{viewerTrustLevel}）</option>
+                {eligibleMerchants.map((m) => (
+                  <option key={m.publicId} value={m.publicId}>
+                    认证商家：{m.displayName}（{m.role}，豁免 TL0–TL2 门槛）
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="inline-flex items-center gap-2 font-medium text-neutral-800 dark:text-neutral-200">
               <input
                 type="checkbox"
                 checked={publishAsTrade}
-                disabled={viewerTrustLevel < 3}
+                disabled={!canPublishTrade}
                 onChange={(e) => setPublishAsTrade(e.target.checked)}
               />
               <span>作为 Trade Topic（交易主题）发布</span>
             </label>
-            {viewerTrustLevel < 3 ? (
+            {!canPublishTrade ? (
               <span className="text-[11px] text-amber-800 dark:text-amber-300">
-                当前为 TL{viewerTrustLevel}，需 TL3 及以上才可发布 Trade Topic
+                当前为 TL{viewerTrustLevel}，需 TL3+ 或代表已核验（Verified）商家才可发布 Trade Topic
               </span>
             ) : null}
           </div>

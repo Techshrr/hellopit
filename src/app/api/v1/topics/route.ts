@@ -41,6 +41,8 @@ const createTopicSchema = z.object({
   bodyMarkdown: z.string().min(1, "请输入正文内容").max(50_000),
   mediaAssetPublicIds: z.array(z.string().min(1)).max(20).optional(),
   trade: tradeCreateSchema.optional(),
+  partyType: z.enum(["member", "merchant"]).optional(),
+  merchantPublicId: z.string().trim().max(64).optional(),
 });
 
 function parseSortParam(raw: string | null): TopicSortMode {
@@ -115,6 +117,8 @@ export async function POST(request: Request) {
       bodyMarkdown: parsed.data.bodyMarkdown,
       mediaAssetPublicIds: parsed.data.mediaAssetPublicIds,
       trade: parsed.data.trade,
+      partyType: parsed.data.partyType,
+      merchantPublicId: parsed.data.merchantPublicId,
     });
 
     return jsonNoStore({ topic }, { status: 201 });

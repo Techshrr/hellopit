@@ -48,12 +48,17 @@ export {
   createMerchantDraft,
   getActiveMembership,
   getMerchantByPublicIdOrSlug,
+  getMerchantOperatingStatusById,
+  getPublicMerchantProfile,
   initiateOwnershipTransfer,
   inviteMerchantMember,
   listAllActiveMerchantIdsForAccount,
+  listEligibleMerchantsForTradeTopic,
   listMerchantMembers,
   listMyMerchants,
+  listPublicMerchantsByIds,
   revokeMerchantMember,
+  searchPublicVerifiedMerchants,
   updateMerchantMemberRole,
   updateMerchantPublicProfile,
   type BusinessMerchantRole,
@@ -63,6 +68,8 @@ export {
   type MerchantOperatingStatus,
   type MerchantSummaryView,
   type MerchantType,
+  type PublicMerchantBadgeSummary,
+  type PublicMerchantProfileView,
 } from "./service";
 
 export const MERCHANT_OPERATING_STATUSES = [

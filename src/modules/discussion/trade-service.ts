@@ -1,5 +1,10 @@
 import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import { getPublicAuthorsByIds } from "@/modules/identity";
+import {
+  assertMerchantTradeAccess,
+  getMerchantOperatingStatusById,
+  MerchantError,
+} from "@/modules/merchant";
 import { listNodesByIds } from "@/modules/taxonomy";
 import { systemClock } from "@/shared/clock";
 import { getValidatedV1Defaults } from "@/shared/config/v1-defaults";
@@ -173,8 +178,30 @@ async function performTradeTransition(
     if (topic.topicType !== "trade") {
       throw new DiscussionError("NOT_A_TRADE_TOPIC", 400, "该主题不是 Trade Topic");
     }
-    if (input.requireAuthorMatch && topic.authorAccountId !== input.actorAccountId) {
-      throw new DiscussionError("FORBIDDEN", 403, "仅作者本人可切换该交易状态");
+    if (input.requireAuthorMatch) {
+      if (input.actorAccountId === null) {
+        throw new DiscussionError("FORBIDDEN", 403, "缺少操作人身份");
+      }
+      if (topic.authorPartyType === "merchant" && topic.merchantId) {
+        const merchStatus = await getMerchantOperatingStatusById(db, topic.merchantId);
+        if (merchStatus !== "verified") {
+          throw new DiscussionError(
+            "MERCHANT_NOT_VERIFIED",
+            409,
+            "商家已失去有效认证状态（Expired / Withdrawn / Suspended），禁止继续代表商家切换或重开交易主题"
+          );
+        }
+        try {
+          await assertMerchantTradeAccess(db, topic.merchantId, input.actorAccountId);
+        } catch (err) {
+          if (err instanceof MerchantError) {
+            throw new DiscussionError(err.code, err.status, err.message);
+          }
+          throw err;
+        }
+      } else if (topic.authorAccountId !== input.actorAccountId) {
+        throw new DiscussionError("FORBIDDEN", 403, "仅作者本人可切换该交易状态");
+      }
     }
 
     const dRows = await tx
@@ -269,6 +296,72 @@ export async function transitionTradeStatusByAuthor(
     requireAuthorMatch: true,
     now: input.now ?? systemClock.now(),
   });
+}
+
+/**
+ * 商家资格失效（Expired / Withdrawn / Suspended）时自动关闭其名下仍处于 Active 的公开 Trade Topic（V2-T11）：
+ * 不物理删除原帖，不修改或影响既有正式交易记录，绝不触发顶帖。
+ */
+export async function closeActiveMerchantTradeTopics(
+  db: Database,
+  input: {
+    merchantId: number;
+    reason: string;
+    now?: Date;
+  }
+): Promise<{ closedCount: number }> {
+  const now = input.now ?? systemClock.now();
+  const candidates = await db
+    .select({
+      topicId: topics.id,
+      detailId: tradeDetails.id,
+    })
+    .from(topics)
+    .innerJoin(tradeDetails, eq(tradeDetails.topicId, topics.id))
+    .where(
+      and(
+        eq(topics.authorPartyType, "merchant"),
+        eq(topics.merchantId, input.merchantId),
+        eq(topics.topicType, "trade"),
+        eq(topics.status, "active"),
+        eq(tradeDetails.tradeStatus, "Active")
+      )
+    );
+
+  let closedCount = 0;
+  for (const row of candidates) {
+    const flipped = await db.transaction(async (tx) => {
+      const upd = await tx
+        .update(tradeDetails)
+        .set({ tradeStatus: "Closed", updatedAt: now })
+        .where(
+          and(
+            eq(tradeDetails.id, row.detailId),
+            eq(tradeDetails.tradeStatus, "Active")
+          )
+        )
+        .returning({ id: tradeDetails.id });
+      if (upd.length === 0) return false;
+
+      await tx.insert(tradeStatusHistory).values({
+        topicId: row.topicId,
+        actorAccountId: null,
+        actorRole: "system",
+        fromStatus: "Active",
+        toStatus: "Closed",
+        reason: input.reason,
+        createdAt: now,
+      });
+      return true;
+    });
+
+    if (flipped) {
+      closedCount += 1;
+      await syncTopicSearchIndex(db, row.topicId).catch(() => undefined);
+    }
+  }
+
+  return { closedCount };
 }
 
 /**

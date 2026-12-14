@@ -1,4 +1,9 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
+import {
+  assertMerchantTradeAccess,
+  getMerchantOperatingStatusById,
+  MerchantError,
+} from "@/modules/merchant";
 import { systemClock } from "@/shared/clock";
 import { getValidatedV1Defaults } from "@/shared/config/v1-defaults";
 import type { Database } from "@/shared/db";
@@ -466,7 +471,24 @@ export async function createAppend(
         if (!topic || topic.status !== "active") {
           throw new DiscussionError("TOPIC_NOT_FOUND", 404, "Topic 不存在或当前不可追加");
         }
-        if (topic.authorAccountId !== input.actorAccountId) {
+        if (topic.authorPartyType === "merchant" && topic.merchantId) {
+          const merchStatus = await getMerchantOperatingStatusById(deps.db, topic.merchantId);
+          if (merchStatus !== "verified") {
+            throw new DiscussionError(
+              "MERCHANT_NOT_VERIFIED",
+              409,
+              "商家主体认证已失效，禁止继续以商家名义追加内容"
+            );
+          }
+          try {
+            await assertMerchantTradeAccess(deps.db, topic.merchantId, input.actorAccountId);
+          } catch (err) {
+            if (err instanceof MerchantError) {
+              throw new DiscussionError(err.code, err.status, err.message);
+            }
+            throw err;
+          }
+        } else if (topic.authorAccountId !== input.actorAccountId) {
           throw new DiscussionError("FORBIDDEN", 403, "仅作者本人可以追加 Append");
         }
         if (topic.isLocked) {

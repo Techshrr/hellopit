@@ -1,5 +1,6 @@
 import type Redis from "ioredis";
 import {
+  closeActiveMerchantTradeTopics,
   expireInactiveTradeTopics,
   listOwnDiscussionForPrivacyExport,
   recalculateActiveTopicHotScores,
@@ -119,6 +120,21 @@ export async function executeWorkerJobPayload(
       db,
       clock: overrides.clock,
       evidenceStorage: overrides.evidenceStorage,
+    });
+  }
+
+  if (
+    effectiveName === "merchant.status.changed.v1" &&
+    payload &&
+    typeof payload.merchantId === "number" &&
+    (payload.action === "expired" ||
+      payload.action === "withdrawn" ||
+      payload.action === "suspended")
+  ) {
+    return closeActiveMerchantTradeTopics(db, {
+      merchantId: payload.merchantId,
+      reason: `商家经营状态变更（${String(payload.action)}），系统自动关闭名下活跃 Trade Topic`,
+      now: overrides.clock?.now(),
     });
   }
 

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { TopicComposer } from "@/components/discussion/TopicComposer";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { listEligibleMerchantsForTradeTopic } from "@/modules/merchant";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -31,7 +32,11 @@ export default async function NewTopicPage({
   const initialNodeSlug = rawNode?.trim() || undefined;
 
   const db = getDb();
-  const [tabs, nodes] = await Promise.all([listActiveTabs(db), listActiveNodes(db)]);
+  const [tabs, nodes, eligibleMerchants] = await Promise.all([
+    listActiveTabs(db),
+    listActiveNodes(db),
+    listEligibleMerchantsForTradeTopic(db, access.auth.accountId),
+  ]);
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
@@ -48,6 +53,7 @@ export default async function NewTopicPage({
           nodes={nodes}
           initialNodeSlug={initialNodeSlug}
           viewerTrustLevel={access.auth.user.trustLevel}
+          eligibleMerchants={eligibleMerchants}
         />
       </section>
     </SiteShell>

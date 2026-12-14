@@ -65,6 +65,7 @@ export {
   type TopicSortMode,
 } from "./service";
 export {
+  closeActiveMerchantTradeTopics,
   expireInactiveTradeTopics,
   getTradeDetailForTopic,
   getTradeSummaryMapByTopicIds,

@@ -1,4 +1,6 @@
+import { searchPublicVerifiedMerchants } from "@/modules/merchant";
 import { getSearchDeps, searchPublicContent, type SearchDocType } from "@/modules/search";
+import { getDb } from "@/shared/db";
 import { jsonNoStore } from "@/shared/security";
 
 export const dynamic = "force-dynamic";
@@ -23,17 +25,20 @@ export async function GET(request: Request) {
   const page = parsePositiveInt(searchParams.get("page")) ?? 1;
   const pageSize = Math.min(50, parsePositiveInt(searchParams.get("pageSize")) ?? 20);
 
-  const result = await searchPublicContent(getSearchDeps(), {
-    q,
-    nodeSlug,
-    author,
-    docType,
-    topicType,
-    tradeKind,
-    tradeStatus,
-    page,
-    pageSize,
-  });
+  const [result, merchants] = await Promise.all([
+    searchPublicContent(getSearchDeps(), {
+      q,
+      nodeSlug,
+      author,
+      docType,
+      topicType,
+      tradeKind,
+      tradeStatus,
+      page,
+      pageSize,
+    }),
+    q ? searchPublicVerifiedMerchants(getDb(), q, 10) : Promise.resolve([]),
+  ]);
 
-  return jsonNoStore(result, { status: 200 });
+  return jsonNoStore({ ...result, merchants }, { status: 200 });
 }

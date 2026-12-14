@@ -2,11 +2,15 @@ import { z } from "zod";
 import {
   enforceCsrf,
   parseJsonBody,
+  readSessionTokenFromRequest,
   requireVerifiedMember,
 } from "@/app/api/v1/auth/_lib";
+import { getIdentityDeps, resolveViewerAccess } from "@/modules/identity";
 import {
-  assertMerchantRole,
+  getActiveMembership,
+  getMerchantByPublicIdOrSlug,
   getMerchantDeps,
+  getPublicMerchantProfile,
   updateMerchantPublicProfile,
 } from "@/modules/merchant";
 import { getDb } from "@/shared/db";
@@ -24,30 +28,40 @@ const updateProfileSchema = z.object({
   showPublicContactInfo: z.boolean().optional(),
 });
 
+/**
+ * 公开读取商家信息（支持匿名访客与已登录成员，零泄露 legalName 与私有证件）。
+ */
 export async function GET(
   request: Request,
   context: { params: Promise<{ publicId: string }> }
 ) {
-  const authRes = await requireVerifiedMember(request);
-  if ("response" in authRes) return authRes.response;
-
   const { publicId } = await context.params;
+  const key = decodeURIComponent(publicId);
+  const db = getDb();
+
   try {
-    const { merchant, membership } = await assertMerchantRole(getDb(), {
-      merchantPublicIdOrSlug: decodeURIComponent(publicId),
-      accountId: authRes.auth.accountId,
-      allowedRoles: ["owner", "trade_manager", "editor"],
-    });
+    const [profile, rawRow] = await Promise.all([
+      getPublicMerchantProfile(db, key),
+      getMerchantByPublicIdOrSlug(db, key),
+    ]);
+
+    const rawToken = readSessionTokenFromRequest(request);
+    let viewerRole: string | null = null;
+    if (rawToken) {
+      const access = await resolveViewerAccess(getIdentityDeps(), rawToken).catch(() => ({
+        state: "anonymous" as const,
+      }));
+      if (access.state === "verified") {
+        const mem = await getActiveMembership(db, rawRow.id, access.auth.accountId);
+        viewerRole = mem?.role ?? null;
+      }
+    }
+
     return jsonNoStore(
       {
         merchant: {
-          publicId: merchant.publicId,
-          merchantType: merchant.merchantType,
-          operatingStatus: merchant.operatingStatus,
-          displayName: merchant.displayName,
-          slug: merchant.slug,
-          bio: merchant.bio,
-          viewerRole: membership.role,
+          ...profile,
+          ...(viewerRole ? { viewerRole } : {}),
         },
       },
       { status: 200 }

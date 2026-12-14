@@ -8,6 +8,13 @@ import {
 } from "@/modules/identity";
 import { markMediaAssetsReferenced } from "@/modules/media";
 import {
+  assertMerchantTradeAccess,
+  getMerchantByPublicIdOrSlug,
+  listPublicMerchantsByIds,
+  MerchantError,
+  type PublicMerchantBadgeSummary,
+} from "@/modules/merchant";
+import {
   getNodeBySlug,
   listActiveNodes,
   listNodesByIds,
@@ -16,6 +23,7 @@ import {
 import { systemClock, type Clock } from "@/shared/clock";
 import { getValidatedV1Defaults } from "@/shared/config/v1-defaults";
 import type { Database } from "@/shared/db";
+import { getEnv } from "@/shared/env";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { consumeRateLimit } from "@/shared/security";
 import { DiscussionError } from "./errors";
@@ -47,6 +55,11 @@ export interface DiscussionDeps {
   tl0TopicLimitPerWindow?: number;
   tl0TopicWindowSeconds?: number;
   tl0AllowExternalLinks?: boolean;
+  merchantNewAgeHours?: number;
+  merchantNewTopicLimitPerWindow?: number;
+  merchantTopicLimitPerWindow?: number;
+  merchantTopicWindowSeconds?: number;
+  merchantOperatorTopicLimitPerWindow?: number;
   replySelfBumpCooldownMinutes?: number;
   replyPageSize?: number;
 }
@@ -55,6 +68,8 @@ export interface TopicListItem {
   publicId: string;
   title: string;
   topicType: string;
+  authorPartyType: "member" | "merchant";
+  merchant: PublicMerchantBadgeSummary | null;
   status: string;
   replyCount: number;
   upvoteCount: number;
@@ -91,6 +106,8 @@ export interface CreateTopicInput {
   bodyMarkdown: string;
   mediaAssetPublicIds?: string[];
   trade?: CreateTradeInput;
+  partyType?: "member" | "merchant";
+  merchantPublicId?: string;
 }
 
 function buildOrderBy(sort: TopicSortMode) {
@@ -109,7 +126,8 @@ function toTopicListItem(
   row: typeof topics.$inferSelect,
   nodeMap: Map<number, PublicNode>,
   authorMap: Map<number, PublicAuthorSummary>,
-  tradeMap?: Map<number, PublicTradeSummary>
+  tradeMap?: Map<number, PublicTradeSummary>,
+  merchantMap?: Map<number, PublicMerchantBadgeSummary>
 ): TopicListItem {
   const node = nodeMap.get(row.nodeId);
   const author = authorMap.get(row.authorAccountId) ?? {
@@ -126,6 +144,8 @@ function toTopicListItem(
     publicId: row.publicId,
     title: row.title,
     topicType: row.topicType,
+    authorPartyType: row.authorPartyType === "merchant" ? "merchant" : "member",
+    merchant: row.merchantId ? (merchantMap?.get(row.merchantId) ?? null) : null,
     status: row.status,
     replyCount: row.replyCount,
     upvoteCount: row.upvoteCount,
@@ -184,6 +204,33 @@ export async function createTopic(
     throw err;
   }
 
+  // 双轨发帖准入与反滥用分流（V2-T11）
+  const partyType: "member" | "merchant" =
+    input.partyType === "merchant" ? "merchant" : "member";
+  let resolvedMerchant: Awaited<ReturnType<typeof getMerchantByPublicIdOrSlug>> | null = null;
+
+  if (partyType === "merchant") {
+    if (!input.merchantPublicId?.trim()) {
+      throw new DiscussionError("MERCHANT_PUBLIC_ID_REQUIRED", 400, "代表商家发帖须提供商家 Public ID");
+    }
+    try {
+      resolvedMerchant = await getMerchantByPublicIdOrSlug(deps.db, input.merchantPublicId);
+      if (resolvedMerchant.operatingStatus !== "verified") {
+        throw new DiscussionError(
+          "MERCHANT_NOT_VERIFIED",
+          409,
+          "仅处于已核验有效态（Verified）的商家允许通过商家双轨发帖通道发布内容"
+        );
+      }
+      await assertMerchantTradeAccess(deps.db, resolvedMerchant.id, input.authorAccountId);
+    } catch (err) {
+      if (err instanceof MerchantError) {
+        throw new DiscussionError(err.code, err.status, err.message);
+      }
+      throw err;
+    }
+  }
+
   let normalizedTrade: ReturnType<typeof normalizeTradeInput> | null = null;
   if (input.trade) {
     if (!node.isTradeEnabled) {
@@ -193,11 +240,11 @@ export async function createTopic(
         "当前 Node 未启用交易功能，无法发布 Trade Topic"
       );
     }
-    if (input.authorTrustLevel < 3) {
+    if (partyType === "member" && input.authorTrustLevel < 3) {
       throw new DiscussionError(
         "TRADE_TL3_REQUIRED",
         403,
-        "发布 Trade Topic 需要 TL3 及以上信任等级"
+        "以个人身份发布 Trade Topic 需要 TL3 及以上信任等级，或改用已核验（Verified）商家身份发布"
       );
     }
     normalizedTrade = normalizeTradeInput(
@@ -212,7 +259,39 @@ export async function createTopic(
   });
   const enhancedHtml = await enhanceDiscussionRefsHtml(rendered.html, deps.db);
 
-  if (input.authorTrustLevel <= 0) {
+  if (partyType === "merchant" && resolvedMerchant) {
+    // 商家独立反滥用：商家级（新认证商家前 N 小时更严） + 操作人级双重限流，绝不修改账户 TL 或套用个人 TL0 规则
+    const env = getEnv();
+    const newAgeMs =
+      (deps.merchantNewAgeHours ?? env.MERCHANT_NEW_AGE_HOURS) * 3600 * 1000;
+    const isNewMerchant =
+      now.getTime() - (resolvedMerchant.verifiedAt ?? resolvedMerchant.createdAt).getTime() <
+      newAgeMs;
+    const merchantLimit = isNewMerchant
+      ? (deps.merchantNewTopicLimitPerWindow ?? env.MERCHANT_NEW_TOPIC_LIMIT_PER_WINDOW)
+      : (deps.merchantTopicLimitPerWindow ?? env.MERCHANT_TOPIC_LIMIT_PER_WINDOW);
+    const windowSeconds = deps.merchantTopicWindowSeconds ?? env.MERCHANT_TOPIC_WINDOW_SECONDS;
+    const operatorLimit =
+      deps.merchantOperatorTopicLimitPerWindow ?? env.MERCHANT_OPERATOR_TOPIC_LIMIT_PER_WINDOW;
+
+    const [merchRl, opRl] = await Promise.all([
+      consumeRateLimit(deps.redis, `discussion:merchant:topic:${resolvedMerchant.id}`, {
+        limit: merchantLimit,
+        windowSeconds,
+      }),
+      consumeRateLimit(deps.redis, `discussion:merchant_op:topic:${input.authorAccountId}`, {
+        limit: operatorLimit,
+        windowSeconds,
+      }),
+    ]);
+    if (!merchRl.allowed || !opRl.allowed) {
+      throw new DiscussionError(
+        "MERCHANT_POST_RATE_LIMITED",
+        429,
+        "商家或当前操作成员在当前时段的发帖频次已达上限，请稍后再试"
+      );
+    }
+  } else if (input.authorTrustLevel <= 0) {
     const allowExternal = deps.tl0AllowExternalLinks ?? false;
     if (!allowExternal && rendered.externalLinkCount > 0) {
       throw new DiscussionError(
@@ -246,6 +325,8 @@ export async function createTopic(
           publicId,
           nodeId: node.id,
           authorAccountId: input.authorAccountId,
+          authorPartyType: partyType,
+          merchantId: resolvedMerchant?.id ?? null,
           title,
           bodyMarkdown,
           bodyHtml: enhancedHtml,
@@ -299,16 +380,19 @@ export async function createTopic(
 
   await syncTopicSearchIndex(deps.db, inserted.id);
 
-  const [authorMap, tradeDetail] = await Promise.all([
+  const [authorMap, tradeDetail, merchantMap] = await Promise.all([
     getPublicAuthorsByIds(deps.db, [input.authorAccountId]),
     normalizedTrade
       ? getTradeDetailForTopic(deps.db, inserted.id, { trustLevel: input.authorTrustLevel })
       : Promise.resolve(null),
+    inserted.merchantId
+      ? listPublicMerchantsByIds(deps.db, [inserted.merchantId])
+      : Promise.resolve(new Map<number, PublicMerchantBadgeSummary>()),
   ]);
   const nodeMap = new Map([[node.id, node]]);
 
   return {
-    ...toTopicListItem(inserted, nodeMap, authorMap),
+    ...toTopicListItem(inserted, nodeMap, authorMap, undefined, merchantMap),
     bodyMarkdown: inserted.bodyMarkdown,
     bodyHtml: inserted.bodyHtml,
     editedAt: inserted.editedAt ? inserted.editedAt.toISOString() : null,
@@ -324,6 +408,7 @@ export async function listTopics(
     sort?: TopicSortMode;
     tabSlug?: string;
     nodeSlug?: string;
+    merchantPublicIdOrSlug?: string;
     tradeKind?: TradeKind;
     tradeStatus?: TradeStatus;
     excludeTopicIds?: number[];
@@ -341,6 +426,14 @@ export async function listTopics(
   const pageSize = Math.min(50, Math.max(1, options.pageSize ?? 25));
 
   const conditions = [eq(topics.status, "active")];
+  if (options.merchantPublicIdOrSlug) {
+    try {
+      const m = await getMerchantByPublicIdOrSlug(db, options.merchantPublicIdOrSlug);
+      conditions.push(eq(topics.authorPartyType, "merchant"), eq(topics.merchantId, m.id));
+    } catch {
+      return { items: [], page, pageSize, hasMore: false };
+    }
+  }
   if (options.excludeTopicIds && options.excludeTopicIds.length > 0) {
     conditions.push(notInArray(topics.id, options.excludeTopicIds));
   }
@@ -400,9 +493,12 @@ export async function listTopics(
   }
 
   const tradeIds = pageRows.filter((r) => r.topicType === "trade").map((r) => r.id);
+  const merchantIds = pageRows
+    .map((r) => r.merchantId)
+    .filter((id): id is number => typeof id === "number" && id > 0);
 
-  // 受控批量查询：仅 2–3 次 IN 查询即可组装全页 Node、作者与交易摘要，严格消除 N+1
-  const [nodesList, authorMap, tradeMap] = await Promise.all([
+  // 受控批量查询：仅 2–4 次 IN 查询即可组装全页 Node、作者、商家与交易摘要，严格消除 N+1
+  const [nodesList, authorMap, tradeMap, merchantMap] = await Promise.all([
     listNodesByIds(
       db,
       pageRows.map((r) => r.nodeId)
@@ -414,11 +510,14 @@ export async function listTopics(
     tradeIds.length > 0
       ? getTradeSummaryMapByTopicIds(db, tradeIds)
       : Promise.resolve(new Map<number, PublicTradeSummary>()),
+    listPublicMerchantsByIds(db, merchantIds),
   ]);
   const nodeMap = new Map(nodesList.map((n) => [n.id, n]));
 
   return {
-    items: pageRows.map((row) => toTopicListItem(row, nodeMap, authorMap, tradeMap)),
+    items: pageRows.map((row) =>
+      toTopicListItem(row, nodeMap, authorMap, tradeMap, merchantMap)
+    ),
     page,
     pageSize,
     hasMore,
@@ -447,7 +546,10 @@ export async function listPublicTopicsByIds(
   }
 
   const tradeIds = rows.filter((r) => r.topicType === "trade").map((r) => r.id);
-  const [nodesList, authorMap, tradeMap] = await Promise.all([
+  const merchantIds = rows
+    .map((r) => r.merchantId)
+    .filter((id): id is number => typeof id === "number" && id > 0);
+  const [nodesList, authorMap, tradeMap, merchantMap] = await Promise.all([
     listNodesByIds(
       db,
       rows.map((r) => r.nodeId)
@@ -459,6 +561,7 @@ export async function listPublicTopicsByIds(
     tradeIds.length > 0
       ? getTradeSummaryMapByTopicIds(db, tradeIds)
       : Promise.resolve(new Map<number, PublicTradeSummary>()),
+    listPublicMerchantsByIds(db, merchantIds),
   ]);
   const nodeMap = new Map(nodesList.map((n) => [n.id, n]));
   const rowMap = new Map(rows.map((r) => [r.id, r]));
@@ -467,7 +570,7 @@ export async function listPublicTopicsByIds(
   for (const id of uniqueIds) {
     const row = rowMap.get(id);
     if (row) {
-      ordered.push(toTopicListItem(row, nodeMap, authorMap, tradeMap));
+      ordered.push(toTopicListItem(row, nodeMap, authorMap, tradeMap, merchantMap));
     }
   }
   return ordered;
@@ -506,7 +609,7 @@ export async function getPublicTopicByPublicId(
     }
   }
 
-  const [nodesList, authorMap, appendsMap, tradeDetail] = await Promise.all([
+  const [nodesList, authorMap, appendsMap, tradeDetail, merchantMap] = await Promise.all([
     listNodesByIds(db, [row.nodeId]),
     getPublicAuthorsByIds(db, [row.authorAccountId]),
     row.status === "active"
@@ -515,9 +618,10 @@ export async function getPublicTopicByPublicId(
     row.status === "active" && row.topicType === "trade"
       ? getTradeDetailForTopic(db, row.id, viewer)
       : Promise.resolve(null),
+    row.merchantId ? listPublicMerchantsByIds(db, [row.merchantId]) : Promise.resolve(new Map()),
   ]);
   const nodeMap = new Map(nodesList.map((n) => [n.id, n]));
-  const baseItem = toTopicListItem(row, nodeMap, authorMap);
+  const baseItem = toTopicListItem(row, nodeMap, authorMap, undefined, merchantMap);
 
   if (row.status === "withdrawn") {
     return {
