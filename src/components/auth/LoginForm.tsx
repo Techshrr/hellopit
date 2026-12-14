@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { zhCN } from "@/shared/copy/zh-CN";
 
-export function LoginForm() {
+interface LoginFormProps {
+  systemInitialized?: boolean;
+}
+
+export function LoginForm({ systemInitialized = true }: LoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,6 +48,15 @@ export function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {!systemInitialized ? (
+        <div className="rounded border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+          系统尚未创建首位 Super Admin，
+          <Link href="/setup" className="ml-1 font-medium underline">
+            前往初始化向导 (/setup)
+          </Link>
+        </div>
+      ) : null}
+
       {error ? (
         <div
           role="alert"
@@ -55,18 +68,22 @@ export function LoginForm() {
 
       <div>
         <label htmlFor="login-email" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-          {zhCN.auth.emailLabel}
+          邮箱地址（管理员可使用用户名）
         </label>
         <input
           id="login-email"
           name="email"
-          type="email"
+          type="text"
           required
-          autoComplete="email"
+          autoComplete="username"
+          placeholder="member@example.com 或管理员用户名"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className="mt-1 w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
         />
+        <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+          普通账户须使用受中央白名单允许的邮箱登录；管理员用户名通道仅开放给已授权的 Admin 角色。
+        </p>
       </div>
 
       <div>
@@ -102,12 +119,12 @@ export function LoginForm() {
         </a>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-neutral-600 dark:text-neutral-400">
+      <div className="flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
         <Link href="/reset-password" className="hover:underline">
-          {zhCN.auth.forgotPasswordLink}
+          忘记密码？
         </Link>
         <Link href="/register" className="hover:underline">
-          {zhCN.auth.goToRegister}
+          还没有账号？去注册
         </Link>
       </div>
     </form>

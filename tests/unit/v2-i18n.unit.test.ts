@@ -21,7 +21,7 @@ describe("V2-T02 centralized i18n engine & fallback guards", () => {
     expect(t("zh-CN", "auth.logoutButton")).toBe("退出登录");
 
     // "sidebar.hotTopicsEmpty" 在 en 中特意省略以验证缺失唯一回退 zh-CN
-    expect(t("en", "sidebar.hotTopicsEmpty")).toBe("Topic 讨论流将在核心讨论切片上线后展示");
+    expect(t("en", "sidebar.hotTopicsEmpty")).toBe("暂无热议主题，欢迎发布首个讨论");
     expect(t("en", "sidebar.hotTopicsEmpty")).not.toContain("sidebar.hotTopicsEmpty");
     expect(t(undefined, "nav.allTabs")).toBe("全部");
   });

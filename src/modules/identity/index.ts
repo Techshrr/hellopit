@@ -5,6 +5,7 @@ export { getIdentityDeps } from "./runtime";
 export {
   addEmailDomainAllowlistEntry,
   assertEmailDomainAllowed,
+  batchAddEmailDomainAllowlistEntries,
   bootstrapEmailDomainAllowlist,
   evaluateEmailDomainAllowance,
   invalidateEmailAllowlistCache,
@@ -18,6 +19,7 @@ export {
   type EmailAllowlistDeps,
   type EmailAllowlistRule,
   type EmailAllowanceDecision,
+  type ListEmailAllowlistOptions,
 } from "./email-allowlist-service";
 export {
   createInviteCode,
@@ -107,3 +109,11 @@ export {
   type TrustEvaluationAccountItem,
 } from "./trust-level-service";
 export { isValidUsername, USERNAME_REGEX } from "./validators";
+export {
+  completeInitialAdminSetup,
+  getSystemInitializationStatus,
+  issueSetupBootstrapToken,
+  type CompleteInitialSetupInput,
+  type IssuedSetupTokenResult,
+  type SystemInitializationStatus,
+} from "./setup-service";

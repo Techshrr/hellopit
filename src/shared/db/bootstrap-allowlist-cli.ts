@@ -31,10 +31,17 @@ async function main(): Promise<void> {
 
   if (domains.length === 0 || !actorLabel || !reason) {
     console.error(
-      "Usage: pnpm db:bootstrap-allowlist --domains \"example.com,corp.example\" --actor \"ops-user\" --reason \"ticket-id\""
+      "EMERGENCY RECOVERY TOOL ONLY (常规安装请在系统安装后由首位管理员登录 /admin 后台配置白名单)\n" +
+        "Usage: pnpm db:bootstrap-allowlist --domains \"example.com,corp.example\" --actor \"ops-user\" --reason \"incident-id\""
     );
     process.exit(1);
   }
+
+  logger.warn("Executing emergency email domain allowlist recovery CLI", {
+    actorLabel,
+    reason,
+    domainCount: domains.length,
+  });
 
   const pool = createPool();
   const db = createDatabase(pool);

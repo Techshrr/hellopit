@@ -34,6 +34,7 @@ import {
 import {
   assertValidPassword,
   assertValidUsername,
+  isValidUsername,
   normalizeAndValidateEmail,
 } from "./validators";
 import { isUsernameReserved } from "./username-guard";
@@ -310,39 +311,101 @@ export async function loginWithPassword(
     throw new IdentityError("RATE_LIMITED", 429, "登录尝试过于频繁，请稍后再试");
   }
 
-  const emailLower = normalizeAndValidateEmail(input.email).emailLower;
-  await assertEmailDomainAllowed(deps, emailLower, { expectEmailAddress: true });
-  if (!input.password) {
-    throw new IdentityError("INVALID_CREDENTIALS", 401, "邮箱或密码错误");
+  const trimmedIdentifier = input.email.trim();
+  if (!trimmedIdentifier || !input.password) {
+    throw new IdentityError("INVALID_CREDENTIALS", 401, "账号或密码错误");
   }
 
-  const emailLimit = await consumeRateLimit(deps.redis, `auth:login:email:${emailLower}`, {
-    limit: 10,
-    windowSeconds: 300,
-  });
-  if (!emailLimit.allowed) {
-    throw new IdentityError("RATE_LIMITED", 429, "登录尝试过于频繁，请稍后再试");
+  let account:
+    | {
+        id: number;
+        publicId: string;
+        username: string;
+        passwordHash: string | null;
+        emailVerifiedAt: Date | null;
+        role: string;
+        trustLevel: number;
+        manualTrustLevelOverride: number | null;
+        status: string;
+        bannedUntil: Date | null;
+        deletedAt: Date | null;
+      }
+    | undefined;
+
+  if (trimmedIdentifier.includes("@")) {
+    const emailLower = normalizeAndValidateEmail(trimmedIdentifier).emailLower;
+    await assertEmailDomainAllowed(deps, emailLower, { expectEmailAddress: true });
+
+    const emailLimit = await consumeRateLimit(deps.redis, `auth:login:email:${emailLower}`, {
+      limit: 10,
+      windowSeconds: 300,
+    });
+    if (!emailLimit.allowed) {
+      throw new IdentityError("RATE_LIMITED", 429, "登录尝试过于频繁，请稍后再试");
+    }
+
+    const rows = await deps.db
+      .select({
+        id: accounts.id,
+        publicId: accounts.publicId,
+        username: accounts.username,
+        passwordHash: accounts.passwordHash,
+        emailVerifiedAt: accounts.emailVerifiedAt,
+        role: accounts.role,
+        trustLevel: accounts.trustLevel,
+        manualTrustLevelOverride: accounts.manualTrustLevelOverride,
+        status: accounts.status,
+        bannedUntil: accounts.bannedUntil,
+        deletedAt: accounts.deletedAt,
+      })
+      .from(accounts)
+      .where(and(eq(accounts.emailLower, emailLower), isNull(accounts.deletedAt)))
+      .limit(1);
+
+    account = rows[0];
+  } else {
+    // 管理员本地用户名登录通道：仅允许已存在的活跃 Admin 角色通过用户名+密码进入后台完成白名单/初始化配置；
+    // 严禁任何普通 Member 或 Moderator 通过用户名绕过中央邮箱域名白名单，且统一返回相同 401 防枚举。
+    const usernameLower = trimmedIdentifier.toLowerCase();
+    const adminLoginLimit = await consumeRateLimit(
+      deps.redis,
+      `auth:login:admin_username:${usernameLower}`,
+      {
+        limit: 10,
+        windowSeconds: 300,
+      }
+    );
+    if (!adminLoginLimit.allowed) {
+      throw new IdentityError("RATE_LIMITED", 429, "登录尝试过于频繁，请稍后再试");
+    }
+
+    if (isValidUsername(trimmedIdentifier)) {
+      const rows = await deps.db
+        .select({
+          id: accounts.id,
+          publicId: accounts.publicId,
+          username: accounts.username,
+          passwordHash: accounts.passwordHash,
+          emailVerifiedAt: accounts.emailVerifiedAt,
+          role: accounts.role,
+          trustLevel: accounts.trustLevel,
+          manualTrustLevelOverride: accounts.manualTrustLevelOverride,
+          status: accounts.status,
+          bannedUntil: accounts.bannedUntil,
+          deletedAt: accounts.deletedAt,
+        })
+        .from(accounts)
+        .where(
+          and(
+            eq(accounts.usernameLower, usernameLower),
+            eq(accounts.role, "admin"),
+            isNull(accounts.deletedAt)
+          )
+        )
+        .limit(1);
+      account = rows[0];
+    }
   }
-
-  const rows = await deps.db
-    .select({
-      id: accounts.id,
-      publicId: accounts.publicId,
-      username: accounts.username,
-      passwordHash: accounts.passwordHash,
-      emailVerifiedAt: accounts.emailVerifiedAt,
-      role: accounts.role,
-      trustLevel: accounts.trustLevel,
-      manualTrustLevelOverride: accounts.manualTrustLevelOverride,
-      status: accounts.status,
-      bannedUntil: accounts.bannedUntil,
-      deletedAt: accounts.deletedAt,
-    })
-    .from(accounts)
-    .where(and(eq(accounts.emailLower, emailLower), isNull(accounts.deletedAt)))
-    .limit(1);
-
-  const account = rows[0];
   if (!account || !account.passwordHash) {
     await verifyPassword(input.password, DUMMY_PASSWORD_HASH).catch(() => false);
     throw new IdentityError("INVALID_CREDENTIALS", 401, "邮箱或密码错误");

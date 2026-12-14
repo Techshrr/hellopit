@@ -92,7 +92,7 @@ describe("V2-T02 真实 Next.js HTTP 无前缀多语种协商、缓存隔离与�
     const enHtml = await enRes.text();
     expect(enHtml).toContain('lang="en"');
     expect(enHtml).toContain("Join HelloPit");
-    expect(enHtml).toContain("Topic 讨论流将在核心讨论切片上线后展示");
+    expect(enHtml).toContain("暂无热议主题，欢迎发布首个讨论");
 
     // 4. 不应存在 /en/ 前缀路由
     const prefixRes = await fetch(`${server.baseUrl}/en/`);
@@ -187,7 +187,7 @@ describe("V2-T02 真实 Next.js HTTP 无前缀多语种协商、缓存隔离与�
     expect(html).toContain('lang="en"');
     expect(html).toContain("Verified Member · Trust Level TL0");
     expect(html).toContain("Nodes");
-    expect(html).toContain("Topic 讨论流将在核心讨论切片上线后展示");
+    expect(html).toContain("暂无热议主题，欢迎发布首个讨论");
 
     // GET /api/v1/auth/preferences 带有 private, no-store
     const getPref = await fetch(`${server.baseUrl}/api/v1/auth/preferences`, {

@@ -17,10 +17,10 @@ export const zhCN = {
   sidebar: {
     welcomeTitle: "加入 HelloPit",
     welcomeDesc: "高信噪比线性讨论与 TL3+ 轻量交易信息撮合。",
-    checkinPlaceholder: "每日签到将在互动模块上线后启用",
+    checkinPlaceholder: "登录后可每日签到并参与社区互动",
     nodesTitle: "Node 导航",
     hotTopicsTitle: "今日热议",
-    hotTopicsEmpty: "Topic 讨论流将在核心讨论切片上线后展示",
+    hotTopicsEmpty: "暂无热议主题，欢迎发布首个讨论",
   },
   taxonomy: {
     emptyTabs: "暂未配置公开 Tab 与 Node",

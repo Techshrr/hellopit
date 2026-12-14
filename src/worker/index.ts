@@ -20,6 +20,7 @@ import {
   processIdempotentWorkerJob,
   TRADE_AUTO_EXPIRE_JOB_NAME,
   TRUST_LEVEL_EVAL_JOB_NAME,
+  UPDATE_CHECK_JOB_NAME,
 } from "./jobs";
 
 export {
@@ -184,6 +185,11 @@ async function startWorker(): Promise<void> {
         TRADE_REVIEW_PUBLISH_JOB_NAME,
         { eventType: TRADE_REVIEW_PUBLISH_JOB_NAME },
         { jobId: `sched-review-publish-${getQuarterHourBucket(now)}` }
+      );
+      await queueClient.enqueue(
+        UPDATE_CHECK_JOB_NAME,
+        { eventType: UPDATE_CHECK_JOB_NAME },
+        { jobId: `sched-update-check-${getHourlyBucket(now)}` }
       );
     } catch (error) {
       logger.error("Periodic job scheduling failed", {

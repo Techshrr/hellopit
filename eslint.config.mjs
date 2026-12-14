@@ -13,6 +13,7 @@ const MODULES = [
   "merchant",
   "marketplace",
   "legal",
+  "updater",
 ];
 
 // 有向无环分层规则（DAG）：禁止下层模块反向同步导入上层模块，破环须走 shared/ports 或 Outbox 事件
@@ -38,9 +39,15 @@ const DISALLOWED_LAYER_DEPENDENCIES = {
     "marketplace",
     "legal",
   ],
-  legal: ["merchant", "marketplace", "discussion", "notification"],
-  merchant: ["discussion", "marketplace", "notification"],
-  discussion: ["marketplace"],
+  legal: ["merchant", "marketplace", "discussion", "notification", "updater"],
+  merchant: ["discussion", "marketplace", "notification", "updater"],
+  discussion: ["marketplace", "updater"],
+  engagement: ["updater"],
+  notification: ["updater"],
+  moderation: ["updater"],
+  media: ["updater"],
+  search: ["updater"],
+  marketplace: ["updater"],
 };
 
 function createModuleBoundaryRules() {
@@ -80,7 +87,7 @@ function createModuleBoundaryRules() {
 }
 
 const appBoundaryRules = {
-  files: ["src/app/**/*.ts", "src/app/**/*.tsx", "src/worker/**/*.ts"],
+  files: ["src/app/**/*.ts", "src/app/**/*.tsx", "src/worker/**/*.ts", "src/updater/**/*.ts"],
   rules: {
     "no-restricted-imports": [
       "error",

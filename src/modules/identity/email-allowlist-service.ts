@@ -1,6 +1,6 @@
 import net from "node:net";
 import { domainToASCII } from "node:url";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, sql } from "drizzle-orm";
 import type Redis from "ioredis";
 import { systemClock, type Clock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
@@ -31,8 +31,16 @@ export interface EmailAllowlistRule {
   isEnabled: boolean;
   allowSubdomains: boolean;
   note: string;
+  createdByUsername: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ListEmailAllowlistOptions {
+  q?: string;
+  status?: "all" | "enabled" | "disabled";
+  auditLimit?: number;
+  entryLimit?: number;
 }
 
 export interface EmailAllowlistAuditItem {
@@ -318,22 +326,60 @@ export async function assertEmailDomainAllowed(
 
 export async function listEmailDomainAllowlist(
   db: Database,
-  auditLimit: number = 30
+  limitOrOptions: number | ListEmailAllowlistOptions = 30
 ): Promise<{
   entries: EmailAllowlistRule[];
   audits: EmailAllowlistAuditItem[];
+  totalEnabledCount: number;
 }> {
-  const [entryRows, auditRows] = await Promise.all([
+  const opts: ListEmailAllowlistOptions =
+    typeof limitOrOptions === "number" ? { auditLimit: limitOrOptions } : limitOrOptions;
+  const auditLimit = Math.max(1, Math.min(100, opts.auditLimit ?? 30));
+  const entryLimit = Math.max(1, Math.min(200, opts.entryLimit ?? 200));
+  const queryText = opts.q?.trim().toLowerCase() ?? "";
+
+  const conditions = [];
+  if (queryText) {
+    conditions.push(ilike(emailDomainAllowlist.normalizedDomain, `%${queryText}%`));
+  }
+  if (opts.status === "enabled") {
+    conditions.push(eq(emailDomainAllowlist.isEnabled, true));
+  } else if (opts.status === "disabled") {
+    conditions.push(eq(emailDomainAllowlist.isEnabled, false));
+  }
+
+  const [entryRows, auditRows, enabledCntRows] = await Promise.all([
     db
       .select()
       .from(emailDomainAllowlist)
-      .orderBy(emailDomainAllowlist.normalizedDomain),
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(emailDomainAllowlist.normalizedDomain)
+      .limit(entryLimit),
     db
       .select()
       .from(emailDomainAllowlistAudits)
+      .where(queryText ? ilike(emailDomainAllowlistAudits.normalizedDomain, `%${queryText}%`) : undefined)
       .orderBy(desc(emailDomainAllowlistAudits.createdAt), desc(emailDomainAllowlistAudits.id))
-      .limit(Math.max(1, Math.min(100, auditLimit))),
+      .limit(auditLimit),
+    db
+      .select({ cnt: sql<number>`count(*)::int` })
+      .from(emailDomainAllowlist)
+      .where(eq(emailDomainAllowlist.isEnabled, true)),
   ]);
+
+  const creatorIds = Array.from(
+    new Set(entryRows.map((r) => r.createdByAccountId).filter((v): v is number => typeof v === "number"))
+  );
+  const creatorMap = new Map<number, string>();
+  if (creatorIds.length > 0) {
+    const creatorRows = await db
+      .select({ id: accounts.id, username: accounts.username })
+      .from(accounts)
+      .where(inArray(accounts.id, creatorIds));
+    for (const row of creatorRows) {
+      creatorMap.set(row.id, row.username);
+    }
+  }
 
   return {
     entries: entryRows.map((r) => ({
@@ -342,6 +388,7 @@ export async function listEmailDomainAllowlist(
       isEnabled: r.isEnabled,
       allowSubdomains: r.allowSubdomains,
       note: r.note,
+      createdByUsername: r.createdByAccountId ? (creatorMap.get(r.createdByAccountId) ?? null) : null,
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
     })),
@@ -356,6 +403,7 @@ export async function listEmailDomainAllowlist(
       reason: a.reason,
       createdAt: a.createdAt.toISOString(),
     })),
+    totalEnabledCount: enabledCntRows[0]?.cnt ?? 0,
   };
 }
 
@@ -563,8 +611,133 @@ export async function addEmailDomainAllowlistEntry(
     isEnabled: row.isEnabled,
     allowSubdomains: row.allowSubdomains,
     note: row.note,
+    createdByUsername: input.actorUsername,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+/**
+ * 批量新增 / 启用邮箱域名白名单（单批最多 100 条，事务内逐条标准化、去重并写入不可篡改审计）。
+ */
+export async function batchAddEmailDomainAllowlistEntries(
+  deps: EmailAllowlistDeps,
+  input: {
+    actorAccountId: number;
+    actorUsername: string;
+    domains: string[];
+    allowSubdomains?: boolean;
+    note?: string;
+    reason: string;
+  }
+): Promise<{ entries: EmailAllowlistRule[]; skippedCount: number }> {
+  const reason = input.reason.trim();
+  if (reason.length < 2 || reason.length > 500) {
+    throw new IdentityError("INVALID_REASON", 400, "修改白名单必须填写 2–500 字符的原因");
+  }
+  if (input.domains.length === 0 || input.domains.length > 100) {
+    throw new IdentityError("INVALID_DOMAIN_LIST", 400, "批量添加一次允许 1–100 个域名");
+  }
+
+  const seen = new Set<string>();
+  const uniqueDomains: string[] = [];
+  let skippedCount = 0;
+  for (const raw of input.domains) {
+    const parsed = normalizeEmailDomainForAllowlist(raw, { expectEmailAddress: false });
+    if (!parsed) {
+      throw new IdentityError("INVALID_EMAIL_DOMAIN", 400, `无效的邮箱域名格式: ${raw}`);
+    }
+    if (seen.has(parsed.normalizedDomain)) {
+      skippedCount += 1;
+      continue;
+    }
+    seen.add(parsed.normalizedDomain);
+    uniqueDomains.push(parsed.normalizedDomain);
+  }
+
+  const now = (deps.clock ?? systemClock).now();
+  const allowSubdomains = Boolean(input.allowSubdomains);
+  const note = (input.note ?? "").trim().slice(0, 240);
+
+  const savedRows = await deps.db.transaction(async (tx) => {
+    const result: Array<typeof emailDomainAllowlist.$inferSelect> = [];
+    for (const domain of uniqueDomains) {
+      const existing = await tx
+        .select()
+        .from(emailDomainAllowlist)
+        .where(eq(emailDomainAllowlist.normalizedDomain, domain))
+        .for("update")
+        .limit(1);
+
+      const prev = existing[0] ?? null;
+      let saved: typeof emailDomainAllowlist.$inferSelect;
+      if (prev) {
+        const updated = await tx
+          .update(emailDomainAllowlist)
+          .set({
+            isEnabled: true,
+            allowSubdomains,
+            note: note || prev.note,
+            updatedAt: now,
+          })
+          .where(eq(emailDomainAllowlist.id, prev.id))
+          .returning();
+        saved = updated[0]!;
+      } else {
+        const inserted = await tx
+          .insert(emailDomainAllowlist)
+          .values({
+            normalizedDomain: domain,
+            isEnabled: true,
+            allowSubdomains,
+            note,
+            createdByAccountId: input.actorAccountId,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning();
+        saved = inserted[0]!;
+      }
+      result.push(saved);
+
+      await withPublicIdCollisionRetry(async (publicId) => {
+        await tx.insert(emailDomainAllowlistAudits).values({
+          publicId,
+          action: prev ? "batch_enable" : "batch_add",
+          normalizedDomain: domain,
+          actorAccountId: input.actorAccountId,
+          actorLabel: input.actorUsername,
+          source: "admin_api",
+          beforeState: prev
+            ? { isEnabled: prev.isEnabled, allowSubdomains: prev.allowSubdomains, note: prev.note }
+            : null,
+          afterState: {
+            isEnabled: saved.isEnabled,
+            allowSubdomains: saved.allowSubdomains,
+            note: saved.note,
+          },
+          reason,
+          createdAt: now,
+        });
+      });
+    }
+    return result;
+  });
+
+  await invalidateEmailAllowlistCache(deps);
+
+  return {
+    entries: savedRows.map((row) => ({
+      id: row.id,
+      normalizedDomain: row.normalizedDomain,
+      isEnabled: row.isEnabled,
+      allowSubdomains: row.allowSubdomains,
+      note: row.note,
+      createdByUsername: input.actorUsername,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    })),
+    skippedCount,
   };
 }
 
@@ -618,13 +791,14 @@ export async function removeEmailDomainAllowlistEntry(
       );
     }
 
-    // 检查移除后操作者自身或全站所有活跃 Admin 是否均失去可用域名
+    // 检查移除后所有依赖外域邮箱的活跃 Admin（排除本地用户名引导管理员）是否仍保有至少 1 个可用邮箱域名
     const activeAdmins = await tx
       .select({ id: accounts.id, emailLower: accounts.emailLower })
       .from(accounts)
       .where(
         and(
           eq(accounts.role, "admin"),
+          eq(accounts.isBootstrapAdmin, false),
           eq(accounts.status, "active"),
           isNull(accounts.deletedAt),
           sql`${accounts.emailVerifiedAt} IS NOT NULL`

@@ -20,7 +20,7 @@ const updateSchema = z.object({
   productUpdatesEnabled: z.boolean().optional(),
   disableAllOptional: z.boolean().optional(),
   mandatory: z.boolean().optional(),
-  categories: z.array(z.string()).optional(),
+  categories: z.array(z.string().max(64)).max(20).optional(),
 });
 
 function handleNotificationRouteError(error: unknown) {

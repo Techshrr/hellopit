@@ -14,3 +14,4 @@ export * from "../../modules/search/schema";
 export * from "../../modules/merchant/schema";
 export * from "../../modules/marketplace/schema";
 export * from "../../modules/legal/schema";
+export * from "../../modules/updater/schema";

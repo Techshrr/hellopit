@@ -239,6 +239,13 @@
       "when": 1797260113175,
       "tag": "0033_v2_t16_trade_reviews_reputation",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797269786714,
+      "tag": "0034_rc_setup_and_update_center",
+      "breakpoints": true
     }
   ]
 }

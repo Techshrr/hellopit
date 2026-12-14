@@ -44,7 +44,7 @@ export const v1DefaultConfigSchema = z.object({
   appendMaxCount: z.number().int().positive(),
   appendMaxLength: z.number().int().positive(),
   tradeAutoExpireDays: z.number().int().positive(),
-  tradeSupportedCurrencies: z.array(z.enum(TRADE_CURRENCIES)).min(1),
+  tradeSupportedCurrencies: z.array(z.enum(TRADE_CURRENCIES)).min(1).max(20),
   tradeAllowNegotiable: z.boolean(),
 });
 

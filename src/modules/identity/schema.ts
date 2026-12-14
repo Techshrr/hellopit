@@ -25,6 +25,7 @@ export const accounts = pgTable(
     passwordHash: text("password_hash"),
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     role: varchar("role", { length: 16 }).notNull().default("member"),
+    isBootstrapAdmin: boolean("is_bootstrap_admin").notNull().default(false),
     locale: varchar("locale", { length: 16 }).notNull().default("zh-CN"),
     timeZone: varchar("time_zone", { length: 64 }).notNull().default("UTC"),
     residenceCountryCode: varchar("residence_country_code", { length: 2 }),
@@ -193,6 +194,23 @@ export const emailDomainAllowlistAudits = pgTable(
   ]
 );
 
+export const setupBootstrapTokens = pgTable(
+  "setup_bootstrap_tokens",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+    issuedBy: varchar("issued_by", { length: 128 }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    consumedByAccountId: integer("consumed_by_account_id").references(() => accounts.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("setup_bootstrap_tokens_expires_idx").on(table.expiresAt)]
+);
+
 export type AccountRow = typeof accounts.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 export type AuthTokenRow = typeof authTokens.$inferSelect;
@@ -201,3 +219,4 @@ export type UsernameAliasRow = typeof usernameAliases.$inferSelect;
 export type InviteCodeRow = typeof inviteCodes.$inferSelect;
 export type EmailDomainAllowlistRow = typeof emailDomainAllowlist.$inferSelect;
 export type EmailDomainAllowlistAuditRow = typeof emailDomainAllowlistAudits.$inferSelect;
+export type SetupBootstrapTokenRow = typeof setupBootstrapTokens.$inferSelect;

@@ -13,6 +13,8 @@ import { getEnv } from "@/shared/env";
 import { jsonNoStore } from "@/shared/security";
 import { handleModerationRouteError } from "../../_lib";
 
+export const dynamic = "force-dynamic";
+
 const updateOrResolveSchema = z.union([
   z.object({
     action: z.enum(["under_review", "needs_info"]),

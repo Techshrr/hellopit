@@ -115,6 +115,14 @@ const envSchema = z.object({
   TRADE_PROGRESS_RATE_LIMIT_PER_HOUR: z.coerce.number().int().positive().max(200).default(10),
   TRADE_REVIEW_WINDOW_DAYS: z.coerce.number().int().positive().max(365).default(14),
   TRADE_REVIEW_REPEAT_WINDOW_DAYS: z.coerce.number().int().positive().max(365).default(30),
+
+  // RC 在线更新中心只读配置（绝对禁止在此注入私钥或公式口令）
+  UPDATE_MANIFEST_URL: z.string().url().optional(),
+  UPDATE_TRUSTED_KEY_ID: z.string().trim().min(1).default("official-ed25519-v1"),
+  UPDATE_TRUSTED_PUBLIC_KEY_PEM: z.string().optional(),
+  UPDATE_MIN_DISK_FREE_MB: z.coerce.number().int().positive().max(102400).default(512),
+  UPDATE_BACKUP_DIR: z.string().trim().min(1).default("/tmp/hellopit-backups"),
+  UPDATE_ARTIFACTS_DIR: z.string().trim().min(1).default("/tmp/hellopit-updates"),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
@@ -134,4 +142,17 @@ export function getEnv(): AppEnv {
 
 export function resetEnvCache(): void {
   cachedEnv = null;
+}
+
+export const DEV_DEFAULT_HMAC_KEY_V1 = "hellopit-dev-merchant-hmac-key-v1-do-not-use-in-prod";
+export const DEV_DEFAULT_EVIDENCE_KEY = "hellopit-dev-evidence-aes256-key-do-not-use-in-prod";
+
+/**
+ * 检查关键加密/去重密钥是否已脱离源码默认占位值（部署门禁与 `/api/health` 诊断共用）。
+ */
+export function areProductionSecretsHardened(env: AppEnv = getEnv()): boolean {
+  return (
+    env.MERCHANT_IDENTITY_HMAC_KEY_V1 !== DEV_DEFAULT_HMAC_KEY_V1 &&
+    env.MERCHANT_EVIDENCE_ENCRYPTION_KEY !== DEV_DEFAULT_EVIDENCE_KEY
+  );
 }

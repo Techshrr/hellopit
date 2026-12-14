@@ -224,6 +224,7 @@ export async function authenticateSessionToken(
       username: accounts.username,
       emailLower: accounts.emailLower,
       role: accounts.role,
+      isBootstrapAdmin: accounts.isBootstrapAdmin,
       locale: accounts.locale,
       timeZone: accounts.timeZone,
       trustLevel: accounts.trustLevel,
@@ -243,13 +244,16 @@ export async function authenticateSessionToken(
     return null;
   }
 
-  const emailDomainAllowed = account.emailLower
-    ? await isEmailDomainAllowed(
-        { db: deps.db, redis: deps.redis, clock: deps.clock },
-        account.emailLower,
-        { expectEmailAddress: true }
-      )
-    : false;
+  const isLocalBootstrapAdmin = account.isBootstrapAdmin && account.role === "admin";
+  const emailDomainAllowed = isLocalBootstrapAdmin
+    ? true
+    : account.emailLower
+      ? await isEmailDomainAllowed(
+          { db: deps.db, redis: deps.redis, clock: deps.clock },
+          account.emailLower,
+          { expectEmailAddress: true }
+        )
+      : false;
 
   return {
     accountId: account.id,

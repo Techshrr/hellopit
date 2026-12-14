@@ -267,7 +267,37 @@ describe("V2-T03 真实 Next.js HTTP 全站中央邮箱白名单、OAuth 与存�
     });
     expect(nonAdminRes.status).toBe(403);
 
-    // 3. Admin 通过 HTTP API 新增 t03temp.example 域名
+    // 3. Admin 未重验证前 POST 白名单同样被拒 403 REAUTH_REQUIRED，完成密码重验证后才允许新增域名
+    const addBlockedRes = await fetch(`${server.baseUrl}/api/v1/admin/email-allowlist`, {
+      method: "POST",
+      headers: {
+        Origin: server.baseUrl,
+        Cookie: adminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        domain: "t03temp.example",
+        allowSubdomains: false,
+        note: "临时测试合作域",
+        reason: "V2-T03 HTTP integration test",
+      }),
+    });
+    expect(addBlockedRes.status).toBe(403);
+    expect(((await addBlockedRes.json()) as { error: { code: string } }).error.code).toBe(
+      "REAUTH_REQUIRED"
+    );
+
+    const preAddReauth = await fetch(`${server.baseUrl}/api/v1/auth/reauthenticate`, {
+      method: "POST",
+      headers: {
+        Origin: server.baseUrl,
+        Cookie: adminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ currentPassword: "Password123!" }),
+    });
+    expect(preAddReauth.status).toBe(200);
+
     const addRes = await fetch(`${server.baseUrl}/api/v1/admin/email-allowlist`, {
       method: "POST",
       headers: {
@@ -315,7 +345,9 @@ describe("V2-T03 真实 Next.js HTTP 全站中央邮箱白名单、OAuth 与存�
       "10.63.1.3"
     );
 
-    // 5. 未重验证前移除白名单域名返回 403 REAUTH_REQUIRED，完成密码重验证后才允许执行 DELETE
+    // 5. 清除刚才的 reauth 状态后，验证移出白名单域名同样先返回 403 REAUTH_REQUIRED，完成重验证后才允许执行 DELETE
+    const reauthKeys = await redis.keys("*reauth*");
+    if (reauthKeys.length > 0) await redis.del(...reauthKeys);
     const delBlockedRes = await fetch(`${server.baseUrl}/api/v1/admin/email-allowlist/t03temp.example`, {
       method: "DELETE",
       headers: {

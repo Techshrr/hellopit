@@ -80,6 +80,10 @@ export function AdminConsoleClient({
     initialEmailAllowlist?.audits ?? []
   );
   const [allowlistDomainInput, setAllowlistDomainInput] = useState("");
+  const [allowlistBatchInput, setAllowlistBatchInput] = useState("");
+  const [allowlistBatchMode, setAllowlistBatchMode] = useState(false);
+  const [allowlistSearchQuery, setAllowlistSearchQuery] = useState("");
+  const [allowlistStatusFilter, setAllowlistStatusFilter] = useState<"all" | "enabled" | "disabled">("all");
   const [allowlistSubdomains, setAllowlistSubdomains] = useState(false);
   const [allowlistNote, setAllowlistNote] = useState("");
   const [allowlistReason, setAllowlistReason] = useState("");
@@ -1080,35 +1084,74 @@ export function AdminConsoleClient({
         </form>
       </section>
 
-      <section className="space-y-3 rounded border border-neutral-200 p-3 dark:border-neutral-800">
-        <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-          6. 中央邮箱域名白名单（Default Deny）
-        </h2>
+      <section
+        id="admin-email-allowlist"
+        className="space-y-3 rounded border border-neutral-200 p-3 dark:border-neutral-800"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+              6. 中央邮箱域名白名单管理（Default Deny）
+            </h2>
+            <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+              EMPTY_ALLOWLIST → DENY；新增或删除域名均要求完成高敏密码重验证并即时生效，禁止删空全站最后一条启用域名。
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAllowlistBatchMode((v) => !v)}
+            className="rounded border border-neutral-300 px-2.5 py-1 text-[11px] font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+          >
+            {allowlistBatchMode ? "切换单条添加" : "切换批量添加"}
+          </button>
+        </div>
+
         <form
           onSubmit={async (e) => {
             e.preventDefault();
             clearFeedback();
             setBusy(true);
             try {
+              const domainsPayload = allowlistBatchMode
+                ? allowlistBatchInput
+                    .split(/[\r\n,;\s]+/)
+                    .map((s) => s.trim())
+                    .filter(Boolean)
+                : null;
               const res = await fetch("/api/v1/admin/email-allowlist", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  domain: allowlistDomainInput,
-                  allowSubdomains: allowlistSubdomains,
-                  note: allowlistNote,
-                  reason: allowlistReason,
-                }),
+                body: JSON.stringify(
+                  domainsPayload
+                    ? {
+                        domains: domainsPayload,
+                        allowSubdomains: allowlistSubdomains,
+                        note: allowlistNote,
+                        reason: allowlistReason,
+                      }
+                    : {
+                        domain: allowlistDomainInput,
+                        allowSubdomains: allowlistSubdomains,
+                        note: allowlistNote,
+                        reason: allowlistReason,
+                      }
+                ),
               });
               const data = (await res.json().catch(() => ({}))) as {
                 entry?: EmailAllowlistRule;
+                entries?: EmailAllowlistRule[];
+                skippedCount?: number;
                 error?: { message?: string };
               };
-              if (!res.ok || !data.entry) {
-                setError(data.error?.message ?? "添加白名单域名失败");
+              if (!res.ok || (!data.entry && !data.entries)) {
+                setError(data.error?.message ?? "添加白名单域名失败（若提示重验证，请先完成上方密码重验证）");
                 return;
               }
-              const listRes = await fetch("/api/v1/admin/email-allowlist");
+              const qs = new URLSearchParams({
+                status: allowlistStatusFilter,
+                ...(allowlistSearchQuery.trim() ? { q: allowlistSearchQuery.trim() } : {}),
+              });
+              const listRes = await fetch(`/api/v1/admin/email-allowlist?${qs.toString()}`);
               if (listRes.ok) {
                 const listData = (await listRes.json()) as {
                   entries: EmailAllowlistRule[];
@@ -1118,9 +1161,14 @@ export function AdminConsoleClient({
                 setAllowlistAudits(listData.audits);
               }
               setAllowlistDomainInput("");
+              setAllowlistBatchInput("");
               setAllowlistNote("");
               setAllowlistReason("");
-              setNotice(`已启用允许域名：${data.entry.normalizedDomain}`);
+              setNotice(
+                data.entries
+                  ? `已批量启用 ${data.entries.length} 个域名${data.skippedCount ? `（去重跳过 ${data.skippedCount} 条）` : ""}`
+                  : `已启用允许域名：${data.entry!.normalizedDomain}`
+              );
               router.refresh();
             } finally {
               setBusy(false);
@@ -1128,14 +1176,25 @@ export function AdminConsoleClient({
           }}
           className="grid grid-cols-1 gap-2 sm:grid-cols-2"
         >
-          <input
-            type="text"
-            required
-            placeholder="允许域名（例如 example.com）"
-            value={allowlistDomainInput}
-            onChange={(e) => setAllowlistDomainInput(e.target.value)}
-            className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-          />
+          {allowlistBatchMode ? (
+            <textarea
+              rows={3}
+              required
+              placeholder="批量输入多个允许域名（每行或逗号分隔，最多 100 条），例如：&#10;example.com&#10;corp.example.org"
+              value={allowlistBatchInput}
+              onChange={(e) => setAllowlistBatchInput(e.target.value)}
+              className="rounded border border-neutral-300 px-2 py-1 font-mono sm:col-span-2 dark:border-neutral-700 dark:bg-neutral-800"
+            />
+          ) : (
+            <input
+              type="text"
+              required
+              placeholder="允许域名（例如 example.com）"
+              value={allowlistDomainInput}
+              onChange={(e) => setAllowlistDomainInput(e.target.value)}
+              className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+            />
+          )}
           <input
             type="text"
             required
@@ -1164,20 +1223,69 @@ export function AdminConsoleClient({
             disabled={busy}
             className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 sm:col-span-2 dark:bg-neutral-100 dark:text-neutral-900"
           >
-            新增 / 启用允许域名
+            {allowlistBatchMode ? "批量新增 / 启用允许域名" : "新增 / 启用允许域名"}
           </button>
         </form>
 
+        <div className="flex flex-wrap items-center gap-2 border-t border-neutral-100 pt-2 dark:border-neutral-800">
+          <input
+            type="search"
+            placeholder="按域名检索..."
+            value={allowlistSearchQuery}
+            onChange={(e) => setAllowlistSearchQuery(e.target.value)}
+            className="rounded border border-neutral-300 px-2 py-1 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+          />
+          <select
+            aria-label="白名单状态筛选"
+            value={allowlistStatusFilter}
+            onChange={(e) =>
+              setAllowlistStatusFilter(e.target.value as "all" | "enabled" | "disabled")
+            }
+            className="rounded border border-neutral-300 bg-white px-2 py-1 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+          >
+            <option value="all">全部状态</option>
+            <option value="enabled">仅已启用</option>
+            <option value="disabled">仅已移出</option>
+          </select>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const qs = new URLSearchParams({
+                  status: allowlistStatusFilter,
+                  ...(allowlistSearchQuery.trim() ? { q: allowlistSearchQuery.trim() } : {}),
+                });
+                const listRes = await fetch(`/api/v1/admin/email-allowlist?${qs.toString()}`);
+                if (listRes.ok) {
+                  const listData = (await listRes.json()) as {
+                    entries: EmailAllowlistRule[];
+                    audits: EmailAllowlistAuditItem[];
+                  };
+                  setAllowlistEntries(listData.entries);
+                  setAllowlistAudits(listData.audits);
+                }
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="rounded border border-neutral-300 px-2.5 py-1 text-xs hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+          >
+            搜索 / 刷新
+          </button>
+        </div>
+
         <div className="space-y-1">
           {allowlistEntries.length === 0 ? (
-            <p className="text-neutral-500">当前白名单为空（系统处于 EMPTY_ALLOWLIST → DENY 保护态）。</p>
+            <p className="text-neutral-500">当前无匹配的邮箱域名记录（若全站无启用记录则处于 EMPTY_ALLOWLIST → DENY 保护态）。</p>
           ) : (
             allowlistEntries.map((item) => (
               <div
                 key={item.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-100 px-2 py-1.5 dark:border-neutral-800"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono font-medium">{item.normalizedDomain}</span>
                   <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] dark:bg-neutral-800">
                     {item.isEnabled ? "已启用" : "已禁用"}
@@ -1187,6 +1295,9 @@ export function AdminConsoleClient({
                       含子域名
                     </span>
                   ) : null}
+                  <span className="text-[10px] text-neutral-500">
+                    操作人：{item.createdByUsername ?? "系统/CLI"} · 更新于 {item.updatedAt.slice(0, 16).replace("T", " ")} UTC
+                  </span>
                 </div>
                 {item.isEnabled ? (
                   <button
@@ -1222,7 +1333,7 @@ export function AdminConsoleClient({
                           setAllowlistEntries(listData.entries);
                           setAllowlistAudits(listData.audits);
                         }
-                        setNotice(`已移出允许域名：${item.normalizedDomain}`);
+                        setNotice(`已移出允许域名（已有该域未验证及队列邮件将被拦截）：${item.normalizedDomain}`);
                         router.refresh();
                       } finally {
                         setBusy(false);
@@ -1239,9 +1350,14 @@ export function AdminConsoleClient({
         </div>
 
         {allowlistAudits.length > 0 ? (
-          <div className="border-t border-neutral-100 pt-2 text-[11px] text-neutral-500 dark:border-neutral-800">
-            最近审计：{allowlistAudits[0]!.action} · {allowlistAudits[0]!.normalizedDomain} ·{" "}
-            {allowlistAudits[0]!.actorLabel}（{allowlistAudits[0]!.reason}）
+          <div className="space-y-1 border-t border-neutral-100 pt-2 text-[11px] text-neutral-500 dark:border-neutral-800">
+            <div className="font-medium text-neutral-700 dark:text-neutral-300">最近修改记录：</div>
+            {allowlistAudits.slice(0, 5).map((a) => (
+              <div key={a.publicId}>
+                {a.createdAt.slice(0, 16).replace("T", " ")} UTC · {a.action} ·{" "}
+                <span className="font-mono">{a.normalizedDomain}</span> · {a.actorLabel}（{a.reason}）
+              </div>
+            ))}
           </div>
         ) : null}
       </section>

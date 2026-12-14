@@ -17,7 +17,9 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm build
 RUN pnpm exec esbuild src/worker/index.ts --bundle --platform=node --format=cjs --external:pg-native --external:sharp --outfile=dist/worker.cjs \
+  && pnpm exec esbuild src/updater/index.ts --bundle --platform=node --format=cjs --external:pg-native --outfile=dist/updater.cjs \
   && pnpm exec esbuild src/shared/db/migrate-cli.ts --bundle --platform=node --format=cjs --external:pg-native --outfile=dist/migrate.cjs \
+  && pnpm exec esbuild src/shared/db/init-setup-token-cli.ts --bundle --platform=node --format=cjs --external:pg-native --outfile=dist/init-setup-token.cjs \
   && pnpm exec esbuild src/shared/db/bootstrap-allowlist-cli.ts --bundle --platform=node --format=cjs --external:pg-native --outfile=dist/bootstrap-allowlist.cjs
 
 FROM base AS runner

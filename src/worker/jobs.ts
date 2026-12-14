@@ -54,6 +54,10 @@ import {
   type ReplyCreatedNotificationPayload,
   type UpvoteNotificationPayload,
 } from "@/modules/notification";
+import {
+  checkForUpdates,
+  UPDATE_CHECK_JOB_NAME,
+} from "@/modules/updater";
 import { createMailAdapter, type MailAdapter } from "@/shared/adapters";
 import type { ObjectStorageAdapter } from "@/shared/adapters/object-storage";
 import type { Clock } from "@/shared/clock";
@@ -65,6 +69,7 @@ export const MEDIA_CLEANUP_JOB_NAME = "media.cleanup_orphans" as const;
 export const TRUST_LEVEL_EVAL_JOB_NAME = "engagement.evaluate_trust_levels" as const;
 export const HOT_SCORE_RECALC_JOB_NAME = "discussion.recalculate_hot_scores" as const;
 export const TRADE_AUTO_EXPIRE_JOB_NAME = "discussion.expire_trade_topics" as const;
+export { UPDATE_CHECK_JOB_NAME };
 export const NOTIFICATION_REPLY_CREATED_EVENT = "notification.reply_created" as const;
 export const NOTIFICATION_UPVOTE_RECEIVED_EVENT = "notification.upvote_received" as const;
 
@@ -142,6 +147,17 @@ export async function executeWorkerJobPayload(
       clock: overrides.clock,
       appUrl: overrides.appUrl,
     });
+  }
+
+  if (effectiveName === UPDATE_CHECK_JOB_NAME) {
+    return checkForUpdates(
+      {
+        db,
+        redis: overrides.redis,
+        clock: overrides.clock,
+      },
+      { trigger: "scheduled" }
+    );
   }
 
   if (

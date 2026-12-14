@@ -10,10 +10,15 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const loginSchema = z.object({
-  email: z.string().min(1, "请输入邮箱地址"),
-  password: z.string().min(1, "请输入密码"),
-});
+const loginSchema = z
+  .object({
+    email: z.string().max(254).optional(),
+    identifier: z.string().max(254).optional(),
+    password: z.string().min(1, "请输入密码").max(128),
+  })
+  .refine((v) => Boolean((v.identifier ?? v.email)?.trim()), {
+    message: "请输入邮箱地址或管理员用户名",
+  });
 
 export async function POST(request: Request) {
   const csrfError = enforceCsrf(request);
@@ -23,10 +28,11 @@ export async function POST(request: Request) {
   if ("response" in parsed) return parsed.response;
 
   const meta = extractRequestMeta(request);
+  const loginIdentifier = (parsed.data.identifier ?? parsed.data.email ?? "").trim();
 
   try {
     const result = await loginWithPassword(getIdentityDeps(), {
-      email: parsed.data.email,
+      email: loginIdentifier,
       password: parsed.data.password,
       remoteIp: meta.remoteIp,
       userAgent: meta.userAgent,

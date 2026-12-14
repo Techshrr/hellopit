@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { getIdentityDeps, getSystemInitializationStatus } from "@/modules/identity";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -14,7 +15,12 @@ export const metadata: Metadata = {
 
 export default async function LoginPage() {
   const db = getDb();
-  const [tabs, nodes] = await Promise.all([listActiveTabs(db), listActiveNodes(db)]);
+  const deps = getIdentityDeps();
+  const [tabs, nodes, initStatus] = await Promise.all([
+    listActiveTabs(db),
+    listActiveNodes(db),
+    getSystemInitializationStatus(deps.db, deps.clock),
+  ]);
 
   return (
     <SiteShell tabs={tabs} nodes={nodes}>
@@ -27,7 +33,7 @@ export default async function LoginPage() {
             {zhCN.auth.loginDesc}
           </p>
         </header>
-        <LoginForm />
+        <LoginForm systemInitialized={initStatus.initialized} />
       </section>
     </SiteShell>
   );
