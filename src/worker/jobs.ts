@@ -4,6 +4,7 @@ import {
   expireInactiveTradeTopics,
   listOwnDiscussionForPrivacyExport,
   recalculateActiveTopicHotScores,
+  TRADE_TOPIC_LEFT_ACTIVE_EVENT,
 } from "@/modules/discussion";
 import {
   getAccountCreditSummary,
@@ -14,11 +15,16 @@ import {
 } from "@/modules/engagement";
 import { getOwnPrivacyExportAccountSnapshot } from "@/modules/identity";
 import {
+  PRIVACY_EXPORT_JOB_NAME,
   completePrivacyExportJob,
   listMyPrivacyRequests,
   listPublicLegalDocuments,
-  PRIVACY_EXPORT_JOB_NAME,
 } from "@/modules/legal";
+import {
+  closePendingIntentsByTopic,
+  expirePendingTradeIntents,
+  TRADE_INTENT_EXPIRY_SCAN_JOB_NAME,
+} from "@/modules/marketplace";
 import { cleanupOrphanMediaAssets, getMediaDeps } from "@/modules/media";
 import {
   MERCHANT_EVIDENCE_PURGE_JOB_NAME,
@@ -95,6 +101,37 @@ export async function executeWorkerJobPayload(
     return expireInactiveTradeTopics(db, {
       now: overrides.clock?.now(),
     });
+  }
+
+  if (effectiveName === TRADE_INTENT_EXPIRY_SCAN_JOB_NAME) {
+    return expirePendingTradeIntents({
+      db,
+      clock: overrides.clock,
+      appUrl: overrides.appUrl,
+    });
+  }
+
+  if (
+    effectiveName === TRADE_TOPIC_LEFT_ACTIVE_EVENT &&
+    payload &&
+    typeof payload.topicId === "number" &&
+    typeof payload.topicPublicId === "string"
+  ) {
+    return closePendingIntentsByTopic(
+      {
+        db,
+        clock: overrides.clock,
+        appUrl: overrides.appUrl,
+      },
+      {
+        topicId: payload.topicId,
+        topicPublicId: payload.topicPublicId,
+        topicTitle: typeof payload.topicTitle === "string" ? payload.topicTitle : undefined,
+        toStatus: typeof payload.toStatus === "string" ? payload.toStatus : undefined,
+        reason:
+          typeof payload.reason === "string" ? payload.reason : "Topic left Active status",
+      }
+    );
   }
 
   if (effectiveName === MERCHANT_EXPIRING_SCAN_JOB_NAME) {

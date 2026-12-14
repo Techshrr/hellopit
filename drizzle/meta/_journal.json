@@ -204,6 +204,13 @@
       "when": 1797249117715,
       "tag": "0028_v2_t10_merchant_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797251759771,
+      "tag": "0029_v2_t12_trade_intents",
+      "breakpoints": true
     }
   ]
 }

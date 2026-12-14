@@ -1,18 +1,33 @@
 export { MarketplaceError } from "./errors";
-export const TRADE_INTENT_STATUSES = [
-  "Pending",
-  "Accepted",
-  "Declined",
-  "Withdrawn",
-  "Expired",
-  "ClosedByTopic",
-] as const;
-export const TRADE_TRANSACTION_STATUSES = [
-  "InProgress",
-  "CompletionPending",
-  "Completed",
-  "Cancelled",
-  "Expired",
-] as const;
-export type TradeIntentStatus = (typeof TRADE_INTENT_STATUSES)[number];
-export type TradeTransactionStatus = (typeof TRADE_TRANSACTION_STATUSES)[number];
+export {
+  acceptTradeIntent,
+  closePendingIntentsByTopic,
+  createTradeIntent,
+  declineTradeIntent,
+  expirePendingTradeIntents,
+  getTradeTransactionBasicByPublicId,
+  listMyTradeIntents,
+  listTopicTradeIntentsForViewer,
+  TRADE_INTENT_EXPIRY_SCAN_JOB_NAME,
+  TRADE_INTENT_STATUSES,
+  TRADE_TRANSACTION_STATUSES,
+  withdrawTradeIntent,
+  type AcceptTradeIntentResult,
+  type MarketplaceDeps,
+  type TradeIntentStatus,
+  type TradeIntentView,
+  type TradeTransactionStatus,
+} from "./intent-service";
+export { getMarketplaceDeps } from "./runtime";
+export {
+  assertActorAuthorizedForParty,
+  assertNoSelfTrade,
+  isSameTradeParty,
+  partyKey,
+  resolvePartyNotificationAccountIds,
+  resolveRequesterParty,
+  resolveTradePartyDisplayMap,
+  type TradePartyDisplay,
+  type TradePartyRef,
+  type TradePartyType,
+} from "./self-trade-guard";

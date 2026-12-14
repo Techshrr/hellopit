@@ -9,6 +9,7 @@ import { listNodesByIds } from "@/modules/taxonomy";
 import { systemClock } from "@/shared/clock";
 import { getValidatedV1Defaults } from "@/shared/config/v1-defaults";
 import type { Database } from "@/shared/db";
+import { enqueueOutboxEvent, type DbOrTx } from "@/shared/outbox";
 import { DiscussionError } from "./errors";
 import { replies, topics, tradeDetails, tradeStatusHistory } from "./schema";
 import { syncReplySearchIndex, syncTopicSearchIndex } from "./search-sync";
@@ -20,6 +21,23 @@ import {
   type TradeStatus,
   type VisibleTradeContactResult,
 } from "./trade-state-machine";
+
+export const TRADE_TOPIC_LEFT_ACTIVE_EVENT = "discussion.trade_topic.left_active.v1" as const;
+
+export interface MarketplaceTradeTopicMeta {
+  topicId: number;
+  topicPublicId: string;
+  title: string;
+  topicStatus: string;
+  tradeKind: TradeKind;
+  tradeStatus: TradeStatus;
+  posterPartyType: "member" | "merchant";
+  posterPartyId: number;
+  posterAccountId: number;
+  priceAmount: string | null;
+  currency: string | null;
+  isNegotiable: boolean;
+}
 
 export interface PublicTradeSummary {
   tradeKind: TradeKind;
@@ -254,6 +272,23 @@ async function performTradeTransition(
       createdAt: input.now,
     });
 
+    if (fromStatus === "Active" && input.targetStatus !== "Active") {
+      await enqueueOutboxEvent(tx, {
+        eventType: TRADE_TOPIC_LEFT_ACTIVE_EVENT,
+        idempotencyKey: `trade_topic_left_active:${topic.id}:${input.targetStatus}:${input.now.getTime()}`,
+        payload: {
+          topicId: topic.id,
+          topicPublicId: topic.publicId,
+          topicTitle: topic.title,
+          fromStatus,
+          toStatus: input.targetStatus,
+          reason: input.reason.trim(),
+          closedAt: input.now.toISOString(),
+        },
+        clock: { now: () => input.now, nowMs: () => input.now.getTime() },
+      });
+    }
+
     return {
       topicId: topic.id,
       topicPublicId: topic.publicId,
@@ -331,17 +366,37 @@ export async function closeActiveMerchantTradeTopics(
   let closedCount = 0;
   for (const row of candidates) {
     const flipped = await db.transaction(async (tx) => {
-      const upd = await tx
+      // 严守全局固定锁序：先锁 topics，再锁 trade_details，防止与并发 Accept 建单形成 40P01 死锁
+      const lockedTopics = await tx
+        .select({
+          id: topics.id,
+          publicId: topics.publicId,
+          title: topics.title,
+          status: topics.status,
+        })
+        .from(topics)
+        .where(eq(topics.id, row.topicId))
+        .for("update")
+        .limit(1);
+      const tRow = lockedTopics[0];
+      if (!tRow || tRow.status !== "active") return false;
+
+      const lockedDetails = await tx
+        .select({
+          id: tradeDetails.id,
+          tradeStatus: tradeDetails.tradeStatus,
+        })
+        .from(tradeDetails)
+        .where(eq(tradeDetails.id, row.detailId))
+        .for("update")
+        .limit(1);
+      const dRow = lockedDetails[0];
+      if (!dRow || dRow.tradeStatus !== "Active") return false;
+
+      await tx
         .update(tradeDetails)
         .set({ tradeStatus: "Closed", updatedAt: now })
-        .where(
-          and(
-            eq(tradeDetails.id, row.detailId),
-            eq(tradeDetails.tradeStatus, "Active")
-          )
-        )
-        .returning({ id: tradeDetails.id });
-      if (upd.length === 0) return false;
+        .where(eq(tradeDetails.id, dRow.id));
 
       await tx.insert(tradeStatusHistory).values({
         topicId: row.topicId,
@@ -351,6 +406,21 @@ export async function closeActiveMerchantTradeTopics(
         toStatus: "Closed",
         reason: input.reason,
         createdAt: now,
+      });
+
+      await enqueueOutboxEvent(tx, {
+        eventType: TRADE_TOPIC_LEFT_ACTIVE_EVENT,
+        idempotencyKey: `trade_topic_left_active:${tRow.id}:Closed:merchant_${input.merchantId}:${now.getTime()}`,
+        payload: {
+          topicId: tRow.id,
+          topicPublicId: tRow.publicId,
+          topicTitle: tRow.title,
+          fromStatus: "Active",
+          toStatus: "Closed",
+          reason: input.reason,
+          closedAt: now.toISOString(),
+        },
+        clock: { now: () => now, nowMs: () => now.getTime() },
       });
       return true;
     });
@@ -533,23 +603,44 @@ export async function expireInactiveTradeTopics(
       }
 
       const transitioned = await db.transaction(async (tx) => {
-        const updated = await tx
+        // 严守全局固定锁序：topics -> trade_details
+        const lockedTopics = await tx
+          .select({
+            id: topics.id,
+            publicId: topics.publicId,
+            title: topics.title,
+            status: topics.status,
+          })
+          .from(topics)
+          .where(eq(topics.id, candidate.topicId))
+          .for("update")
+          .limit(1);
+        const tRow = lockedTopics[0];
+        if (!tRow || tRow.status !== "active") {
+          return false;
+        }
+
+        const lockedDetails = await tx
+          .select({
+            id: tradeDetails.id,
+            tradeStatus: tradeDetails.tradeStatus,
+          })
+          .from(tradeDetails)
+          .where(eq(tradeDetails.topicId, candidate.topicId))
+          .for("update")
+          .limit(1);
+        const dRow = lockedDetails[0];
+        if (!dRow || dRow.tradeStatus !== "Active") {
+          return false;
+        }
+
+        await tx
           .update(tradeDetails)
           .set({
             tradeStatus: "Expired",
             updatedAt: now,
           })
-          .where(
-            and(
-              eq(tradeDetails.topicId, candidate.topicId),
-              eq(tradeDetails.tradeStatus, "Active")
-            )
-          )
-          .returning({ topicId: tradeDetails.topicId });
-
-        if (updated.length === 0) {
-          return false;
-        }
+          .where(eq(tradeDetails.id, dRow.id));
 
         await tx.insert(tradeStatusHistory).values({
           topicId: candidate.topicId,
@@ -559,6 +650,21 @@ export async function expireInactiveTradeTopics(
           toStatus: "Expired",
           reason: "AUTO_EXPIRED_INACTIVE",
           createdAt: now,
+        });
+
+        await enqueueOutboxEvent(tx, {
+          eventType: TRADE_TOPIC_LEFT_ACTIVE_EVENT,
+          idempotencyKey: `trade_topic_left_active:${tRow.id}:Expired:${now.getTime()}`,
+          payload: {
+            topicId: tRow.id,
+            topicPublicId: tRow.publicId,
+            topicTitle: tRow.title,
+            fromStatus: "Active",
+            toStatus: "Expired",
+            reason: "AUTO_EXPIRED_INACTIVE",
+            closedAt: now.toISOString(),
+          },
+          clock: { now: () => now, nowMs: () => now.getTime() },
         });
         return true;
       });
@@ -576,4 +682,117 @@ export async function expireInactiveTradeTopics(
   }
 
   return { scannedCount, expiredCount };
+}
+
+function buildMarketplaceTopicMeta(
+  topic: typeof topics.$inferSelect,
+  detail: typeof tradeDetails.$inferSelect
+): MarketplaceTradeTopicMeta {
+  const posterPartyType =
+    topic.authorPartyType === "merchant" && topic.merchantId ? "merchant" : "member";
+  const posterPartyId =
+    posterPartyType === "merchant" && topic.merchantId
+      ? topic.merchantId
+      : topic.authorAccountId;
+
+  return {
+    topicId: topic.id,
+    topicPublicId: topic.publicId,
+    title: topic.title,
+    topicStatus: topic.status,
+    tradeKind: detail.tradeKind as TradeKind,
+    tradeStatus: detail.tradeStatus as TradeStatus,
+    posterPartyType,
+    posterPartyId,
+    posterAccountId: topic.authorAccountId,
+    priceAmount: detail.priceAmount,
+    currency: detail.currency,
+    isNegotiable: detail.isNegotiable,
+  };
+}
+
+/**
+ * 供 `marketplace` 在创建意向等只读前置校验时查询 Trade Topic 元数据（绝不跨越 11 模块边界直读 `topics` 表）。
+ */
+export async function getTradeTopicMetaForMarketplace(
+  db: Database,
+  topicPublicId: string
+): Promise<MarketplaceTradeTopicMeta> {
+  const tRows = await db
+    .select()
+    .from(topics)
+    .where(eq(topics.publicId, topicPublicId))
+    .limit(1);
+  const topic = tRows[0];
+  if (!topic || topic.status === "hidden" || topic.status === "purged") {
+    throw new DiscussionError("TOPIC_NOT_FOUND", 404, "Trade Topic 不存在");
+  }
+  if (topic.topicType !== "trade") {
+    throw new DiscussionError("NOT_A_TRADE_TOPIC", 400, "该主题不是 Trade Topic");
+  }
+
+  const dRows = await db
+    .select()
+    .from(tradeDetails)
+    .where(eq(tradeDetails.topicId, topic.id))
+    .limit(1);
+  const detail = dRows[0];
+  if (!detail) {
+    throw new DiscussionError("TRADE_DETAIL_MISSING", 404, "缺少结构化交易元数据");
+  }
+
+  return buildMarketplaceTopicMeta(topic, detail);
+}
+
+/**
+ * 供 `marketplace` 在同一 PostgreSQL 事务中按全局固定锁序（`topics` -> `trade_details`）锁定并校验 Trade Topic 仍为 Active：
+ * 杜绝 `Accept` 与 `Topic Close/Expire` 并发时产生 `40P01` 死锁或关帖后仍成交。
+ */
+export async function lockAndAssertTradeTopicActiveInTx(
+  tx: DbOrTx,
+  input: { topicPublicId: string }
+): Promise<MarketplaceTradeTopicMeta> {
+  const tRows = await tx
+    .select()
+    .from(topics)
+    .where(eq(topics.publicId, input.topicPublicId))
+    .for("update")
+    .limit(1);
+  const topic = tRows[0];
+  if (!topic || topic.status === "hidden" || topic.status === "purged") {
+    throw new DiscussionError("TOPIC_NOT_FOUND", 404, "Trade Topic 不存在");
+  }
+  if (topic.status !== "active") {
+    throw new DiscussionError("TOPIC_NOT_ACTIVE", 409, "Trade Topic 当前不可交易");
+  }
+  if (topic.topicType !== "trade") {
+    throw new DiscussionError("NOT_A_TRADE_TOPIC", 400, "该主题不是 Trade Topic");
+  }
+
+  const dRows = await tx
+    .select()
+    .from(tradeDetails)
+    .where(eq(tradeDetails.topicId, topic.id))
+    .for("update")
+    .limit(1);
+  const detail = dRows[0];
+  if (!detail) {
+    throw new DiscussionError("TRADE_DETAIL_MISSING", 404, "缺少结构化交易元数据");
+  }
+  if (detail.tradeKind === "deal") {
+    throw new DiscussionError(
+      "TRADE_KIND_UNSUPPORTED",
+      400,
+      "deal 类型仅限优惠情报分享，不支持发起交易意向或建立交易记录"
+    );
+  }
+  if (detail.tradeStatus !== "Active") {
+    throw new DiscussionError(
+      "TOPIC_NOT_ACTIVE",
+      409,
+      "Trade Topic 已离开 Active 状态，禁止接受或建立交易"
+    );
+  }
+
+  return buildMarketplaceTopicMeta(topic, detail);
 }

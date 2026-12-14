@@ -1,9 +1,11 @@
 import { z } from "zod";
 import {
   DiscussionError,
+  getTradeTopicMetaForMarketplace,
   TRADE_STATUSES,
   transitionTradeStatusByAuthor,
 } from "@/modules/discussion";
+import { closePendingIntentsByTopic } from "@/modules/marketplace";
 import { getDb } from "@/shared/db";
 import { jsonNoStore } from "@/shared/security";
 import {
@@ -33,12 +35,29 @@ export async function POST(
   const { publicId } = await context.params;
 
   try {
-    const result = await transitionTradeStatusByAuthor(getDb(), {
-      topicPublicId: decodeURIComponent(publicId),
+    const db = getDb();
+    const topicPublicId = decodeURIComponent(publicId);
+    const result = await transitionTradeStatusByAuthor(db, {
+      topicPublicId,
       actorAccountId: authRes.auth.accountId,
       targetStatus: parsed.data.targetStatus,
       reason: parsed.data.reason,
     });
+    if (result.fromStatus === "Active" && result.toStatus !== "Active") {
+      const meta = await getTradeTopicMetaForMarketplace(db, topicPublicId).catch(() => null);
+      if (meta) {
+        await closePendingIntentsByTopic(
+          { db },
+          {
+            topicId: meta.topicId,
+            topicPublicId: meta.topicPublicId,
+            topicTitle: meta.title,
+            toStatus: result.toStatus,
+            reason: parsed.data.reason?.trim() || `作者切换状态为 ${result.toStatus}`,
+          }
+        ).catch(() => undefined);
+      }
+    }
     return jsonNoStore({ ok: true, transition: result }, { status: 200 });
   } catch (error) {
     if (error instanceof DiscussionError) {

@@ -5,9 +5,11 @@ import {
 } from "@/modules/search";
 import { systemClock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
+import { enqueueOutboxEvent } from "@/shared/outbox";
 import { DiscussionError } from "./errors";
 import { computeTopicHotScore } from "./hot-score";
 import { appends, replies, topics, tradeDetails } from "./schema";
+import { TRADE_TOPIC_LEFT_ACTIVE_EVENT } from "./trade-service";
 
 export interface TopicModerationMeta {
   id: number;
@@ -169,9 +171,10 @@ export async function hideTopicForModeration(
 
     if (row.topicType === "trade") {
       const td = await tx
-        .select({ tradeStatus: tradeDetails.tradeStatus })
+        .select({ id: tradeDetails.id, tradeStatus: tradeDetails.tradeStatus })
         .from(tradeDetails)
         .where(eq(tradeDetails.topicId, row.id))
+        .for("update")
         .limit(1);
       if (td[0]?.tradeStatus === "Disputed") {
         throw new DiscussionError(
@@ -179,6 +182,26 @@ export async function hideTopicForModeration(
           409,
           "处于 Disputed 争议冻结中的交易主题不适用普通隐藏规则，须保留公开警示页面"
         );
+      }
+      if (td[0]?.tradeStatus === "Active") {
+        await tx
+          .update(tradeDetails)
+          .set({ tradeStatus: "Closed", updatedAt: now })
+          .where(eq(tradeDetails.id, td[0].id));
+        await enqueueOutboxEvent(tx, {
+          eventType: TRADE_TOPIC_LEFT_ACTIVE_EVENT,
+          idempotencyKey: `trade_topic_left_active:${row.id}:Hidden:${now.getTime()}`,
+          payload: {
+            topicId: row.id,
+            topicPublicId: row.publicId,
+            topicTitle: row.title,
+            fromStatus: "Active",
+            toStatus: "Closed",
+            reason: "MODERATOR_HIDDEN",
+            closedAt: now.toISOString(),
+          },
+          clock: { now: () => now, nowMs: () => now.getTime() },
+        });
       }
     }
 

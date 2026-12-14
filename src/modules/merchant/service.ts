@@ -1685,3 +1685,111 @@ export async function listEligibleMerchantsForTradeTopic(
     role: r.role as "owner" | "trade_manager",
   }));
 }
+
+export interface MerchantSelfTradeCheckContext {
+  merchantId: number;
+  publicId: string;
+  displayName: string;
+  merchantType: MerchantType;
+  operatingStatus: MerchantOperatingStatus;
+  activeMemberAccountIds: number[];
+  individualFingerprintHash: string | null;
+}
+
+/**
+ * 供 `marketplace` 执行 4 层防自买自卖矩阵校验（包含全部 active 成员，含 Editor，防跨壳互买）。
+ */
+export async function getMerchantSelfTradeCheckContext(
+  db: Database,
+  merchantId: number
+): Promise<MerchantSelfTradeCheckContext | null> {
+  const mRows = await db
+    .select()
+    .from(merchants)
+    .where(eq(merchants.id, merchantId))
+    .limit(1);
+  const m = mRows[0];
+  if (!m) return null;
+
+  const [memRows, idRows] = await Promise.all([
+    db
+      .select({ accountId: merchantMemberships.accountId })
+      .from(merchantMemberships)
+      .where(
+        and(
+          eq(merchantMemberships.merchantId, m.id),
+          eq(merchantMemberships.status, "active")
+        )
+      ),
+    m.merchantType === "individual"
+      ? db
+          .select({ fingerprint: individualMerchantIdentities.naturalPersonFingerprintHash })
+          .from(individualMerchantIdentities)
+          .where(eq(individualMerchantIdentities.merchantId, m.id))
+          .limit(1)
+      : Promise.resolve([]),
+  ]);
+
+  return {
+    merchantId: m.id,
+    publicId: m.publicId,
+    displayName: m.displayName,
+    merchantType: m.merchantType as MerchantType,
+    operatingStatus: m.operatingStatus as MerchantOperatingStatus,
+    activeMemberAccountIds: memRows.map((r) => r.accountId),
+    individualFingerprintHash: idRows[0]?.fingerprint ?? null,
+  };
+}
+
+export async function getAccountNaturalPersonFingerprintHash(
+  db: Database,
+  accountId: number
+): Promise<string | null> {
+  const rows = await db
+    .select({ fingerprint: individualMerchantIdentities.naturalPersonFingerprintHash })
+    .from(individualMerchantIdentities)
+    .where(eq(individualMerchantIdentities.ownerAccountId, accountId))
+    .limit(1);
+  return rows[0]?.fingerprint ?? null;
+}
+
+/**
+ * 仅返回当前有效的 Owner 与 Trade Manager 账号 ID，供交易意向/状态通知投递（严格排除 Editor）。
+ */
+export async function listMerchantTradeNotificationAccountIds(
+  db: Database,
+  merchantId: number
+): Promise<number[]> {
+  const rows = await db
+    .select({ accountId: merchantMemberships.accountId })
+    .from(merchantMemberships)
+    .where(
+      and(
+        eq(merchantMemberships.merchantId, merchantId),
+        eq(merchantMemberships.status, "active"),
+        inArray(merchantMemberships.role, ["owner", "trade_manager"])
+      )
+    );
+  return rows.map((r) => r.accountId);
+}
+
+/**
+ * 返回某账号名下具有交易管理权（owner / trade_manager，严格排除 Editor）的所有商家 ID，
+ * 不限制商家当前是否为 verified，以便接管/查阅历史与在途交易记录。
+ */
+export async function listTradeAuthorizedMerchantIdsForAccount(
+  db: Database,
+  accountId: number
+): Promise<number[]> {
+  const rows = await db
+    .select({ merchantId: merchantMemberships.merchantId })
+    .from(merchantMemberships)
+    .where(
+      and(
+        eq(merchantMemberships.accountId, accountId),
+        eq(merchantMemberships.status, "active"),
+        inArray(merchantMemberships.role, ["owner", "trade_manager"])
+      )
+    );
+  return rows.map((r) => r.merchantId);
+}

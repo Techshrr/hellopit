@@ -21,6 +21,7 @@ import {
   getViewerTopicPreferences,
   listViewerUpvotedTargets,
 } from "@/modules/engagement";
+import { listEligibleMerchantsForTradeTopic } from "@/modules/merchant";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -129,7 +130,7 @@ export default async function TopicDetailPage({
         }),
   ]);
 
-  const [viewerUpvotes, viewerPrefs] = viewerAccountId
+  const [viewerUpvotes, viewerPrefs, eligibleMerchants] = viewerAccountId
     ? await Promise.all([
         listViewerUpvotedTargets(db, viewerAccountId, {
           topicPublicId: topic.publicId,
@@ -138,11 +139,23 @@ export default async function TopicDetailPage({
             .map((item) => item.publicId),
         }),
         getViewerTopicPreferences(db, viewerAccountId, topic.publicId),
+        topic.trade && topic.trade.tradeKind !== "deal" && topic.trade.tradeStatus === "Active"
+          ? listEligibleMerchantsForTradeTopic(db, viewerAccountId)
+          : Promise.resolve([]),
       ])
     : [
         { topicUpvoted: false, upvotedReplyPublicIds: [] },
         { bookmarked: false, watched: false, ignored: false },
+        [],
       ];
+
+  const isPosterTradeManager = Boolean(
+    viewer &&
+      (viewer.publicId === topic.author.publicId ||
+        (topic.authorPartyType === "merchant" &&
+          topic.merchant &&
+          eligibleMerchants.some((m) => m.publicId === topic.merchant!.publicId)))
+  );
 
   return (
     <SiteShell
@@ -208,7 +221,19 @@ export default async function TopicDetailPage({
           <TradeTopicCard
             topicPublicId={topic.publicId}
             trade={topic.trade}
-            isAuthor={Boolean(viewer && viewer.publicId === topic.author.publicId)}
+            isAuthor={isPosterTradeManager}
+            canSubmitIntent={Boolean(
+              viewerAccountId &&
+                !isPosterTradeManager &&
+                topic.trade.tradeKind !== "deal" &&
+                topic.trade.tradeStatus === "Active"
+            )}
+            eligibleMerchants={eligibleMerchants
+              .filter((m) => m.publicId !== topic.merchant?.publicId)
+              .map((m) => ({
+                publicId: m.publicId,
+                displayName: m.displayName,
+              }))}
           />
         ) : null}
 

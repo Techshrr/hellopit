@@ -105,6 +105,14 @@ const envSchema = z.object({
   MERCHANT_TOPIC_LIMIT_PER_WINDOW: z.coerce.number().int().positive().max(1000).default(20),
   MERCHANT_TOPIC_WINDOW_SECONDS: z.coerce.number().int().positive().max(86400).default(3600),
   MERCHANT_OPERATOR_TOPIC_LIMIT_PER_WINDOW: z.coerce.number().int().positive().max(1000).default(15),
+
+  // V2 轻量交易意向与交易生命周期可配置参数（不硬编码业务常量，支持部署按需调整）
+  TRADE_INTENT_EXPIRY_HOURS: z.coerce.number().int().positive().max(720).default(72),
+  TRADE_INTENT_DECLINE_COOLDOWN_MINUTES: z.coerce.number().int().positive().max(10080).default(60),
+  TRADE_INTENT_DAILY_LIMIT_PER_PARTY: z.coerce.number().int().positive().max(500).default(30),
+  TRADE_COMPLETION_CONFIRM_HOURS: z.coerce.number().int().positive().max(720).default(72),
+  TRADE_INACTIVITY_EXPIRE_DAYS: z.coerce.number().int().positive().max(365).default(30),
+  TRADE_PROGRESS_RATE_LIMIT_PER_HOUR: z.coerce.number().int().positive().max(200).default(10),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

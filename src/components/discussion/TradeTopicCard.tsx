@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { PublicTradeDetail, TradeStatus } from "@/modules/discussion";
@@ -23,15 +24,27 @@ export interface TradeTopicCardProps {
   topicPublicId: string;
   trade: PublicTradeDetail;
   isAuthor: boolean;
+  canSubmitIntent?: boolean;
+  eligibleMerchants?: Array<{
+    publicId: string;
+    displayName: string;
+  }>;
 }
 
 export function TradeTopicCard({
   topicPublicId,
   trade,
   isAuthor,
+  canSubmitIntent = false,
+  eligibleMerchants = [],
 }: TradeTopicCardProps) {
   const router = useRouter();
   const [busyStatus, setBusyStatus] = useState<TradeStatus | null>(null);
+  const [intentOpen, setIntentOpen] = useState(false);
+  const [intentNote, setIntentNote] = useState("");
+  const [intentMerchantPublicId, setIntentMerchantPublicId] = useState("");
+  const [intentBusy, setIntentBusy] = useState(false);
+  const [intentSuccess, setIntentSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function handleTransition(targetStatus: TradeStatus) {
@@ -60,6 +73,42 @@ export function TradeTopicCard({
       setError("网络请求失败");
     } finally {
       setBusyStatus(null);
+    }
+  }
+
+  async function handleSubmitIntent(e: React.FormEvent) {
+    e.preventDefault();
+    if (intentBusy) return;
+    setIntentBusy(true);
+    setError(null);
+    setIntentSuccess(null);
+    try {
+      const res = await fetch(
+        `/api/v1/trade-topics/${encodeURIComponent(topicPublicId)}/intents`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            requesterMerchantPublicId: intentMerchantPublicId || null,
+            note: intentNote.trim() || undefined,
+          }),
+        }
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: { message?: string };
+        intent?: { publicId?: string };
+      };
+      if (!res.ok) {
+        setError(data.error?.message ?? "发起交易意向失败");
+        return;
+      }
+      setIntentSuccess(data.intent?.publicId ?? "CREATED");
+      setIntentNote("");
+      setIntentOpen(false);
+    } catch {
+      setError("网络请求失败");
+    } finally {
+      setIntentBusy(false);
     }
   }
 
@@ -160,6 +209,86 @@ export function TradeTopicCard({
 
       {error ? (
         <p className="text-[11px] text-red-600 dark:text-red-400">{error}</p>
+      ) : null}
+
+      {trade.tradeKind !== "deal" && trade.tradeStatus === "Active" ? (
+        <div className="space-y-2 border-t border-amber-200/80 pt-2.5 dark:border-amber-900/40">
+          {canSubmitIntent ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIntentOpen((v) => !v)}
+                  className="rounded bg-neutral-900 px-3 py-1 text-[11px] font-medium text-white hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-900"
+                >
+                  {intentOpen ? "收起意向表单" : "发起交易意向"}
+                </button>
+                <Link
+                  href="/trade-intents"
+                  className="text-[11px] text-neutral-600 underline hover:text-neutral-900 dark:text-neutral-300"
+                >
+                  前往交易意向工作台
+                </Link>
+              </div>
+              {intentOpen ? (
+                <form onSubmit={(e) => void handleSubmitIntent(e)} className="space-y-2 rounded border border-amber-300 bg-white p-2.5 dark:border-amber-800 dark:bg-neutral-900">
+                  {eligibleMerchants.length > 0 ? (
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-neutral-600 dark:text-neutral-300">
+                        参与主体身份
+                      </span>
+                      <select
+                        value={intentMerchantPublicId}
+                        onChange={(e) => setIntentMerchantPublicId(e.target.value)}
+                        className="w-full rounded border border-neutral-300 bg-white px-2 py-1 text-xs dark:border-neutral-700 dark:bg-neutral-950"
+                      >
+                        <option value="">以个人成员身份参与</option>
+                        {eligibleMerchants.map((m) => (
+                          <option key={m.publicId} value={m.publicId}>
+                            {`代表认证商家：${m.displayName}`}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                  <textarea
+                    rows={2}
+                    maxLength={1000}
+                    value={intentNote}
+                    onChange={(e) => setIntentNote(e.target.value)}
+                    placeholder="填写补充说明（如期望对接时间、配置需求等，提交后等待发帖方决定是否建单）"
+                    className="w-full rounded border border-neutral-300 px-2 py-1 text-xs dark:border-neutral-700 dark:bg-neutral-950"
+                  />
+                  <button
+                    type="submit"
+                    disabled={intentBusy}
+                    className="rounded bg-emerald-700 px-3 py-1 text-[11px] font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+                  >
+                    {intentBusy ? "提交中..." : "确认提交交易意向"}
+                  </button>
+                </form>
+              ) : null}
+              {intentSuccess ? (
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                  {`交易意向 ${intentSuccess} 已提交，请前往 `}
+                  <Link href={`/trade-intents?focus=${encodeURIComponent(intentSuccess)}`} className="underline">
+                    交易意向工作台
+                  </Link>
+                  {" 查看处理进度。"}
+                </p>
+              ) : null}
+            </div>
+          ) : isAuthor ? (
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <Link
+                href="/trade-intents?scope=received"
+                className="font-medium text-amber-900 underline dark:text-amber-200"
+              >
+                管理收到的交易意向
+              </Link>
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       {trade.statusHistory.length > 0 ? (

@@ -8,6 +8,7 @@ import { registerDefaultEmailDispatchFactory } from "@/shared/ports/email-dispat
 import { createQueueClient, createWorkerRuntime, DEFAULT_QUEUE_NAME } from "@/shared/queue";
 import { checkRedisHealth, closeSharedRedis } from "@/shared/redis";
 import { ShutdownCoordinator } from "@/shared/shutdown";
+import { TRADE_INTENT_EXPIRY_SCAN_JOB_NAME } from "@/modules/marketplace";
 import {
   HOT_SCORE_RECALC_JOB_NAME,
   MEDIA_CLEANUP_JOB_NAME,
@@ -20,6 +21,7 @@ export {
   HOT_SCORE_RECALC_JOB_NAME,
   MEDIA_CLEANUP_JOB_NAME,
   TRADE_AUTO_EXPIRE_JOB_NAME,
+  TRADE_INTENT_EXPIRY_SCAN_JOB_NAME,
   TRUST_LEVEL_EVAL_JOB_NAME,
 };
 
@@ -154,6 +156,11 @@ async function startWorker(): Promise<void> {
         TRADE_AUTO_EXPIRE_JOB_NAME,
         { eventType: TRADE_AUTO_EXPIRE_JOB_NAME },
         { jobId: `sched-trade-expire-${getHourlyBucket(now)}` }
+      );
+      await queueClient.enqueue(
+        TRADE_INTENT_EXPIRY_SCAN_JOB_NAME,
+        { eventType: TRADE_INTENT_EXPIRY_SCAN_JOB_NAME },
+        { jobId: `sched-intent-expire-${getQuarterHourBucket(now)}` }
       );
     } catch (error) {
       logger.error("Periodic job scheduling failed", {

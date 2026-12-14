@@ -7,12 +7,14 @@ import {
 import { systemClock } from "@/shared/clock";
 import { getValidatedV1Defaults } from "@/shared/config/v1-defaults";
 import type { Database } from "@/shared/db";
+import { enqueueOutboxEvent } from "@/shared/outbox";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { DiscussionError } from "./errors";
 import { enhanceDiscussionRefsHtml, renderSafeMarkdown } from "./markdown";
-import { appends, replies, topics } from "./schema";
+import { appends, replies, topics, tradeDetails } from "./schema";
 import { syncReplySearchIndex, syncTopicSearchIndex } from "./search-sync";
 import type { DiscussionDeps } from "./service";
+import { TRADE_TOPIC_LEFT_ACTIVE_EVENT } from "./trade-service";
 
 export interface PublicAppendItem {
   publicId: string;
@@ -228,6 +230,35 @@ export async function withdrawTopic(
         updatedAt: now,
       })
       .where(eq(topics.id, topic.id));
+
+    if (topic.topicType === "trade") {
+      const tdRows = await tx
+        .select({ id: tradeDetails.id, tradeStatus: tradeDetails.tradeStatus })
+        .from(tradeDetails)
+        .where(eq(tradeDetails.topicId, topic.id))
+        .for("update")
+        .limit(1);
+      if (tdRows[0]?.tradeStatus === "Active") {
+        await tx
+          .update(tradeDetails)
+          .set({ tradeStatus: "Closed", updatedAt: now })
+          .where(eq(tradeDetails.id, tdRows[0].id));
+        await enqueueOutboxEvent(tx, {
+          eventType: TRADE_TOPIC_LEFT_ACTIVE_EVENT,
+          idempotencyKey: `trade_topic_left_active:${topic.id}:Withdrawn:${now.getTime()}`,
+          payload: {
+            topicId: topic.id,
+            topicPublicId: topic.publicId,
+            topicTitle: topic.title,
+            fromStatus: "Active",
+            toStatus: "Closed",
+            reason: "AUTHOR_WITHDRAWN",
+            closedAt: now.toISOString(),
+          },
+          clock: { now: () => now, nowMs: () => now.getTime() },
+        });
+      }
+    }
 
     return {
       id: topic.id,
