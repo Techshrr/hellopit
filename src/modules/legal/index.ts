@@ -27,6 +27,29 @@ export {
   type PublicJurisdictionCheckView,
   type UpsertJurisdictionPolicyInput,
 } from "./jurisdiction-service";
+export {
+  adminListPrivacyRequests,
+  adminUpdatePrivacyRequest,
+  completePrivacyExportJob,
+  downloadPrivacyExportBundle,
+  listMyPrivacyRequests,
+  listRetentionRules,
+  lookupPublicPrivacyRequestByReceipt,
+  PRIVACY_EXPORT_JOB_NAME,
+  PRIVACY_REQUEST_STATUSES,
+  PRIVACY_REQUEST_TYPES,
+  sanitizePrivacyExportData,
+  submitAuthenticatedPrivacyRequest,
+  submitPublicPrivacyRequest,
+  verifyPublicPrivacyRequestToken,
+  type AdminPrivacyRequestView,
+  type PrivacyDeliveryChannel,
+  type PrivacyDeps,
+  type PrivacyRequestStatus,
+  type PrivacyRequestType,
+  type PublicPrivacyRequestView,
+} from "./privacy-service";
+export { getLegalPrivacyDeps } from "./runtime";
 
 export const LEGAL_DOCUMENT_TYPES = [
   "terms_of_service",

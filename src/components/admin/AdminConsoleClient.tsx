@@ -8,7 +8,11 @@ import type {
   InviteCodeItem,
   RegistrationMode,
 } from "@/modules/identity";
-import type { AdminJurisdictionPolicyView } from "@/modules/legal";
+import type {
+  AdminJurisdictionPolicyView,
+  AdminPrivacyRequestView,
+  PrivacyRequestStatus,
+} from "@/modules/legal";
 import type {
   AdminEditableConfigItem,
   AdminModeratorBindingItem,
@@ -27,6 +31,7 @@ export interface AdminConsoleClientProps {
     audits: EmailAllowlistAuditItem[];
   };
   initialJurisdictionPolicies?: AdminJurisdictionPolicyView[];
+  initialPrivacyRequests?: AdminPrivacyRequestView[];
 }
 
 export function AdminConsoleClient({
@@ -38,6 +43,7 @@ export function AdminConsoleClient({
   initialConfigs,
   initialEmailAllowlist,
   initialJurisdictionPolicies,
+  initialPrivacyRequests,
 }: AdminConsoleClientProps) {
   const router = useRouter();
   const [tabs, setTabs] = useState(initialTabs);
@@ -114,6 +120,17 @@ export function AdminConsoleClient({
   const [jurSlaDays, setJurSlaDays] = useState("");
   const [jurNotes, setJurNotes] = useState("");
   const [jurReason, setJurReason] = useState("");
+
+  // 隐私请求队列处理（V2-T06）
+  const [privacyList, setPrivacyList] = useState<AdminPrivacyRequestView[]>(
+    initialPrivacyRequests ?? []
+  );
+  const [privacyActionTarget, setPrivacyActionTarget] = useState("");
+  const [privacyActionStatus, setPrivacyActionStatus] =
+    useState<PrivacyRequestStatus>("completed");
+  const [privacyResolutionSummary, setPrivacyResolutionSummary] = useState("");
+  const [privacyInternalNotes, setPrivacyInternalNotes] = useState("");
+  const [privacyReason, setPrivacyReason] = useState("");
 
   function clearFeedback() {
     setNotice(null);
@@ -1342,6 +1359,147 @@ export function AdminConsoleClient({
                   ) : null}
                 </div>
                 {item.notes ? <span className="text-neutral-400">{item.notes}</span> : null}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 隐私权利请求队列（V2-T06） */}
+      <section
+        id="admin-privacy-requests"
+        className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800"
+      >
+        <div>
+          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+            隐私权利请求处理队列（Privacy Requests）
+          </h2>
+          <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+            支持审批数据访问/删除请求及失白名单用户的 manual_compliance_delivery 人工交付留痕。
+          </p>
+        </div>
+
+        <form
+          onSubmit={async (e: FormEvent) => {
+            e.preventDefault();
+            clearFeedback();
+            setBusy(true);
+            try {
+              const target = privacyActionTarget.trim();
+              if (!target) {
+                setError("请输入需要处置的隐私请求单号 Public ID");
+                return;
+              }
+              const res = await fetch(
+                `/api/v1/admin/privacy-requests/${encodeURIComponent(target)}`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    status: privacyActionStatus,
+                    resolutionSummary: privacyResolutionSummary.trim(),
+                    internalNotes: privacyInternalNotes.trim(),
+                    reason: privacyReason.trim(),
+                  }),
+                }
+              );
+              const data = (await res.json().catch(() => ({}))) as {
+                ok?: boolean;
+                error?: { message?: string };
+              };
+              if (!res.ok || !data.ok) {
+                setError(data.error?.message ?? "更新隐私请求状态失败");
+                return;
+              }
+              const listRes = await fetch("/api/v1/admin/privacy-requests");
+              if (listRes.ok) {
+                const listData = (await listRes.json()) as {
+                  requests: AdminPrivacyRequestView[];
+                };
+                setPrivacyList(listData.requests);
+              }
+              setNotice(`已处置隐私请求 ${target} -> ${privacyActionStatus}`);
+              router.refresh();
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+        >
+          <input
+            type="text"
+            required
+            placeholder="请求单号 Public ID"
+            value={privacyActionTarget}
+            onChange={(e) => setPrivacyActionTarget(e.target.value)}
+            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+          />
+          <select
+            value={privacyActionStatus}
+            onChange={(e) => setPrivacyActionStatus(e.target.value as PrivacyRequestStatus)}
+            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+          >
+            <option value="under_review">under_review（审核中）</option>
+            <option value="in_progress">in_progress（处理中）</option>
+            <option value="completed">completed（完成 / 执行删除）</option>
+            <option value="rejected">rejected（驳回）</option>
+          </select>
+          <input
+            type="text"
+            required
+            placeholder="审核操作审计理由（必填）"
+            value={privacyReason}
+            onChange={(e) => setPrivacyReason(e.target.value)}
+            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+          />
+          <input
+            type="text"
+            placeholder="对申请人展示的结果摘要（不含内部备注）"
+            value={privacyResolutionSummary}
+            onChange={(e) => setPrivacyResolutionSummary(e.target.value)}
+            className="rounded border border-neutral-300 bg-white px-2.5 py-1 sm:col-span-2 dark:border-neutral-700 dark:bg-neutral-950"
+          />
+          <input
+            type="text"
+            placeholder="内部合规备注（不对外导出）"
+            value={privacyInternalNotes}
+            onChange={(e) => setPrivacyInternalNotes(e.target.value)}
+            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+          />
+          <button
+            type="submit"
+            disabled={busy}
+            className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 sm:w-fit dark:bg-neutral-100 dark:text-neutral-900"
+          >
+            提交隐私处置
+          </button>
+        </form>
+
+        {privacyList.length === 0 ? (
+          <p className="text-[11px] text-neutral-500">当前暂无待处置隐私请求。</p>
+        ) : (
+          <div className="space-y-1">
+            {privacyList.map((item) => (
+              <div
+                key={item.publicId}
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-100 px-2.5 py-1.5 text-[11px] dark:border-neutral-800"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono font-semibold">{item.publicId}</span>
+                  <span>{item.requestType}</span>
+                  <span className="rounded bg-neutral-100 px-1.5 py-0.5 dark:bg-neutral-800">
+                    {item.status}
+                  </span>
+                  <span>{item.requesterEmailMasked}</span>
+                  <span>{item.deliveryChannel}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPrivacyActionTarget(item.publicId)}
+                  className="text-neutral-600 hover:underline dark:text-neutral-300"
+                >
+                  选中处置
+                </button>
               </div>
             ))}
           </div>

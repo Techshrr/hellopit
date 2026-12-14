@@ -1,13 +1,25 @@
 import type Redis from "ioredis";
 import {
   expireInactiveTradeTopics,
+  listOwnDiscussionForPrivacyExport,
   recalculateActiveTopicHotScores,
 } from "@/modules/discussion";
 import {
+  getAccountCreditSummary,
+  listBookmarkedTopics,
+  listIgnoredTopics,
   runTrustLevelEvaluationBatch,
   type TrustLevelPolicyConfig,
 } from "@/modules/engagement";
+import { getOwnPrivacyExportAccountSnapshot } from "@/modules/identity";
+import {
+  completePrivacyExportJob,
+  listMyPrivacyRequests,
+  listPublicLegalDocuments,
+  PRIVACY_EXPORT_JOB_NAME,
+} from "@/modules/legal";
 import { cleanupOrphanMediaAssets, getMediaDeps } from "@/modules/media";
+import { listOwnReportsForPrivacyExport } from "@/modules/moderation";
 import {
   deliverOutboxEmailJob,
   getNotificationDeps,
@@ -72,6 +84,62 @@ export async function executeWorkerJobPayload(
     return expireInactiveTradeTopics(db, {
       now: overrides.clock?.now(),
     });
+  }
+
+  if (
+    effectiveName === PRIVACY_EXPORT_JOB_NAME &&
+    payload &&
+    typeof payload.requestPublicId === "string" &&
+    typeof payload.accountId === "number"
+  ) {
+    const accountId = payload.accountId;
+    const requestPublicId = payload.requestPublicId;
+    const [account, legalDocs, legalReqs, discussion, bookmarks, ignores, credits, ownReports] =
+      await Promise.all([
+        getOwnPrivacyExportAccountSnapshot(db, accountId),
+        listPublicLegalDocuments(db, { accountId }),
+        listMyPrivacyRequests(db, accountId),
+        listOwnDiscussionForPrivacyExport(db, accountId),
+        listBookmarkedTopics(db, accountId, 200),
+        listIgnoredTopics(db, accountId, 200),
+        getAccountCreditSummary(db, accountId, 100),
+        listOwnReportsForPrivacyExport(db, accountId),
+      ]);
+
+    return completePrivacyExportJob(
+      {
+        db,
+        redis: overrides.redis ?? getNotificationDeps().redis,
+        mailAdapter: overrides.mailAdapter,
+        clock: overrides.clock,
+        appUrl: overrides.appUrl,
+      },
+      {
+        requestPublicId,
+        accountId,
+        rawBundle: {
+          generatedAt: (overrides.clock?.now() ?? new Date()).toISOString(),
+          notice:
+            "本导出包仅包含您本人的可携带个人数据，已自动剔除第三方联系方式、内部审核笔记与敏感凭证。",
+          account,
+          legal: {
+            documentsWithAcceptanceStatus: legalDocs.map((d) => ({
+              slug: d.slug,
+              activeVersion: d.activeVersion?.version ?? null,
+              acceptedByViewer: d.acceptedByViewer ?? false,
+            })),
+            privacyRequests: legalReqs,
+          },
+          discussion,
+          engagement: {
+            bookmarks,
+            ignores,
+            credits,
+          },
+          ownSubmittedReports: ownReports,
+        },
+      }
+    );
   }
 
   if (effectiveName === NOTIFICATION_REPLY_CREATED_EVENT && payload) {

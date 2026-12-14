@@ -20,6 +20,7 @@ export {
   editReply,
   editTopic,
   listAppendsByTargets,
+  listOwnDiscussionForPrivacyExport,
   withdrawReply,
   withdrawTopic,
   type PublicAppendItem,

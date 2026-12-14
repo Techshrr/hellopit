@@ -32,9 +32,11 @@ export {
   type RegistrationPolicyConfig,
 } from "./invite-service";
 export {
+  anonymizeAccountByPrivacyRequest,
   changeUsername,
   confirmEmailChange,
   deleteAccount,
+  getOwnPrivacyExportAccountSnapshot,
   getPublicAuthorsByIds,
   requestEmailChange,
   resolveMentions,

@@ -134,3 +134,80 @@ export const jurisdictionPolicies = pgTable("jurisdiction_policies", {
   notes: text("notes").notNull().default(""),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * 隐私权利请求记录表（V2-T06）：
+ * 支持访问、导出、更正、删除与合规投诉；兼容已登录（含恢复态）及无法登录/失白名单用户受控入口。
+ */
+export const privacyRequests = pgTable(
+  "privacy_requests",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    requesterAccountId: integer("requester_account_id"),
+    requesterEmailHash: varchar("requester_email_hash", { length: 64 }).notNull(),
+    requesterEmailMasked: varchar("requester_email_masked", { length: 128 }).notNull(),
+    requesterEmailAllowlisted: boolean("requester_email_allowlisted").notNull().default(false),
+    requestType: varchar("request_type", { length: 24 }).notNull(),
+    status: varchar("status", { length: 32 }).notNull(),
+    deliveryChannel: varchar("delivery_channel", { length: 36 }).notNull(),
+    verificationTokenHash: varchar("verification_token_hash", { length: 64 }),
+    verificationExpiresAt: timestamp("verification_expires_at", { withTimezone: true }),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    countryCode: varchar("country_code", { length: 2 }),
+    locale: varchar("locale", { length: 16 }).notNull().default("zh-CN"),
+    slaDueAt: timestamp("sla_due_at", { withTimezone: true }),
+    details: text("details").notNull().default(""),
+    resolutionSummary: text("resolution_summary").notNull().default(""),
+    internalNotes: text("internal_notes").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("privacy_requests_acct_idx").on(table.requesterAccountId, table.createdAt),
+    index("privacy_requests_status_sla_idx").on(table.status, table.slaDueAt),
+    index("privacy_requests_email_hash_idx").on(table.requesterEmailHash, table.createdAt),
+  ]
+);
+
+/**
+ * 异步个人数据脱敏导出任务表（V2-T06）：
+ * 由 Worker 异步聚合个人允许导出的数据并严格过滤第三方联系方式与审核内部备注。
+ */
+export const privacyExportJobs = pgTable(
+  "privacy_export_jobs",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    privacyRequestId: integer("privacy_request_id")
+      .notNull()
+      .unique()
+      .references(() => privacyRequests.id, { onDelete: "cascade" }),
+    accountId: integer("account_id").notNull(),
+    status: varchar("status", { length: 24 }).notNull(),
+    bundleJson: text("bundle_json"),
+    bundleSha256: varchar("bundle_sha256", { length: 64 }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    downloadedAt: timestamp("downloaded_at", { withTimezone: true }),
+    errorMessage: text("error_message").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("privacy_export_jobs_acct_status_idx").on(table.accountId, table.status),
+  ]
+);
+
+/**
+ * 数据留存与法定期限策略表（V2-T06）：天数保留为空/可配置，由法务与部署配置决定。
+ */
+export const retentionRules = pgTable("retention_rules", {
+  ruleKey: varchar("rule_key", { length: 64 }).primaryKey(),
+  category: varchar("category", { length: 48 }).notNull(),
+  retentionDays: integer("retention_days"),
+  legalBasis: varchar("legal_basis", { length: 64 }).notNull(),
+  deletionStrategy: varchar("deletion_strategy", { length: 48 }).notNull(),
+  description: text("description").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

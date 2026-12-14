@@ -4,7 +4,7 @@ import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { AdminConsoleClient } from "@/components/admin/AdminConsoleClient";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { listEmailDomainAllowlist } from "@/modules/identity";
-import { listJurisdictionPolicies } from "@/modules/legal";
+import { adminListPrivacyRequests, listJurisdictionPolicies } from "@/modules/legal";
 import {
   adminGetEditableConfigs,
   adminGetRegistrationOverview,
@@ -47,15 +47,23 @@ export default async function AdminPage() {
   const modDb = getModerationDb();
   const actor = { accountId: access.auth.accountId, role: "admin" as const };
 
-  const [taxonomy, moderatorBindings, regOverview, configs, emailAllowlist, jurisdictionPolicies] =
-    await Promise.all([
-      adminListTaxonomy(modDb, actor),
-      adminListNodeModerators(modDb, actor),
-      adminGetRegistrationOverview(modDb, actor),
-      adminGetEditableConfigs(modDb, actor),
-      listEmailDomainAllowlist(db, 30),
-      listJurisdictionPolicies(db),
-    ]);
+  const [
+    taxonomy,
+    moderatorBindings,
+    regOverview,
+    configs,
+    emailAllowlist,
+    jurisdictionPolicies,
+    privacyRequests,
+  ] = await Promise.all([
+    adminListTaxonomy(modDb, actor),
+    adminListNodeModerators(modDb, actor),
+    adminGetRegistrationOverview(modDb, actor),
+    adminGetEditableConfigs(modDb, actor),
+    listEmailDomainAllowlist(db, 30),
+    listJurisdictionPolicies(db),
+    adminListPrivacyRequests(db, 50),
+  ]);
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
@@ -78,6 +86,7 @@ export default async function AdminPage() {
           initialConfigs={configs}
           initialEmailAllowlist={emailAllowlist}
           initialJurisdictionPolicies={jurisdictionPolicies}
+          initialPrivacyRequests={privacyRequests}
         />
       </section>
     </SiteShell>

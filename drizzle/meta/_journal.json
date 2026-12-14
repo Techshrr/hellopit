@@ -183,6 +183,13 @@
       "when": 1797246432654,
       "tag": "0025_v2_t05_jurisdiction_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797247337113,
+      "tag": "0026_v2_t06_privacy_requests",
+      "breakpoints": true
     }
   ]
 }

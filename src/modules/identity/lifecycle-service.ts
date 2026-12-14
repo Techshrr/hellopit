@@ -702,22 +702,34 @@ export async function resolveMentions(
  */
 export async function deleteAccount(
   deps: Pick<IdentityDeps, "db" | "redis" | "clock">,
-  input: { accountId: number; sessionPublicId: string }
+  input: {
+    accountId: number;
+    sessionPublicId: string;
+    beforeDeleteGuard?: (accountId: number) => Promise<void>;
+  }
 ): Promise<{ deleted: true; reservedUsername: string; revokedSessions: number }> {
   const reauthed = await isSessionReauthenticated(deps, input.sessionPublicId);
   if (!reauthed) {
     throw new IdentityError("REAUTH_REQUIRED", 403, "注销账户前请先完成身份重新验证");
   }
 
+  if (input.beforeDeleteGuard) {
+    await input.beforeDeleteGuard(input.accountId);
+  }
+
   const clock = deps.clock ?? systemClock;
   const now = clock.now();
 
-  const reservedUsername = await deps.db.transaction(async (tx) => {
+  const snapshot = await deps.db.transaction(async (tx) => {
     const locked = await tx
       .select({
         id: accounts.id,
+        publicId: accounts.publicId,
         username: accounts.username,
         usernameLower: accounts.usernameLower,
+        emailLower: accounts.emailLower,
+        locale: accounts.locale,
+        timeZone: accounts.timeZone,
         deletedAt: accounts.deletedAt,
       })
       .from(accounts)
@@ -761,14 +773,214 @@ export async function deleteAccount(
       .set({ consumedAt: sql`COALESCE(${authTokens.consumedAt}, ${now})` })
       .where(and(eq(authTokens.accountId, account.id), isNull(authTokens.consumedAt)));
 
-    return account.username;
+    return account;
   });
+
+  // 闭合事项 A/B：若注销前绑定邮箱仍在白名单内，投递场景 #10 完成通知；绝不向非白名单域发信
+  if (snapshot.emailLower) {
+    const allowed = await isEmailDomainAllowed(
+      { db: deps.db, redis: deps.redis, clock },
+      snapshot.emailLower,
+      { expectEmailAddress: true }
+    ).catch(() => false);
+    if (allowed) {
+      await enqueueOutboxEvent(deps.db, {
+        eventType: "identity.account.deleted.v1",
+        idempotencyKey: `acct-deleted:${snapshot.publicId}:${now.getTime()}`,
+        payload: {
+          eventType: "identity.account.deleted.v1",
+          idempotencyKey: `acct-deleted:${snapshot.publicId}:${now.getTime()}`,
+          to: snapshot.emailLower,
+          recipientAccountId: snapshot.id,
+          locale: snapshot.locale,
+          timeZone: snapshot.timeZone,
+          variables: {
+            requestPublicId: "SELF_DELETE",
+            outcomeSummary: "账户资料已完成自主注销匿名化处理，历史用户名已永久保留。",
+            completedAtFormatted: now.toISOString(),
+          },
+        },
+        clock,
+      });
+    }
+  }
 
   const revokedSessions = await revokeAllSessionsForAccount(deps, input.accountId);
 
   return {
     deleted: true,
-    reservedUsername,
+    reservedUsername: snapshot.username,
     revokedSessions,
+  };
+}
+
+/**
+ * 供合规隐私删除请求（erasure）审批通过后执行的账户受控匿名化停用：
+ * - 立即冻结并发活跃会话与后续操作；
+ * - 保留历史用户名别名与审计标识，不篡改既有历史交易与讨论内容。
+ */
+export async function anonymizeAccountByPrivacyRequest(
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock">,
+  input: { accountId: number }
+): Promise<{
+  anonymized: boolean;
+  alreadyDeleted: boolean;
+  accountPublicId: string | null;
+  reservedUsername: string | null;
+  revokedSessions: number;
+  emailSnapshot: { emailLower: string; locale: string; timeZone: string } | null;
+}> {
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+
+  const snapshot = await deps.db.transaction(async (tx) => {
+    const locked = await tx
+      .select({
+        id: accounts.id,
+        publicId: accounts.publicId,
+        username: accounts.username,
+        usernameLower: accounts.usernameLower,
+        emailLower: accounts.emailLower,
+        locale: accounts.locale,
+        timeZone: accounts.timeZone,
+        deletedAt: accounts.deletedAt,
+      })
+      .from(accounts)
+      .where(eq(accounts.id, input.accountId))
+      .for("update")
+      .limit(1);
+
+    const account = locked[0];
+    if (!account) {
+      return null;
+    }
+    if (account.deletedAt) {
+      return {
+        alreadyDeleted: true as const,
+        accountPublicId: account.publicId,
+        reservedUsername: account.username,
+        emailSnapshot: null,
+      };
+    }
+
+    await tx
+      .insert(usernameAliases)
+      .values({
+        accountId: account.id,
+        aliasUsername: account.username,
+        aliasUsernameLower: account.usernameLower,
+        createdAt: now,
+      })
+      .onConflictDoNothing({ target: usernameAliases.aliasUsernameLower });
+
+    await tx
+      .update(accounts)
+      .set({
+        email: null,
+        emailLower: null,
+        pendingEmail: null,
+        passwordHash: null,
+        emailVerifiedAt: null,
+        status: "deleted",
+        deletedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(accounts.id, account.id));
+
+    await tx.delete(oauthIdentities).where(eq(oauthIdentities.accountId, account.id));
+
+    await tx
+      .update(authTokens)
+      .set({ consumedAt: sql`COALESCE(${authTokens.consumedAt}, ${now})` })
+      .where(and(eq(authTokens.accountId, account.id), isNull(authTokens.consumedAt)));
+
+    return {
+      alreadyDeleted: false as const,
+      accountPublicId: account.publicId,
+      reservedUsername: account.username,
+      emailSnapshot: account.emailLower
+        ? {
+            emailLower: account.emailLower,
+            locale: account.locale,
+            timeZone: account.timeZone,
+          }
+        : null,
+    };
+  });
+
+  if (!snapshot) {
+    return {
+      anonymized: false,
+      alreadyDeleted: false,
+      accountPublicId: null,
+      reservedUsername: null,
+      revokedSessions: 0,
+      emailSnapshot: null,
+    };
+  }
+
+  const revokedSessions = await revokeAllSessionsForAccount(deps, input.accountId);
+  return {
+    anonymized: !snapshot.alreadyDeleted,
+    alreadyDeleted: snapshot.alreadyDeleted,
+    accountPublicId: snapshot.accountPublicId,
+    reservedUsername: snapshot.reservedUsername,
+    revokedSessions,
+    emailSnapshot: snapshot.emailSnapshot,
+  };
+}
+
+/**
+ * 供个人数据导出 Worker 使用的本人账号脱敏快照（严禁选出 passwordHash 或认证 Token）。
+ */
+export async function getOwnPrivacyExportAccountSnapshot(
+  db: Database,
+  accountId: number
+) {
+  const [accountRows, aliasRows] = await Promise.all([
+    db
+      .select({
+        publicId: accounts.publicId,
+        username: accounts.username,
+        email: accounts.email,
+        role: accounts.role,
+        trustLevel: accounts.trustLevel,
+        status: accounts.status,
+        locale: accounts.locale,
+        timeZone: accounts.timeZone,
+        residenceCountryCode: accounts.residenceCountryCode,
+        emailVerifiedAt: accounts.emailVerifiedAt,
+        createdAt: accounts.createdAt,
+      })
+      .from(accounts)
+      .where(eq(accounts.id, accountId))
+      .limit(1),
+    db
+      .select({
+        aliasUsername: usernameAliases.aliasUsername,
+        createdAt: usernameAliases.createdAt,
+      })
+      .from(usernameAliases)
+      .where(eq(usernameAliases.accountId, accountId)),
+  ]);
+
+  const row = accountRows[0];
+  if (!row) return null;
+  return {
+    publicId: row.publicId,
+    username: row.username,
+    email: row.email,
+    role: row.role,
+    trustLevel: row.trustLevel,
+    status: row.status,
+    locale: row.locale,
+    timeZone: row.timeZone,
+    residenceCountryCode: row.residenceCountryCode,
+    emailVerifiedAt: row.emailVerifiedAt ? row.emailVerifiedAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+    usernameAliases: aliasRows.map((a) => ({
+      aliasUsername: a.aliasUsername,
+      createdAt: a.createdAt.toISOString(),
+    })),
   };
 }

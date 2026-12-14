@@ -47,6 +47,7 @@ export {
   assignNodeModerator,
   createReport,
   listModerationLogs,
+  listOwnReportsForPrivacyExport,
   listReports,
   moderateMoveTopicNode,
   moderateMuteAccount,

@@ -558,3 +558,51 @@ export async function createAppend(
     return res.append;
   });
 }
+
+/**
+ * 供个人数据导出 Worker 使用的本人发布讨论内容快照（不含第三方私密信息）。
+ */
+export async function listOwnDiscussionForPrivacyExport(
+  db: Database,
+  accountId: number
+) {
+  const [ownTopics, ownReplies, ownAppends] = await Promise.all([
+    db
+      .select({
+        publicId: topics.publicId,
+        title: topics.title,
+        bodyMarkdown: topics.bodyMarkdown,
+        topicType: topics.topicType,
+        status: topics.status,
+        createdAt: topics.createdAt,
+      })
+      .from(topics)
+      .where(eq(topics.authorAccountId, accountId)),
+    db
+      .select({
+        publicId: replies.publicId,
+        floor: replies.floor,
+        bodyMarkdown: replies.bodyMarkdown,
+        status: replies.status,
+        createdAt: replies.createdAt,
+      })
+      .from(replies)
+      .where(eq(replies.authorAccountId, accountId)),
+    db
+      .select({
+        publicId: appends.publicId,
+        targetType: appends.targetType,
+        seq: appends.seq,
+        bodyMarkdown: appends.bodyMarkdown,
+        createdAt: appends.createdAt,
+      })
+      .from(appends)
+      .where(eq(appends.authorAccountId, accountId)),
+  ]);
+
+  return {
+    topics: ownTopics.map((t) => ({ ...t, createdAt: t.createdAt.toISOString() })),
+    replies: ownReplies.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
+    appends: ownAppends.map((a) => ({ ...a, createdAt: a.createdAt.toISOString() })),
+  };
+}

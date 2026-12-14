@@ -200,6 +200,25 @@ export default async function SettingsPage() {
           initialIgnores={ignoredTopics}
         />
 
+        <div className="rounded border border-neutral-200 p-4 text-xs dark:border-neutral-800">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">
+                个人隐私权利与数据导出（V2-T06）
+              </h2>
+              <p className="mt-0.5 text-neutral-500 dark:text-neutral-400">
+                可发起个人数据脱敏导出、访问、更正或合规删除请求。
+              </p>
+            </div>
+            <Link
+              href="/legal/privacy-requests"
+              className="rounded border border-neutral-300 px-3 py-1 font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+            >
+              前往隐私中心
+            </Link>
+          </div>
+        </div>
+
         <SettingsSessionsPanel initialSessions={sessions} />
       </section>
     </SiteShell>

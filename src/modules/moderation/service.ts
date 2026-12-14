@@ -71,7 +71,8 @@ export async function appendModerationLog(
       | "config"
       | "email_allowlist"
       | "legal_document"
-      | "jurisdiction";
+      | "jurisdiction"
+      | "privacy_request";
     targetPublicId: string;
     nodeId?: number | null;
     beforeState?: string;
@@ -560,4 +561,37 @@ export async function listModerationLogs(
       createdAt: row.createdAt.toISOString(),
     };
   });
+}
+
+/**
+ * 供个人数据导出 Worker 使用的本人发起举报快照：
+ * 严格禁止选出内部审核笔记 resolutionNote 及其他用户的隐私资料。
+ */
+export async function listOwnReportsForPrivacyExport(
+  db: Database,
+  reporterAccountId: number
+) {
+  const rows = await db
+    .select({
+      publicId: reports.publicId,
+      targetType: reports.targetType,
+      targetPublicId: reports.targetPublicId,
+      reason: reports.reason,
+      status: reports.status,
+      createdAt: reports.createdAt,
+      handledAt: reports.handledAt,
+    })
+    .from(reports)
+    .where(eq(reports.reporterAccountId, reporterAccountId))
+    .orderBy(desc(reports.createdAt));
+
+  return rows.map((row) => ({
+    publicId: row.publicId,
+    targetType: row.targetType,
+    targetPublicId: row.targetPublicId,
+    reason: row.reason,
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+    handledAt: row.handledAt ? row.handledAt.toISOString() : null,
+  }));
 }
