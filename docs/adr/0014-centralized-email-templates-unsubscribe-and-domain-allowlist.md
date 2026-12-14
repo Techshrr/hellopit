@@ -26,3 +26,10 @@
 ## Consequences
 
 - `shared/adapters/mail.ts` 扩展 `MailMessage.headers` 与 `SmtpMailAdapter` 的 MIME `multipart/alternative`、`Date`/`Message-ID`/`EHLO`/CRLF 安全组装；`notification` 新增集中模板目录、偏好、退订哈希 Token、退订记录、退信抑制与投递审计表；`identity` 新增可审计中央白名单表与共享校验 Service，实时联动入口与 Worker 投递前检查；生产启动/就绪检查需纳入白名单配置状态检查。
+
+## RC Amendment (`v2.0.0-rc.1`) — 安装后由首位管理员在后台配置白名单
+
+- **保留安全底线不变**：全站 `EMPTY_ALLOWLIST → DENY` 规则、标准化 15 类邮箱触点、防枚举契约、Worker 发送前二次核查及 RFC 8058 单向退订例外均**完全保留**，无任何弱化。
+- **变更首次安装引导流程**：系统安装时不要求提前通过环境变量或命令行预先写入普通用户允许邮箱域。全新安装后系统进入受控未初始化状态：运维人员仅在本地执行一次 `node dist/init-setup-token.cjs` 签发一次性加密哈希 Setup Token，由首位本地 `Super Admin` 访问 `/setup` 完成账号创建（凭证即刻失效，内部使用 `.invalid` 占位标识隔离），随后凭管理员用户名+密码登录 `/admin`、完成高敏密码重验证，在「中央邮箱域名白名单管理」页面（支持检索、批量添加、审计查看）配置首批允许域名。
+- **管理员本地登录限定规则**：用户名本地登录通道**严格限定于 `role = 'admin'` 且活跃的管理员账号**，对普通 Member/Moderator 用户名尝试统一返回相同 `401`，严禁借此绕过中央邮箱域名白名单。
+- **CLI 定位调整**：`bootstrap-allowlist` 从正常安装必经流程移除，仅保留为管理员全员失联或极端场景下的**紧急运维恢复工具**（写独立紧急审计来源）。

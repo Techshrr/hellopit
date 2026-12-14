@@ -67,21 +67,21 @@
 ## 4. 集中管理、审计、缓存与环境启动门禁
 
 1. **Admin 管理与不可篡改审计（唯一事实源强化纪律）**：
-   - 仅有权 `Admin` 可通过 `/api/v1/admin/email-allowlist` 查看、新增或移出域名；每次修改强制填写理由并在事务中写入 `email_domain_allowlist_audits` 与 `Moderation Log`（记录操作人、时间、变更前后值、原因）。
-   - **禁止旁路与自我锁死守卫**：管理员（`Admin`）**严禁**借普通用户接口（如注册、换绑、OAuth 绑定或普通邀请接口）绕过中央白名单；删除域名时若导致 `email_domain_allowlist` 活跃记录归零（或使当前操作 Admin 自身绑定域失效且未保留其他活跃 Admin 域），管理端 API **强制拦截并返回 `409 ALLOWLIST_CANNOT_BE_EMPTIED`**，防止后台误删空导致管理员全体被锁死。
-   - 具体生产允许域名清单由产品负责人后续配置注入，**禁止开发人员在源码或迁移脚本中擅自预置未批准域名**。
+   - 仅有权 `Admin` 且在通过**高敏密码重验证**（`REAUTH_REQUIRED`）后，方可通过 `/api/v1/admin/email-allowlist` 或 `/admin#admin-email-allowlist` 查看、检索过滤、单条/批量新增（单批上限 100 条）或移出域名；每次修改强制填写理由并在事务中写入 `email_domain_allowlist_audits` 与 `Moderation Log`（记录操作人、添加与更新时间、变更前后值、原因）。
+   - **禁止旁路与自我锁死守卫**：管理员（`Admin`）**严禁**借普通用户接口（如注册、换绑、OAuth 绑定或普通邀请接口）绕过中央白名单；删除域名时若导致 `email_domain_allowlist` 活跃记录归零（或使依赖外域邮箱的非引导活跃 Admin 全体失去可用域），管理端 API **强制拦截并返回 `409 ALLOWLIST_CANNOT_BE_EMPTIED`**，防止后台误删空导致管理员全体被锁死。
+   - 具体生产允许域名清单由安装后的首位管理员登录后台配置，**禁止开发人员在源码或迁移脚本中擅自预置未批准域名**。
 2. **缓存与即时失效**：
-   - 校验服务可利用进程内短缓存 + Redis 共享版本号缓存提速；管理员或 CLI 任意增删操作必须**立即触发缓存失效/版本递增**，确保全实例（Web 与 Worker）秒级同步最新白名单。
+   - 校验服务可利用进程内短缓存 + Redis 共享版本号缓存提速；管理员或紧急恢复 CLI 任意增删操作必须**立即触发缓存失效/版本递增**，确保全实例（Web 与 Worker）秒级同步最新白名单。
 3. **部署与测试环境规范**：
-   - 生产环境部署就绪检查（Startup / Readiness Check）须验证白名单已配置有效记录（空白名单或未配置时阻断公网邮箱业务上线，绝不默认降级放行）。
+   - 生产环境部署就绪检查（`/api/health`）如实报告 `allowlistConfigured`（空白名单时对外提示 `empty_default_deny` 并拦截全部普通邮箱业务）。
    - 自动化测试环境必须通过测试配置或管理接口显式写入隔离测试域名，**严禁通过“在测试环境关闭白名单校验开关”来绕过测试**。
 
-### 4.1 首次部署受控初始化流程（防管理员被锁在系统外）
-由于 `EMPTY_ALLOWLIST` 严格遵循 **DENY**，全新生产库迁移完成后 `email_domain_allowlist` 为空。首次上线必须通过受控运维引导步骤写入首批经批准的允许域名（详细脚本契约与参数见 [DEPLOYMENT-CONFIGURATION.md](./DEPLOYMENT-CONFIGURATION.md)）：
-1. 在停流维护状态执行数据库迁移（确保 `email_domain_allowlist` 表已创建）；
-2. 运维/部署执行受控引导命令 `bootstrap-allowlist`（需显式传入批准域名列表、`--actor` 执行人标识与 `--reason` 审批单号）：命令在单事务内将域名按标准化管线写入 `email_domain_allowlist` 并在 `email_domain_allowlist_audits` 写入不可篡改初始审计日志，同步刷新 Redis 缓存；
-3. 确认首位超级管理员（`Admin`）账号邮箱属于该首批白名单域名；
-4. 运行启动就绪探针确认白名单非空且与首位 `Admin` 一致后，方可开放外部流量，**严禁使用运行时特权免校验后门代替受控初始化**。
+### 4.1 安装后管理员首次配置流程（替代安装前预先写入）
+由于 `EMPTY_ALLOWLIST` 严格遵循 **DENY**，全新库迁移完成后 `email_domain_allowlist` 为空，系统安全关闭普通邮箱注册与收发，并进入受控初始化引导态（详见 `ADR-0014` RC 修订节与 [ADMIN-OPERATIONS-GUIDE.md](../../ops/ADMIN-OPERATIONS-GUIDE.md)）：
+1. 安装部署后由运维人员执行一次 `node dist/init-setup-token.cjs` 签发短时效一次性初始化凭证（DB 仅存 SHA-256 哈希）；
+2. 运维或超级管理员访问 `/setup` 创建首位 `Super Admin`（使用本地用户名与高强度密码，一次性凭证即刻消费失效）；
+3. 首位管理员凭用户名登录 `/login` -> 进入 `/admin` 完成密码重验证 -> 在「6. 中央邮箱域名白名单管理」单条或批量添加经批准的允许域名（添加后秒级全局生效）；
+4. 仅当极端灾难场景导致所有白名单及管理员全部失联时，才允许使用 `bootstrap-allowlist`（`node dist/bootstrap-allowlist.cjs`）作为**紧急运维恢复工具**写入恢复域名并记录强制审计日志。
 
 ---
 

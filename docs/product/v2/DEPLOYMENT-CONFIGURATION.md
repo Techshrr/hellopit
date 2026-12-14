@@ -21,7 +21,7 @@
 | :-: | :--- | :--- | :--- | :---: | :--- | :--- | :--- | :---: |
 | 1 | `jurisdiction_policies`（全表 / 首发地区清单） | **首发开放国家和地区**（ISO 3166-1 alpha-2，控制个人/企业商家认证开放、受限交易类型及适用法域） | `Record<ISO2, JurisdictionPolicy>`（含 `country_code`, `individual_merchant_enabled`, `business_merchant_enabled`, `restricted_trade_kinds`, `applicable_legal_jurisdiction`, `requires_manual_review`） | **是**（空表等效全地区禁止商家认证：`403 JURISDICTION_RESTRICTED`） | `legal.jurisdiction_policies` 表（Admin 管理台） | 未显式启用地区默认禁止一切商家认证；禁止仅凭 IP 地理定位覆写地区判定 | 必须写入 `moderation_logs` 与政策变更审计（含修改人、理由、前后值） | **是**（开放任何地区商家能力前强阻断） |
 | 2 | `jurisdiction_policies.min_age_years` / `legal.default_min_age_years` | **年龄门槛**（按司法辖区或站点最低注册/交易年龄要求） | `integer`（正整数，如按地区配置覆盖或全局保底） | **否**（进入公网注册/认证前必须有正式法务审定值） | `legal.jurisdiction_policies` + `system_configs` | 注册、个人认证及隐私请求核验按声明主体规则校验；禁止前端绕过 | 须经法务确认并写 `moderation_logs` 审计 | **是**（正式开放公网注册前） |
-| 3 | `email_domain_allowlist`（全表） | **初始邮箱域名白名单**（全站 15 类邮箱触点唯一事实源，含 `normalized_domain`、`is_enabled`、`allow_subdomains`） | `Array<{ normalized_domain: string, is_enabled: boolean, allow_subdomains: boolean }>` | **是（启动安全默认值）**——空表严格执行 `EMPTY_ALLOWLIST → DENY` | `identity.email_domain_allowlist` 表（首次由 `bootstrap-allowlist` CLI 注入，后续 Admin 台管理） | Default Deny；IDNA + 去单点 + 小写精确匹配；禁止在代码中预置；严禁对普通接口或客户端暴露完整名单；不限制平台 `MAIL_FROM` 发件域 | 全量变更同步写 `email_domain_allowlist_audits`（禁止 UPDATE/DELETE）与 `moderation_logs` | **是（强阻断）**——未配置非空记录禁止开放公网注册/登录/发信 |
+| 3 | `email_domain_allowlist`（全表） | **初始邮箱域名白名单**（全站 15 类邮箱触点唯一事实源，含 `normalized_domain`、`is_enabled`、`allow_subdomains`） | `Array<{ normalized_domain: string, is_enabled: boolean, allow_subdomains: boolean }>` | **是（启动安全默认值）**——空表严格执行 `EMPTY_ALLOWLIST → DENY` | `identity.email_domain_allowlist` 表（**安装后由首位 Admin 登录 `/admin` 后台添加**；`bootstrap-allowlist` 仅保留为紧急运维恢复工具） | Default Deny；IDNA + 去单点 + 小写精确匹配；禁止在代码中预置；严禁对普通接口或客户端暴露完整名单；不限制平台 `MAIL_FROM` 发件域 | 全量变更同步写 `email_domain_allowlist_audits`（禁止 UPDATE/DELETE）与 `moderation_logs` | **是（开放公网普通注册/登录/发信前强阻断；安装时不要求预填）** |
 | 4 | `MERCHANT_KYC_PROVIDER_CONFIG` / `kyc_providers` | **身份认证服务商**（自然人身份核验与企业主体核验供应商、API 端点、密钥与稳定主体令牌能力标志） | `JSON Object` + 环境变量密钥（`provider_name`, `mode: fake\|vendor`, `supports_stable_subject_token`, `endpoint`, 密钥等） | 测试环境允许 `fake`；生产未配置时允许草稿但**阻断正式提交外部自动核验** | 环境变量密钥 + `system_configs` | 密钥禁止入库或进日志；禁止使用假验证器进入生产；回传原始材料必须直接进独立私有加密分区 | 变更供应商或切换模式记录审计日志与变更审批单号 | **是**（开放商家认证前强阻断；V2-T01~T08 阶段可置停用/Mock） |
 | 5 | `legal.retention_rules` & `MERCHANT_EVIDENCE_RETENTION_DAYS` | **敏感材料与各类数据留存期限**（认证敏件原件清理天数、导出下载链接 TTL、已终结交易联系方式隐藏/清理天数、法定保留底线） | `Record<DataCategory, { min_days: number, max_days: number, legal_basis: string }>` | **否**（启用商家审核或隐私删除处理前必须配置明确天数） | `legal.retention_rules` 表 + `system_configs` | 认证证件原件不得默认永久保存；定时清理 Worker 到期执行不可逆销毁并留脱敏审计；法定保留规则优先于普通删除 | 由执业法务审定后写入并记录不可篡改配置审计 | **是**（启用商家人工审核与删除流前强阻断） |
 | 6 | `marketplace.intent_ttl_hours` & `intent_cooldown_policy` | **Trade Intent 有效期**与拒单/撤回/过期后重发冷却期、单日意向限额 | `{ intentTtlHours: integer, declineCooldownMinutes: integer, withdrawCooldownMinutes: integer, dailyIntentLimitPerParty: integer }` | **否**（启用 `V2-T12` 正式交易意向流前必须配置） | `system_configs` | 必须全部 > 0；高并发由数据库约束与 Redis 限流协同保护，禁止前端传参覆盖 TTL | Admin 变更写 `moderation_logs`（前后数值与理由） | **是**（开放交易市场模块前强阻断） |
@@ -38,32 +38,29 @@
 
 ---
 
-## 3. 首次部署受控初始化与防自我锁死 Runbook
+## 3. 安装后受控初始化与防自我锁死 Runbook（RC 更新）
 
-为严格保证 **`EMPTY_ALLOWLIST → DENY` 永不妥协** 同时避免全新上线时管理员无法登录，首次部署必须按以下受控步骤初始化：
+为严格保证 **`EMPTY_ALLOWLIST → DENY` 永不妥协**，同时免除安装前手写域名的繁琐并杜绝管理员锁死，系统采用「安装后本地引导首位管理员 -> 登录后台配置白名单」流程：
 
 ### 3.1 首次安全初始化流程
-1. **阻断公网入口**：在反向代理/负载均衡层保持维护状态，禁止外部普通流量进入。
-2. **执行两阶段数据库迁移**：运行 `node dist/migrate.cjs`（获取 `MIGRATION_ADVISORY_LOCK_ID` 后完成 Stage 1–5 建表与索引校验，此时 `email_domain_allowlist` 为空，系统安全拒收一切邮箱操作）。
-3. **运行受控引导命令 `bootstrap-allowlist`（归属 `V2-T03`）**：
-   - 在受控运维主机/容器内执行一次独立 CLI（例：`pnpm db:bootstrap-allowlist --domains "<approved-domains>" --actor "<ops-operator>" --reason "<approval-ticket-id>"`）；
-   - 该命令复用 `identity` 标准化函数（拆分验证 → 去单个尾随根点 → IDNA `domainToASCII` → ASCII 小写），在单一事务内：
-     1. 写入首批经产品/安全审批的允许域名到 `email_domain_allowlist`；
-     2. 同步写入不可篡改审计记录至 `email_domain_allowlist_audits`（标记 `source = 'bootstrap_cli'`）；
-     3. 递增 Redis 中央白名单版本号失效缓存；
-   - **前提检查**：校验首位超级管理员（`Admin`）账号邮箱所属域名已包含在首批写入名单内（若同时引导首位 `Admin` 账号，需先通过相同命令行参数验证其域名已在刚写入的名单中）。
-4. **就绪探测与开放流量**：调用内部 `/api/health`（含扩展白名单非空及 `zh-CN` 基础词条就绪探针，注意探针仅返布尔健康状态 `ok` / `allowlistConfigured: true|false`，绝不输出具体允许域名清单），确认全绿后放行公网流量。
+1. **阻断公网常规入口（或仅放行管理员访问）**：完成基础镜像启动与 `node dist/migrate.cjs` 两阶段迁移（此时 `email_domain_allowlist` 为空，系统安全拒收一切普通邮箱注册、登录与外发请求）。
+2. **签发一次性引导凭证**：在运维主机/容器内运行 `node dist/init-setup-token.cjs --actor "<ops-operator>"` 获取短时效一次性 Setup Token（数据库仅存 SHA-256 哈希）。
+3. **创建首位本地 Super Admin**：访问 `https://<domain>/setup` 消费一次性凭证，创建拥有管理员用户名（无外域依赖）的 Super Admin；一次性凭证随即作废。
+4. **登录后台完成高敏重验证并配置白名单**：
+   - 在 `/login` 使用管理员用户名 + 密码登录并进入 `/admin`；
+   - 通过「高敏密码重验证」后，在 `#admin-email-allowlist` 界面（支持单条/批量添加、检索过滤）写入首批经审批的允许邮箱域名；写入即时生效并同步记入 `email_domain_allowlist_audits` 与 `moderation_logs`。
+5. **就绪探测与开放流量**：调用内部 `/api/health`，确认 `allowlistConfigured: true`、`secretsHardened: true` 后再开放外部普通用户流量。
 
-### 3.2 日常防误操作锁死守卫与极端自救
-- **防删空守卫**：通过 Admin UI/API（`DELETE /api/v1/admin/email-allowlist/[domain]`）删除域名时，若会使全站活跃允许域名数量降为 `0`，或导致系统中再无任何属于保留域的活跃 `Admin` 账户，服务端强制拒绝并返回 **`409 ALLOWLIST_CANNOT_BE_EMPTIED`**。
-- **极端自救通道**：若因其他外部原因造成全部域名被意外停用而无 `Admin` 可登录，**严禁开启代码级后门**，必须由具有服务器权限的运维负责人重新执行受控运维命令 `bootstrap-allowlist --reason "<incident-id>"` 恢复合法域名并生成不可篡改事后审计记录。
+### 3.2 日常防误操作锁死守卫与紧急自救工具
+- **防删空守卫**：通过 Admin UI/API（`DELETE /api/v1/admin/email-allowlist/[domain]`）删除域名时，若会使全站活跃允许域名数量降为 `0`，或导致系统中所有依赖外域邮箱的非引导 `Admin` 账户均失去允许域，服务端强制拒绝并返回 **`409 ALLOWLIST_CANNOT_BE_EMPTIED`**。
+- **紧急恢复 CLI（非常规安装路径）**：若极端事故导致全部域名失活且无本地引导 Admin 可用，**严禁开启代码级后门**，仅可由具备服务器 SSH 权限的运维负责人运行紧急恢复命令 `node dist/bootstrap-allowlist.cjs --domains "..." --actor "..." --reason "<incident-id>"` 恢复并留存独立恢复审计。
 
 ---
 
 ## 4. 上线前配置就绪总门禁（Configuration Gate Checklist）
 
 在允许生产流量接入前，运维与发布负责人须逐项勾选确认：
-- [ ] 已运行 `bootstrap-allowlist`，`email_domain_allowlist` 非空且首位 `Admin` 邮箱所在域可正常登录验证；
+- [ ] 管理员已在 `/setup` 完成首位 `Super Admin` 创建并登录 `/admin` 完成首个允许邮箱域名添加（`allowlistConfigured: true`）；
 - [ ] `zh-CN` 全量 UI 词条及 62 个独立邮件模板 CI 校验 100% 通过；
 - [ ] 8 份正式法律文档已由执业法务审定并按 `v1` 不可变发布进 `legal_document_versions`；
 - [ ] `jurisdiction_policies` 已录入首批开放国家/地区、年龄门槛与各地区 `privacy_request_sla_days`；

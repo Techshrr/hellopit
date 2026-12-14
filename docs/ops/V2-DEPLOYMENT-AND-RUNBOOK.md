@@ -17,9 +17,11 @@
    - 启动命令：`sh -c "node dist/migrate.cjs && exec node dist/worker.cjs"`
    - 职责：Outbox 邮件与通知事件可靠投递、BullMQ 队列消费与指数退避重试、双盲评价到期自动公开、Trade Intent 自动过期、完成确认超时退回 `InProgress`、交易长期无活动自动过期、`Trade Topic` 30 天无新回复过期、商家认证到期提醒与失效联动、Trust Level 自动评估与热门分重算、孤儿媒体清理与隐私导出任务。
    - 停机宽限期：`stop_grace_period: 15s`。
-3. **内置独立运维 CLI（打包于镜像 `/app/dist/`）**
+3. **内置独立运维与隔离更新组件（打包于镜像 `/app/dist/`）**
    - `node dist/migrate.cjs`：两阶段 PostgreSQL 迁移执行器（对应开发态 `pnpm db:migrate`）。
-   - `node dist/bootstrap-allowlist.cjs`：中央邮箱域名白名单受控引导 CLI（对应开发态 `pnpm db:bootstrap-allowlist`）。
+   - `node dist/init-setup-token.cjs`：首位 Super Admin 一次性初始化凭证签发工具（对应开发态 `pnpm db:init-setup-token`）。
+   - `node dist/updater.cjs`：独立特权在线更新守护进程（与 Web 进程权限隔离）。
+   - `node dist/bootstrap-allowlist.cjs`：**紧急运维恢复工具**（仅限灾难恢复，不再作为正常安装流程）。
 4. **有状态基础设施**
    - `postgres:17-alpine`：持久化卷 `hellopit_pg_data`（`/var/lib/postgresql/data`）。
    - `redis:7-alpine`：开启 AOF（`redis-server --appendonly yes`），持久化卷 `hellopit_redis_data`（`/data`）。
@@ -71,37 +73,41 @@
 
 ---
 
-## 4. 首次部署受控初始化与上线强阻断门禁
+## 4. 安装后受控初始化与上线强阻断门禁
 
-全新空库下 `email_domain_allowlist` 与 `jurisdiction_policies` 默认均为空，系统安全处于 **`EMPTY_ALLOWLIST -> DENY`** 与全地区商家受限拒绝状态（严禁在代码或镜像中加入绕过开关）。
+全新空库下 `email_domain_allowlist` 与 `jurisdiction_policies` 默认均为空，系统安全处于 **`EMPTY_ALLOWLIST -> DENY`** 与全地区商家受限拒绝状态（严禁在代码或镜像中加入绕过开关，且安装阶段**不要求提前配置普通用户白名单**）。
 
 ### 4.1 首次上线标准操作顺序
 1. **接入层隔离**：在反向代理 / 负载均衡保持维护状态，暂不放行公网流量。
-2. **执行迁移与服务就绪**：启动 `postgres`、`redis`、`web`、`worker`，确认双方日志均输出 `Database migrations (Stage A + Stage B) completed successfully`。
+2. **执行迁移与服务就绪**：启动 `postgres`、`redis`、`web`、`worker`，确认双方日志均输出 `Database migrations (Stage A + Stage B) completed successfully`（包含 `0000`–`0034`）。
 3. **验证探针初始态**：请求内部健康探针：
    ```bash
    curl -s http://127.0.0.1:3000/api/health
-   # 预期：allowlistConfigured=false, checks.emailAllowlist="empty_default_deny"
+   # 预期：allowlistConfigured=false, checks.emailAllowlist="empty_default_deny", secretsHardened=true
    ```
-4. **运行受控引导 CLI 写入首批白名单（含首位 Admin 邮箱所在域）**：
+4. **签发一次性 Setup Token 并创建首位 Super Admin**：
    ```bash
-   docker compose exec -T web node dist/bootstrap-allowlist.cjs \
-     --domains "example.com" \
-     --actor "<ops-operator>" \
-     --reason "<approval-ticket-id>"
+   docker compose exec -T web node dist/init-setup-token.cjs --actor "<ops-operator>" --ttl-minutes 60
    ```
-   （本地开发调试对应 `pnpm db:bootstrap-allowlist --domains "..." --actor "..." --reason "..."`）。该操作在单事务内原子写入 `email_domain_allowlist`、追加不可篡改记录至 `email_domain_allowlist_audits`（`source = 'bootstrap_cli'`）并失效 Redis 版本缓存。
-5. **复核健康探针**：再次调用 `/api/health` 确认 `allowlistConfigured: true`、`checks.emailAllowlist: "configured"`。
-6. **完成 Admin 控制台合规准入初始化**：
-   - 登录 Admin 账户进入 `/admin` 完成重验证后：
-     - 发布 8 份经执业法务审定的法律文档 `v1` 不可变版本；
-     - 在地区准入策略录入经法务审批的首批国家/地区开关（`individualMerchantEnabled` / `businessMerchantEnabled` / `tradeEnabled`、`minimumAge`、`privacyRequestSlaDays`）；
-     - 通过 `system_configs` 配置生效的商家发帖频控、Trade Intent TTL、完成确认超时、无活动过期天数与双盲评价窗口。
-7. **确认 `DEPLOYMENT-CONFIGURATION.md` 全量门禁通过后再开放公网流量**。
+   浏览器访问 `/setup` 粘贴该一次性凭证，设置管理员用户名与高强度密码（>= 10 位）。凭证消费后立即作废。
+5. **管理员登录后台配置中央邮箱域名白名单**：
+   - 前往 `/login` 使用刚刚创建的**管理员用户名 + 密码**登录，进入 `/admin`；
+   - 在顶部完成「高敏密码重验证」，在 `#admin-email-allowlist` 单条或批量添加经审批的允许邮箱域名；
+   - 再次调用 `/api/health` 确认 `allowlistConfigured: true`、`checks.emailAllowlist: "configured"`。
+6. **完成合规准入配置后放行公网流量**（详尽操作参见 [ADMIN-OPERATIONS-GUIDE.md](./ADMIN-OPERATIONS-GUIDE.md) 与 [DEPLOYMENT-CONFIGURATION.md](../product/v2/DEPLOYMENT-CONFIGURATION.md)）。
 
-### 4.2 日常防误删与极端自救
-- Admin 删除白名单域名时若会导致可用域清零或使所有活跃 Admin 失去合法邮箱域，系统强制拦截并返回 `409 ALLOWLIST_CANNOT_BE_EMPTIED`。
-- 如因误操作需运维级恢复，禁止修改代码后门，必须通过运维容器再次执行 `node dist/bootstrap-allowlist.cjs --domains "..." --actor "..." --reason "<incident-id>"`。
+### 4.2 日常防误删与紧急自救工具
+- Admin 删除白名单域名时若会导致可用域清零或使依赖外域的非引导 Admin 失去合法邮箱域，系统强制拦截并返回 `409 ALLOWLIST_CANNOT_BE_EMPTIED`。
+- 如因极端灾难导致无管理员可登录且白名单全空，仅可通过服务器 SSH 执行紧急运维恢复命令 `node dist/bootstrap-allowlist.cjs --domains "..." --actor "..." --reason "<incident-id>"` 并记入 `email_domain_allowlist_audits`。
+
+### 4.3 常见故障排查与专项手册索引
+- **环境变量完整参考**：[ENV-AND-CONFIG-REFERENCE.md](./ENV-AND-CONFIG-REFERENCE.md)
+- **后台设置、白名单、SMTP 与 S3 操作**：[ADMIN-OPERATIONS-GUIDE.md](./ADMIN-OPERATIONS-GUIDE.md)
+- **在线更新中心、Ed25519 协议与失败回滚**：[ONLINE-UPDATE-SYSTEM.md](./ONLINE-UPDATE-SYSTEM.md)
+- **版本发布、制品校验与维护周期**：[RELEASE-AND-LIFECYCLE.md](./RELEASE-AND-LIFECYCLE.md)
+- **快查排障**：
+  - `/api/health` 返回 `secretsHardened: false`：检查 `MERCHANT_IDENTITY_HMAC_KEY_V1` 与 `MERCHANT_EVIDENCE_ENCRYPTION_KEY` 是否仍为默认开发字符串；
+  - `node dist/migrate.cjs` 锁超时（55P03）：排查长事务或调大 `MIGRATION_LOCK_TIMEOUT_MS` 后重跑自动续接 Stage B 自愈。
 
 ---
 
