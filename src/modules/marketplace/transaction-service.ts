@@ -992,6 +992,19 @@ export async function confirmTransactionCompletion(
           transactionUrl,
         }),
       });
+
+      const reviewWindowDays = getEnv().TRADE_REVIEW_WINDOW_DAYS;
+      const reviewDeadline = new Date(now.getTime() + reviewWindowDays * 24 * 60 * 60 * 1000);
+      await enqueueTransactionEmails(tx, deps.db, clock, {
+        eventType: "marketplace.review.invited.v1",
+        idempotencyPrefix: `tx_review_invited:${row.id}`,
+        recipientAccountIds: [...buyerRecipients, ...sellerRecipients, claim.claimantActorAccountId],
+        variablesBuilder: ({ locale, timeZone }) => ({
+          transactionPublicId: row.publicId,
+          reviewDeadlineFormatted: formatDateTimeInZone(reviewDeadline, { locale, timeZone }),
+          reviewUrl: transactionUrl,
+        }),
+      });
     });
 
     return getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);

@@ -4,7 +4,15 @@ import { notFound } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { listTopics } from "@/modules/discussion";
-import { getPublicMerchantProfile, MerchantError } from "@/modules/merchant";
+import {
+  getMerchantReputationPublicSummary,
+  listMerchantPublicReviews,
+} from "@/modules/marketplace";
+import {
+  getMerchantByPublicIdOrSlug,
+  getPublicMerchantProfile,
+  MerchantError,
+} from "@/modules/merchant";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -29,19 +37,28 @@ export default async function PublicMerchantProfilePage({
   ]);
 
   let profile;
+  let merchantRow;
   try {
-    profile = await getPublicMerchantProfile(db, decodeURIComponent(slug));
+    const cleanSlug = decodeURIComponent(slug);
+    [profile, merchantRow] = await Promise.all([
+      getPublicMerchantProfile(db, cleanSlug),
+      getMerchantByPublicIdOrSlug(db, cleanSlug),
+    ]);
   } catch (err) {
     if (err instanceof MerchantError && err.status === 404) notFound();
     throw err;
   }
 
-  const topics = await listTopics(db, {
-    sort: "latest",
-    merchantPublicIdOrSlug: profile.publicId,
-    page: 1,
-    pageSize: 30,
-  });
+  const [topics, reputationSummary, publicReviews] = await Promise.all([
+    listTopics(db, {
+      sort: "latest",
+      merchantPublicIdOrSlug: profile.publicId,
+      page: 1,
+      pageSize: 30,
+    }),
+    getMerchantReputationPublicSummary(db, merchantRow.id),
+    listMerchantPublicReviews(db, merchantRow.id, 20),
+  ]);
 
   return (
     <SiteShell
@@ -101,6 +118,51 @@ export default async function PublicMerchantProfilePage({
             ) : null}
           </div>
         </header>
+
+        <div className="space-y-3 rounded border border-neutral-100 bg-neutral-50/60 p-4 text-xs dark:border-neutral-800 dark:bg-neutral-950/40">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+              Merchant Reputation（独立交易评价概览）
+            </h2>
+            <span className="rounded bg-neutral-200/80 px-2 py-0.5 text-[11px] font-medium text-neutral-800 dark:bg-neutral-800 dark:text-neutral-200">
+              {reputationSummary.totalPublishedCount === 0
+                ? "暂无已公开评价"
+                : `加权好评率 ${reputationSummary.positiveRatePercent}% · 共 ${reputationSummary.totalPublishedCount} 条已公开`}
+            </span>
+          </div>
+          <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+            {reputationSummary.disclaimerText}
+          </p>
+          <div className="flex flex-wrap gap-4 text-[11px] text-neutral-700 dark:text-neutral-300">
+            <span>好评：{reputationSummary.positiveCount}</span>
+            <span>中评：{reputationSummary.neutralCount}</span>
+            <span>差评：{reputationSummary.negativeCount}</span>
+            <span>加权总分：{reputationSummary.weightedTotalScore}</span>
+          </div>
+
+          {publicReviews.length > 0 ? (
+            <ul className="space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+              {publicReviews.map((rev) => (
+                <li key={rev.publicId} className="rounded border border-neutral-200 bg-white p-2.5 dark:border-neutral-800 dark:bg-neutral-900">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
+                    <span>
+                      {rev.reviewerParty.displayName} · 倾向：{rev.sentiment}（权重 {rev.weightFactor}）
+                    </span>
+                    <span>
+                      {rev.publishedAt ? `${rev.publishedAt.slice(0, 16).replace("T", " ")} UTC` : ""}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-neutral-800 dark:text-neutral-200">{rev.comment}</p>
+                  {rev.replyBody ? (
+                    <p className="mt-1.5 rounded bg-neutral-50 px-2 py-1 text-[11px] text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                      {`商家公开回复：${rev.replyBody}`}
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
 
         <div className="space-y-2">
           <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">

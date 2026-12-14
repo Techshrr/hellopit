@@ -4,6 +4,7 @@ import { getTopicModerationMeta } from "@/modules/discussion";
 import {
   assertActorCanReportTransaction,
   getTransactionModerationTargetContext,
+  hideTradeReviewByModeration,
   MarketplaceError,
   type TradeTransactionStatus,
 } from "@/modules/marketplace";
@@ -524,4 +525,56 @@ export async function moderateApplyTransactionGovernance(
     transactionPublicId: txCtx.transactionPublicId,
     transactionStatusPreserved: txCtx.status,
   };
+}
+
+/**
+ * 治理隐藏违规交易评价并立即触发商家 Merchant Reputation 重算（不改交易状态，记录不可篡改日志）。
+ */
+export async function moderateHideTradeReview(
+  db: Database,
+  actor: ModerationActor,
+  input: {
+    reviewPublicId: string;
+    reason: string;
+    now?: Date;
+  }
+): Promise<{
+  ok: true;
+  reviewPublicId: string;
+  previousVisibility: string;
+  merchantId: number | null;
+}> {
+  const staffRole = assertStaffRole(actor);
+  const cleanReason = input.reason.trim();
+  if (cleanReason.length < 2) {
+    throw new ModerationError("INVALID_REASON", 400, "隐藏违规评价必须填写理由");
+  }
+
+  const now = input.now ?? systemClock.now();
+  try {
+    const res = await hideTradeReviewByModeration(db, {
+      reviewPublicId: input.reviewPublicId,
+      reason: cleanReason,
+      now,
+    });
+
+    await appendModerationLog(db, {
+      actorAccountId: actor.accountId,
+      actorRole: staffRole,
+      action: "trade_review_hide",
+      targetType: "trade_review",
+      targetPublicId: res.reviewPublicId,
+      beforeState: res.previousVisibility,
+      afterState: "moderation_hidden",
+      reason: cleanReason,
+      now,
+    });
+
+    return {
+      ok: true,
+      ...res,
+    };
+  } catch (error) {
+    rethrowMappedModuleError(error);
+  }
 }

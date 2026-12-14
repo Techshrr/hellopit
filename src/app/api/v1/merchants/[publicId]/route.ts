@@ -7,6 +7,10 @@ import {
 } from "@/app/api/v1/auth/_lib";
 import { getIdentityDeps, resolveViewerAccess } from "@/modules/identity";
 import {
+  getMerchantReputationPublicSummary,
+  listMerchantPublicReviews,
+} from "@/modules/marketplace";
+import {
   getActiveMembership,
   getMerchantByPublicIdOrSlug,
   getMerchantDeps,
@@ -44,6 +48,10 @@ export async function GET(
       getPublicMerchantProfile(db, key),
       getMerchantByPublicIdOrSlug(db, key),
     ]);
+    const [reputationSummary, recentReviews] = await Promise.all([
+      getMerchantReputationPublicSummary(db, rawRow.id),
+      listMerchantPublicReviews(db, rawRow.id, 20),
+    ]);
 
     const rawToken = readSessionTokenFromRequest(request);
     let viewerRole: string | null = null;
@@ -61,6 +69,8 @@ export async function GET(
       {
         merchant: {
           ...profile,
+          reputationSummary,
+          recentReviews,
           ...(viewerRole ? { viewerRole } : {}),
         },
       },

@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { TradeTransactionDetailView } from "@/modules/marketplace";
+import type {
+  TradeTransactionDetailView,
+  TransactionReviewPanelView,
+} from "@/modules/marketplace";
 
 const STATUS_BADGE: Record<string, string> = {
   InProgress: "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200",
@@ -14,14 +17,22 @@ const STATUS_BADGE: Record<string, string> = {
 
 export interface TransactionDetailClientProps {
   initialTransaction: TradeTransactionDetailView;
+  initialReviews?: TransactionReviewPanelView;
   viewerPublicId: string;
 }
 
 export function TransactionDetailClient({
   initialTransaction,
+  initialReviews,
   viewerPublicId,
 }: TransactionDetailClientProps) {
   const [tx, setTx] = useState<TradeTransactionDetailView>(initialTransaction);
+  const [reviewsPanel, setReviewsPanel] = useState<TransactionReviewPanelView | null>(
+    initialReviews ?? null
+  );
+  const [reviewSentiment, setReviewSentiment] = useState<"positive" | "neutral" | "negative">("positive");
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewReplyBody, setReviewReplyBody] = useState("");
   const [claimNote, setClaimNote] = useState("");
   const [rejectReason, setRejectReason] = useState("");
   const [cancelReason, setCancelReason] = useState("");
@@ -497,6 +508,198 @@ export function TransactionDetailClient({
               </li>
             ))}
           </ul>
+        )}
+      </div>
+
+      <div className="rounded border border-neutral-200 bg-white p-4 space-y-3 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">
+            双盲双向交易评价（仅 Completed 交易）
+          </h2>
+          {reviewsPanel?.reviewDeadline ? (
+            <span className="text-[11px] text-neutral-500">
+              {`评价/公开截止：${reviewsPanel.reviewDeadline.slice(0, 16).replace("T", " ")} UTC`}
+            </span>
+          ) : null}
+        </div>
+        <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+          {reviewsPanel?.disclaimerText ??
+            "评价与 Merchant Reputation 均源于个人体验，不代表 HelloPit 核验或担保，且与 Trust Level / Credit / Merchant Verification 完全独立。"}
+        </p>
+
+        {tx.status !== "Completed" ? (
+          <p className="text-neutral-500">
+            当前交易尚未进入 Completed 状态，暂不支持提交双盲评价。
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {reviewsPanel?.canSubmitReview ? (
+              <div className="space-y-2 rounded border border-neutral-100 p-3 dark:border-neutral-800">
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    aria-label="交易评价倾向"
+                    value={reviewSentiment}
+                    onChange={(e) =>
+                      setReviewSentiment(e.target.value as "positive" | "neutral" | "negative")
+                    }
+                    className="rounded border border-neutral-300 bg-white px-2 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+                  >
+                    <option value="positive">好评 (Positive)</option>
+                    <option value="neutral">中评 (Neutral)</option>
+                    <option value="negative">差评 (Negative)</option>
+                  </select>
+                  <input
+                    type="text"
+                    maxLength={1000}
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                    placeholder="请客观填写交易体验（2–1000 字；提交后不可更改或删除）"
+                    className="flex-1 rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || reviewComment.trim().length < 2}
+                    onClick={async () => {
+                      if (busy) return;
+                      setBusy(true);
+                      setError(null);
+                      setMessage(null);
+                      try {
+                        const res = await fetch(
+                          `/api/v1/transactions/${encodeURIComponent(tx.publicId)}/reviews`,
+                          {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              sentiment: reviewSentiment,
+                              comment: reviewComment.trim(),
+                            }),
+                          }
+                        );
+                        const data = (await res.json().catch(() => ({}))) as {
+                          error?: { message?: string };
+                          reviews?: TransactionReviewPanelView;
+                        };
+                        if (!res.ok || !data.reviews) {
+                          setError(data.error?.message ?? "提交交易评价失败");
+                          return;
+                        }
+                        setReviewsPanel(data.reviews);
+                        setReviewComment("");
+                        setMessage(
+                          data.reviews.counterpartyReview
+                            ? "双方均已提交，评价已同步公开。"
+                            : "评价已提交进入双盲等待期（对方完成评价或过窗后自动公开）。"
+                        );
+                      } catch {
+                        setError("网络请求失败");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="rounded bg-neutral-900 px-3 py-1 font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+                  >
+                    提交评价
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {reviewsPanel?.myReview ? (
+              <div className="rounded border border-neutral-100 p-2.5 dark:border-neutral-800">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
+                  <span>
+                    我的评价：{reviewsPanel.myReview.sentiment}（{reviewsPanel.myReview.visibilityStatus}）
+                  </span>
+                  <span>权重：{reviewsPanel.myReview.weightFactor}</span>
+                </div>
+                <p className="mt-1 text-neutral-900 dark:text-neutral-100">
+                  {reviewsPanel.myReview.comment}
+                </p>
+                {reviewsPanel.myReview.replyBody ? (
+                  <p className="mt-1.5 rounded bg-neutral-50 px-2 py-1 text-[11px] text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                    {`对方公开回复：${reviewsPanel.myReview.replyBody}`}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {reviewsPanel?.counterpartyReview ? (
+              <div className="space-y-2 rounded border border-neutral-100 p-2.5 dark:border-neutral-800">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
+                  <span>
+                    对方评价（{reviewsPanel.counterpartyReview.reviewerParty.displayName}）：
+                    {reviewsPanel.counterpartyReview.sentiment}
+                  </span>
+                  <span>权重：{reviewsPanel.counterpartyReview.weightFactor}</span>
+                </div>
+                <p className="text-neutral-900 dark:text-neutral-100">
+                  {reviewsPanel.counterpartyReview.comment}
+                </p>
+                {reviewsPanel.counterpartyReview.replyBody ? (
+                  <p className="rounded bg-neutral-50 px-2 py-1 text-[11px] text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                    {`我的公开回复：${reviewsPanel.counterpartyReview.replyBody}`}
+                  </p>
+                ) : reviewsPanel.counterpartyReview.canReply ? (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <input
+                      type="text"
+                      maxLength={500}
+                      value={reviewReplyBody}
+                      onChange={(e) => setReviewReplyBody(e.target.value)}
+                      placeholder="追加 1 次公开回复（2–500 字，不可改删）"
+                      className="flex-1 rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || reviewReplyBody.trim().length < 2}
+                      onClick={async () => {
+                        const targetRev = reviewsPanel.counterpartyReview;
+                        if (busy || !targetRev) return;
+                        setBusy(true);
+                        setError(null);
+                        setMessage(null);
+                        try {
+                          const res = await fetch(
+                            `/api/v1/trade-reviews/${encodeURIComponent(targetRev.publicId)}/reply`,
+                            {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ replyBody: reviewReplyBody.trim() }),
+                            }
+                          );
+                          const data = (await res.json().catch(() => ({}))) as {
+                            error?: { message?: string };
+                            review?: TransactionReviewPanelView["counterpartyReview"];
+                          };
+                          if (!res.ok || !data.review) {
+                            setError(data.error?.message ?? "发表评价回复失败");
+                            return;
+                          }
+                          setReviewsPanel((prev) =>
+                            prev ? { ...prev, counterpartyReview: data.review ?? prev.counterpartyReview } : prev
+                          );
+                          setReviewReplyBody("");
+                          setMessage("已发布评价公开回复。");
+                        } catch {
+                          setError("网络请求失败");
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                      className="rounded border border-neutral-300 px-3 py-1 font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200"
+                    >
+                      追加 1 次回复
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ) : reviewsPanel?.counterpartyBlindPending ? (
+              <p className="text-[11px] text-neutral-500">
+                对方已提交评价（当前处于双盲盲态，在您完成评价或评价窗口届满后同步公开）。
+              </p>
+            ) : null}
+          </div>
         )}
       </div>
 

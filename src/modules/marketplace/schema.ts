@@ -317,3 +317,93 @@ export const tradeProgressUpdates = pgTable(
 
 export type TradeContactDisclosureRow = typeof tradeContactDisclosures.$inferSelect;
 export type TradeProgressUpdateRow = typeof tradeProgressUpdates.$inferSelect;
+
+/**
+ * 双盲双向交易评价表（V2-T16）：
+ * - 仅限 Completed 交易在评价窗口内由双方各自提交 1 次（按 Trade Party 维度唯一，提交后普通用户不可修改或物理删除）；
+ * - 双盲阶段（blind_pending）对对方及公众完全不可见；双方均提交或过窗定时器触发后公开为 published；
+ * - 短期同对 Trade Party 重复交易自动触发 weightFactor 降权以防刷单。
+ */
+export const tradeReviews = pgTable(
+  "trade_reviews",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    transactionId: integer("transaction_id")
+      .notNull()
+      .references(() => tradeTransactions.id, { onDelete: "restrict" }),
+    reviewerPartyType: varchar("reviewer_party_type", { length: 16 }).notNull(),
+    reviewerPartyId: integer("reviewer_party_id").notNull(),
+    reviewerActorAccountId: integer("reviewer_actor_account_id").notNull(),
+    revieweePartyType: varchar("reviewee_party_type", { length: 16 }).notNull(),
+    revieweePartyId: integer("reviewee_party_id").notNull(),
+    sentiment: varchar("sentiment", { length: 16 }).notNull(),
+    comment: text("comment").notNull(),
+    visibilityStatus: varchar("visibility_status", { length: 24 })
+      .notNull()
+      .default("blind_pending"),
+    blindRevealDeadline: timestamp("blind_reveal_deadline", { withTimezone: true }).notNull(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    weightFactor: numeric("weight_factor", { precision: 4, scale: 2 })
+      .notNull()
+      .default("1.00"),
+    replyBody: text("reply_body"),
+    replyActorAccountId: integer("reply_actor_account_id"),
+    repliedAt: timestamp("replied_at", { withTimezone: true }),
+    moderatedReason: text("moderated_reason").notNull().default(""),
+    moderatedAt: timestamp("moderated_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("trade_reviews_tx_reviewer_uq").on(
+      table.transactionId,
+      table.reviewerPartyType,
+      table.reviewerPartyId
+    ),
+    index("trade_reviews_blind_deadline_idx").on(table.visibilityStatus, table.blindRevealDeadline),
+    index("trade_reviews_reviewee_vis_idx").on(
+      table.revieweePartyType,
+      table.revieweePartyId,
+      table.visibilityStatus,
+      table.publishedAt
+    ),
+    check(
+      "trade_reviews_sentiment_chk",
+      sql`${table.sentiment} IN ('positive', 'neutral', 'negative')`
+    ),
+    check(
+      "trade_reviews_visibility_chk",
+      sql`${table.visibilityStatus} IN ('blind_pending', 'published', 'moderation_hidden', 'purged')`
+    ),
+  ]
+);
+
+/**
+ * 商家独立信誉聚合统计表（V2-T16）：
+ * - 仅由已完成且已公开（published）的非隐藏评价加权聚合而来；
+ * - 与个人 Trust Level、Credit 与 Merchant Verification 三者彻底独立正交。
+ */
+export const merchantReputationStats = pgTable("merchant_reputation_stats", {
+  merchantId: integer("merchant_id").primaryKey(),
+  totalPublishedCount: integer("total_published_count").notNull().default(0),
+  positiveCount: integer("positive_count").notNull().default(0),
+  neutralCount: integer("neutral_count").notNull().default(0),
+  negativeCount: integer("negative_count").notNull().default(0),
+  weightedPositiveScore: numeric("weighted_positive_score", { precision: 12, scale: 2 })
+    .notNull()
+    .default("0.00"),
+  weightedTotalScore: numeric("weighted_total_score", { precision: 12, scale: 2 })
+    .notNull()
+    .default("0.00"),
+  positiveRatePercent: numeric("positive_rate_percent", { precision: 5, scale: 2 })
+    .notNull()
+    .default("0.00"),
+  reputationBadgeLevel: varchar("reputation_badge_level", { length: 24 })
+    .notNull()
+    .default("insufficient"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type TradeReviewRow = typeof tradeReviews.$inferSelect;
+export type MerchantReputationStatsRow = typeof merchantReputationStats.$inferSelect;

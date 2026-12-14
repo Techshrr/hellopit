@@ -3,7 +3,12 @@ import { notFound, redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { TransactionDetailClient } from "@/components/marketplace/TransactionDetailClient";
-import { getTradeTransactionDetail, MarketplaceError } from "@/modules/marketplace";
+import {
+  getMarketplaceDeps,
+  getTradeTransactionDetail,
+  getTransactionReviewsForParticipant,
+  MarketplaceError,
+} from "@/modules/marketplace";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -29,10 +34,13 @@ export default async function TransactionDetailPage(props: {
   ]);
 
   let detail;
+  let reviewsPanel;
   try {
-    detail = await getTradeTransactionDetail(
-      db,
-      decodeURIComponent(publicId),
+    const decoded = decodeURIComponent(publicId);
+    detail = await getTradeTransactionDetail(db, decoded, access.auth.accountId);
+    reviewsPanel = await getTransactionReviewsForParticipant(
+      { ...getMarketplaceDeps(), db },
+      decoded,
       access.auth.accountId
     );
   } catch (err) {
@@ -52,6 +60,7 @@ export default async function TransactionDetailPage(props: {
     <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
       <TransactionDetailClient
         initialTransaction={detail}
+        initialReviews={reviewsPanel}
         viewerPublicId={access.auth.user.publicId}
       />
     </SiteShell>

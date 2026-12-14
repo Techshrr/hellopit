@@ -1,4 +1,7 @@
+import crypto from "node:crypto";
+import path from "node:path";
 import { eq } from "drizzle-orm";
+import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTopic, type DiscussionDeps } from "@/modules/discussion";
 import {
@@ -40,12 +43,19 @@ import {
   FakeTurnstileAdapter,
 } from "@/shared/adapters";
 import { FakeClock } from "@/shared/clock";
-import { createDatabase, createPool } from "@/shared/db";
+import { createDatabase, type Database } from "@/shared/db";
 import { runMigrationsWithLock } from "@/shared/db/migrate";
 import { createRedisClient } from "@/shared/redis";
 import { assertIsolatedTestEnv } from "../helpers/env-guard";
 
 const { databaseUrl, redisUrl } = assertIsolatedTestEnv();
+const FULL_DRIZZLE_DIR = path.join(process.cwd(), "drizzle");
+
+function buildDbUrl(baseUrl: string, dbName: string): string {
+  const parsed = new URL(baseUrl);
+  parsed.pathname = `/${dbName}`;
+  return parsed.toString();
+}
 
 function extractToken(text: string): string {
   const m = /token=([A-Za-z0-9_-]+)/.exec(text);
@@ -54,9 +64,13 @@ function extractToken(text: string): string {
 }
 
 describe("T21 Admin 治理后台：Tab/Node 编排、TL 手动调整与解除、邀请制并发抢注与永久封禁集成测试", () => {
-  const pool = createPool(databaseUrl);
-  const db = createDatabase(pool);
-  const redis = createRedisClient(redisUrl);
+  const adminPool = new Pool({ connectionString: databaseUrl });
+  const dbName = `hp_t21_admin_${crypto.randomBytes(4).toString("hex")}`;
+  const scratchDbUrl = buildDbUrl(databaseUrl, dbName);
+  let pool!: Pool;
+  let db!: Database;
+  const redis = createRedisClient(redisUrl, { keyPrefix: `${dbName}:` });
+  const rawRedis = createRedisClient(redisUrl);
   const mailAdapter = new FakeMailAdapter();
   const turnstileAdapter = new FakeTurnstileAdapter();
   const githubAdapter = new FakeGitHubOAuthAdapter();
@@ -74,7 +88,10 @@ describe("T21 Admin 治理后台：Tab/Node 编排、TL 手动调整与解除、
     await pool.query(
       "TRUNCATE TABLE invite_codes, notifications, outbox_events, processed_jobs, moderation_logs, node_moderators, reports, search_documents, credit_ledger, daily_checkins, upvotes, bookmarks, watches, topic_ignores, appends, replies, trade_status_history, trade_details, topics, media_assets, oauth_identities, auth_tokens, sessions, username_aliases, accounts, nodes, tabs, system_configs RESTART IDENTITY CASCADE"
     );
-    await redis.flushdb();
+    const keys = await rawRedis.keys(`${dbName}:*`);
+    if (keys.length > 0) {
+      await rawRedis.del(...keys);
+    }
     await bootstrapEmailDomainAllowlist(
       { db, redis, clock },
       {
@@ -126,17 +143,30 @@ describe("T21 Admin 治理后台：Tab/Node 编排、TL 手动调整与解除、
   }
 
   beforeAll(async () => {
-    await runMigrationsWithLock(pool);
-  });
+    await adminPool.query(`CREATE DATABASE "${dbName}"`);
+    pool = new Pool({ connectionString: scratchDbUrl });
+    db = createDatabase(pool);
+    await runMigrationsWithLock(pool, { migrationsFolder: FULL_DRIZZLE_DIR });
+  }, 60_000);
 
   beforeEach(async () => {
     await cleanAll();
   });
 
   afterAll(async () => {
-    await cleanAll();
-    await redis.quit();
-    await pool.end();
+    const keys = await rawRedis.keys(`${dbName}:*`).catch(() => []);
+    if (keys.length > 0) {
+      await rawRedis.del(...keys).catch(() => undefined);
+    }
+    await rawRedis.quit().catch(() => rawRedis.disconnect());
+    await redis.quit().catch(() => redis.disconnect());
+    await pool?.end().catch(() => undefined);
+    await adminPool.query(
+      `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`,
+      [dbName]
+    );
+    await adminPool.query(`DROP DATABASE IF EXISTS "${dbName}"`);
+    await adminPool.end();
   });
 
   it("非 Admin 角色禁止调用后台管理服务；Tab/Node CRUD 与节点版主授权自动升降级及审计日志完整闭环", async () => {

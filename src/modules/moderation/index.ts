@@ -61,6 +61,7 @@ export {
   createTransactionReport,
   listMyReports,
   moderateApplyTransactionGovernance,
+  moderateHideTradeReview,
   TRANSACTION_REPORT_CATEGORIES,
   TRANSACTION_REPORT_CATEGORY_LABELS,
   updateReportProgressForModeration,

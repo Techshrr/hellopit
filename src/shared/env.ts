@@ -113,6 +113,8 @@ const envSchema = z.object({
   TRADE_COMPLETION_CONFIRM_HOURS: z.coerce.number().int().positive().max(720).default(72),
   TRADE_INACTIVITY_EXPIRE_DAYS: z.coerce.number().int().positive().max(365).default(30),
   TRADE_PROGRESS_RATE_LIMIT_PER_HOUR: z.coerce.number().int().positive().max(200).default(10),
+  TRADE_REVIEW_WINDOW_DAYS: z.coerce.number().int().positive().max(365).default(14),
+  TRADE_REVIEW_REPEAT_WINDOW_DAYS: z.coerce.number().int().positive().max(365).default(30),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

@@ -54,6 +54,23 @@ export {
   type TransactionDeps,
   type TransactionReportTargetContext,
 } from "./transaction-service";
+export {
+  getMerchantReputationPublicSummary,
+  getTransactionReviewsForParticipant,
+  hideTradeReviewByModeration,
+  listMerchantPublicReviews,
+  publishExpiredDoubleBlindReviews,
+  replyToTradeReview,
+  submitTradeReview,
+  TRADE_REVIEW_DISCLAIMER,
+  TRADE_REVIEW_PUBLISH_JOB_NAME,
+  TRADE_REVIEW_SENTIMENTS,
+  type MerchantReputationSummaryView,
+  type ReviewDeps,
+  type TradeReviewPublicView,
+  type TradeReviewSentiment,
+  type TransactionReviewPanelView,
+} from "./review-service";
 export { getMarketplaceDeps } from "./runtime";
 export {
   assertActorAuthorizedForParty,

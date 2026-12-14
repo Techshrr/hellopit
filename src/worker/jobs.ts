@@ -27,10 +27,12 @@ import {
   expirePendingTradeIntents,
   notifyCounterpartiesOfSuspendedMerchant,
   notifyOpenTransactionsOfDisputedTopic,
+  publishExpiredDoubleBlindReviews,
   timeoutCompletionClaims,
   TRADE_COMPLETION_TIMEOUT_JOB_NAME,
   TRADE_INACTIVITY_EXPIRE_JOB_NAME,
   TRADE_INTENT_EXPIRY_SCAN_JOB_NAME,
+  TRADE_REVIEW_PUBLISH_JOB_NAME,
 } from "@/modules/marketplace";
 import { cleanupOrphanMediaAssets, getMediaDeps } from "@/modules/media";
 import {
@@ -128,6 +130,14 @@ export async function executeWorkerJobPayload(
 
   if (effectiveName === TRADE_INACTIVITY_EXPIRE_JOB_NAME) {
     return expireInactiveTradeTransactions({
+      db,
+      clock: overrides.clock,
+      appUrl: overrides.appUrl,
+    });
+  }
+
+  if (effectiveName === TRADE_REVIEW_PUBLISH_JOB_NAME) {
+    return publishExpiredDoubleBlindReviews({
       db,
       clock: overrides.clock,
       appUrl: overrides.appUrl,

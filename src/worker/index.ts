@@ -12,6 +12,7 @@ import {
   TRADE_COMPLETION_TIMEOUT_JOB_NAME,
   TRADE_INACTIVITY_EXPIRE_JOB_NAME,
   TRADE_INTENT_EXPIRY_SCAN_JOB_NAME,
+  TRADE_REVIEW_PUBLISH_JOB_NAME,
 } from "@/modules/marketplace";
 import {
   HOT_SCORE_RECALC_JOB_NAME,
@@ -28,6 +29,7 @@ export {
   TRADE_COMPLETION_TIMEOUT_JOB_NAME,
   TRADE_INACTIVITY_EXPIRE_JOB_NAME,
   TRADE_INTENT_EXPIRY_SCAN_JOB_NAME,
+  TRADE_REVIEW_PUBLISH_JOB_NAME,
   TRUST_LEVEL_EVAL_JOB_NAME,
 };
 
@@ -177,6 +179,11 @@ async function startWorker(): Promise<void> {
         TRADE_INACTIVITY_EXPIRE_JOB_NAME,
         { eventType: TRADE_INACTIVITY_EXPIRE_JOB_NAME },
         { jobId: `sched-tx-inactivity-${getHourlyBucket(now)}` }
+      );
+      await queueClient.enqueue(
+        TRADE_REVIEW_PUBLISH_JOB_NAME,
+        { eventType: TRADE_REVIEW_PUBLISH_JOB_NAME },
+        { jobId: `sched-review-publish-${getQuarterHourBucket(now)}` }
       );
     } catch (error) {
       logger.error("Periodic job scheduling failed", {
