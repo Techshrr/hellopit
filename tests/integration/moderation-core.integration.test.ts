@@ -326,11 +326,16 @@ describe("T19 Moderation Core 举报、日志、节点级权限边界、Sink、�
       })
     ).resolves.toMatchObject({ title: "[T19] 解禁后恢复发帖" });
 
-    // 8. 验证审计日志写入完整
-    const logs = await listModerationLogs(db, admin, { limit: 30 });
-    expect(logs.some((l) => l.action === "topic_sink")).toBe(true);
-    expect(logs.some((l) => l.action === "topic_move_node")).toBe(true);
-    expect(logs.some((l) => l.action === "account_mute")).toBe(true);
-    expect(logs.some((l) => l.action === "report_resolved")).toBe(true);
+    // 8. 验证审计日志写入完整（按 action 筛选以避免 FakeClock 早于其他并行测试时间导致被 ORDER BY created_at DESC 挤出前 30 条）
+    const [sinkLogs, moveLogs, muteLogs, resolvedLogs] = await Promise.all([
+      listModerationLogs(db, admin, { action: "topic_sink", limit: 30 }),
+      listModerationLogs(db, admin, { action: "topic_move_node", limit: 30 }),
+      listModerationLogs(db, admin, { action: "account_mute", limit: 30 }),
+      listModerationLogs(db, admin, { action: "report_resolved", limit: 30 }),
+    ]);
+    expect(sinkLogs.some((l) => l.action === "topic_sink")).toBe(true);
+    expect(moveLogs.some((l) => l.action === "topic_move_node")).toBe(true);
+    expect(muteLogs.some((l) => l.action === "account_mute")).toBe(true);
+    expect(resolvedLogs.some((l) => l.action === "report_resolved")).toBe(true);
   });
 });
