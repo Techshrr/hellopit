@@ -3,6 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import type { GitHubOAuthAdapter, GitHubOAuthUserProfile } from "@/shared/adapters";
 import { systemClock } from "@/shared/clock";
 import { createLogger } from "@/shared/logger";
+import { enqueueOutboxEvent } from "@/shared/outbox";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import {
   constantTimeEqual,
@@ -19,6 +20,7 @@ import {
   isEmailDomainAllowed,
   normalizeEmailDomainForAllowlist,
 } from "./email-allowlist-service";
+import { dispatchIdentityTemplatedEmail } from "./email-helper";
 import { getRegistrationPolicy } from "./invite-service";
 import { accounts, authTokens, oauthIdentities } from "./schema";
 import type { AuthSessionResult, IdentityDeps } from "./service";
@@ -285,12 +287,19 @@ export async function handleGitHubOAuthCallback(
     }
 
     const bindAccountRows = await deps.db
-      .select({ emailLower: accounts.emailLower })
+      .select({
+        publicId: accounts.publicId,
+        username: accounts.username,
+        emailLower: accounts.emailLower,
+        locale: accounts.locale,
+        timeZone: accounts.timeZone,
+      })
       .from(accounts)
       .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)))
       .limit(1);
-    const bindEmail = bindAccountRows[0]?.emailLower;
-    if (!bindEmail) {
+    const bindAccount = bindAccountRows[0];
+    const bindEmail = bindAccount?.emailLower;
+    if (!bindAccount || !bindEmail) {
       throw new IdentityError("EMAIL_DOMAIN_NOT_ALLOWED", 403, "绑定第三方凭据前需先绑定白名单内的可用邮箱");
     }
     await assertEmailDomainAllowed(deps, bindEmail, { expectEmailAddress: true });
@@ -338,6 +347,26 @@ export async function handleGitHubOAuthCallback(
         providerEmail: profile.email?.toLowerCase() ?? null,
         createdAt: now,
         updatedAt: now,
+      });
+
+      const appUrl = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
+      await enqueueOutboxEvent(tx, {
+        eventType: "identity.oauth_github.bound.v1",
+        idempotencyKey: `oauth-bound:${bindAccount.publicId}:${now.getTime()}`,
+        payload: {
+          eventType: "identity.oauth_github.bound.v1",
+          to: bindEmail,
+          recipientAccountId: accountId,
+          locale: bindAccount.locale,
+          timeZone: bindAccount.timeZone,
+          variables: {
+            username: bindAccount.username,
+            githubLogin: profile.login,
+            boundAtFormatted: now.toISOString(),
+            securityUrl: `${appUrl}/settings`,
+          },
+        },
+        clock: deps.clock,
       });
     });
 
@@ -571,12 +600,19 @@ export async function handleGitHubOAuthCallback(
   if (rawVerifyToken && emailNormalized) {
     const appUrl = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
     const verifyUrl = `${appUrl}/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
+    const verifyTtlMin = deps.emailTokenTtlMinutes ?? 60;
     try {
-      await deps.mailAdapter.send({
+      await dispatchIdentityTemplatedEmail(deps, {
+        eventType: "identity.email_verification.requested.v1",
         to: emailNormalized,
-        subject: "请验证您的 HelloPit 账户邮箱",
-        text: `您好 ${createdAccount.username}，\n\n请访问以下链接完成邮箱验证以激活完整社区权限：\n${verifyUrl}`,
+        recipientAccountId: createdAccount.id,
+        accountPublicId: createdAccount.publicId,
         idempotencyKey: `oauth-verify-${createdAccount.publicId}-${verifyTokenHash!.slice(0, 12)}`,
+        variables: {
+          username: createdAccount.username,
+          verifyUrl,
+          expiresInMinutes: verifyTtlMin,
+        },
       });
     } catch (err) {
       logger.warn("Failed to deliver OAuth fallback verification email", {
@@ -678,7 +714,7 @@ export async function getAccountCredentialsSummary(
 }
 
 export async function setAccountPassword(
-  deps: Pick<IdentityDeps, "db" | "redis" | "clock">,
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock" | "appUrl">,
   input: { accountId: number; sessionPublicId: string; newPassword: string }
 ): Promise<{ hasPassword: true }> {
   const reauthed = await isSessionReauthenticated(deps, input.sessionPublicId);
@@ -689,16 +725,54 @@ export async function setAccountPassword(
   const password = assertValidPassword(input.newPassword);
   const passwordHash = await hashPassword(password);
   const now = (deps.clock ?? systemClock).now();
+  const appUrl = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
 
-  const updated = await deps.db
-    .update(accounts)
-    .set({ passwordHash, updatedAt: now })
-    .where(and(eq(accounts.id, input.accountId), isNull(accounts.deletedAt)))
-    .returning({ id: accounts.id });
+  await deps.db.transaction(async (tx) => {
+    const updated = await tx
+      .update(accounts)
+      .set({ passwordHash, updatedAt: now })
+      .where(and(eq(accounts.id, input.accountId), isNull(accounts.deletedAt)))
+      .returning({
+        id: accounts.id,
+        publicId: accounts.publicId,
+        username: accounts.username,
+        emailLower: accounts.emailLower,
+        locale: accounts.locale,
+        timeZone: accounts.timeZone,
+      });
 
-  if (updated.length === 0) {
-    throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "对应账户不存在或已注销");
-  }
+    const account = updated[0];
+    if (!account) {
+      throw new IdentityError("ACCOUNT_NOT_FOUND", 404, "对应账户不存在或已注销");
+    }
+
+    if (
+      account.emailLower &&
+      (await isEmailDomainAllowed(
+        { db: deps.db, redis: deps.redis, clock: deps.clock },
+        account.emailLower,
+        { expectEmailAddress: true }
+      ))
+    ) {
+      await enqueueOutboxEvent(tx, {
+        eventType: "identity.password.changed.v1",
+        idempotencyKey: `pw-set:${account.publicId}:${now.getTime()}`,
+        payload: {
+          eventType: "identity.password.changed.v1",
+          to: account.emailLower,
+          recipientAccountId: account.id,
+          locale: account.locale,
+          timeZone: account.timeZone,
+          variables: {
+            username: account.username,
+            changedAtFormatted: now.toISOString(),
+            settingsSecurityUrl: `${appUrl}/settings`,
+          },
+        },
+        clock: deps.clock,
+      });
+    }
+  });
 
   return { hasPassword: true };
 }
@@ -753,7 +827,7 @@ export async function unbindPasswordCredential(
 }
 
 export async function unbindGitHubCredential(
-  deps: Pick<IdentityDeps, "db" | "redis">,
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock" | "appUrl">,
   input: { accountId: number; sessionPublicId: string }
 ): Promise<{ githubConnected: false }> {
   const reauthed = await isSessionReauthenticated(deps, input.sessionPublicId);
@@ -761,9 +835,20 @@ export async function unbindGitHubCredential(
     throw new IdentityError("REAUTH_REQUIRED", 403, "解绑 GitHub 前请先完成身份重新验证");
   }
 
+  const now = (deps.clock ?? systemClock).now();
+  const appUrl = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
+
   await deps.db.transaction(async (tx) => {
     const locked = await tx
-      .select({ id: accounts.id, passwordHash: accounts.passwordHash })
+      .select({
+        id: accounts.id,
+        publicId: accounts.publicId,
+        username: accounts.username,
+        emailLower: accounts.emailLower,
+        locale: accounts.locale,
+        timeZone: accounts.timeZone,
+        passwordHash: accounts.passwordHash,
+      })
       .from(accounts)
       .where(and(eq(accounts.id, input.accountId), isNull(accounts.deletedAt)))
       .for("update")
@@ -775,7 +860,10 @@ export async function unbindGitHubCredential(
     }
 
     const oauthRows = await tx
-      .select({ id: oauthIdentities.id })
+      .select({
+        id: oauthIdentities.id,
+        providerLogin: oauthIdentities.providerLogin,
+      })
       .from(oauthIdentities)
       .where(
         and(
@@ -804,6 +892,34 @@ export async function unbindGitHubCredential(
           eq(oauthIdentities.provider, "github")
         )
       );
+
+    if (
+      account.emailLower &&
+      (await isEmailDomainAllowed(
+        { db: deps.db, redis: deps.redis, clock: deps.clock },
+        account.emailLower,
+        { expectEmailAddress: true }
+      ))
+    ) {
+      await enqueueOutboxEvent(tx, {
+        eventType: "identity.oauth_github.unbound.v1",
+        idempotencyKey: `oauth-unbound:${account.publicId}:${now.getTime()}`,
+        payload: {
+          eventType: "identity.oauth_github.unbound.v1",
+          to: account.emailLower,
+          recipientAccountId: account.id,
+          locale: account.locale,
+          timeZone: account.timeZone,
+          variables: {
+            username: account.username,
+            githubLogin: oauthRows[0]!.providerLogin,
+            unboundAtFormatted: now.toISOString(),
+            securityUrl: `${appUrl}/settings`,
+          },
+        },
+        clock: deps.clock,
+      });
+    }
   });
 
   return { githubConnected: false };

@@ -4,6 +4,8 @@ import type { MailAdapter, TurnstileAdapter } from "@/shared/adapters";
 import { systemClock, type Clock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { createLogger } from "@/shared/logger";
+import { enqueueOutboxEvent } from "@/shared/outbox";
+import type { EmailDispatchPort } from "@/shared/ports/email-dispatch";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import {
   acquireCooldown,
@@ -15,6 +17,7 @@ import {
 } from "@/shared/security";
 import { IdentityError } from "./errors";
 import { assertEmailDomainAllowed } from "./email-allowlist-service";
+import { dispatchIdentityTemplatedEmail } from "./email-helper";
 import { consumeInviteCodeInTx, getRegistrationPolicy } from "./invite-service";
 import { accounts, authTokens } from "./schema";
 import {
@@ -46,6 +49,7 @@ export interface IdentityDeps {
   redis: Redis;
   mailAdapter: MailAdapter;
   turnstileAdapter: TurnstileAdapter;
+  emailDispatchPort?: EmailDispatchPort;
   clock?: Clock;
   appUrl?: string;
   sessionTtlDays?: number;
@@ -77,7 +81,7 @@ export interface LoginInput {
   userAgent?: string | null;
 }
 
-function getAppUrl(deps: IdentityDeps): string {
+function getAppUrl(deps: Pick<IdentityDeps, "appUrl">): string {
   return (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
 }
 
@@ -250,11 +254,17 @@ export async function registerWithEmail(
 
   const verifyUrl = `${getAppUrl(deps)}/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
   try {
-    await deps.mailAdapter.send({
+    await dispatchIdentityTemplatedEmail(deps, {
+      eventType: "identity.email_verification.requested.v1",
       to: email,
-      subject: "请验证您的 HelloPit 注册邮箱",
-      text: `您好 ${createdAccount.username}，\n\n请访问以下链接完成邮箱验证（${verifyTtlMin} 分钟内有效）：\n${verifyUrl}\n\n如非本人操作，请忽略此邮件。`,
+      recipientAccountId: createdAccount.id,
+      accountPublicId: createdAccount.publicId,
       idempotencyKey: `verify-${createdAccount.publicId}-${verifyTokenHash.slice(0, 12)}`,
+      variables: {
+        username: createdAccount.username,
+        verifyUrl,
+        expiresInMinutes: verifyTtlMin,
+      },
     });
   } catch (error) {
     logger.warn("Failed to deliver initial verification email during registration", {
@@ -452,6 +462,8 @@ export async function requestPasswordReset(
       id: accounts.id,
       publicId: accounts.publicId,
       username: accounts.username,
+      locale: accounts.locale,
+      timeZone: accounts.timeZone,
       emailVerifiedAt: accounts.emailVerifiedAt,
       status: accounts.status,
       deletedAt: accounts.deletedAt,
@@ -494,18 +506,42 @@ export async function requestPasswordReset(
   });
 
   const resetUrl = `${getAppUrl(deps)}/reset-password?token=${encodeURIComponent(rawToken)}`;
-  await deps.mailAdapter.send({
-    to: email,
-    subject: "HelloPit 密码重置指引",
-    text: `您好 ${account.username}，\n\n请访问以下链接设置新密码（${resetTtlMin} 分钟内有效，仅可使用一次）：\n${resetUrl}\n\n如非本人操作，请忽略此邮件。`,
-    idempotencyKey: `pwreset-${account.publicId}-${tokenHash.slice(0, 12)}`,
-  });
+  try {
+    await dispatchIdentityTemplatedEmail(deps, {
+      eventType: "identity.password_reset.requested.v1",
+      to: email,
+      locale: account.locale,
+      timeZone: account.timeZone,
+      recipientAccountId: account.id,
+      accountPublicId: account.publicId,
+      idempotencyKey: `pwreset-${account.publicId}-${tokenHash.slice(0, 12)}`,
+      variables: {
+        username: account.username,
+        resetUrl,
+        expiresInMinutes: resetTtlMin,
+      },
+    });
+  } catch (error) {
+    // 路径 A 直发失败时作废旧哈希，保障冷却后重新签发全新高熵 Token（绝不复用明文）
+    await deps.db
+      .update(authTokens)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(authTokens.tokenHash, tokenHash),
+          eq(authTokens.purpose, "password_reset"),
+          isNull(authTokens.consumedAt)
+        )
+      )
+      .catch(() => undefined);
+    throw error;
+  }
 
   return neutralResponse;
 }
 
 export async function confirmPasswordReset(
-  deps: Pick<IdentityDeps, "db" | "redis" | "clock">,
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock" | "appUrl">,
   input: { token: string; newPassword: string }
 ): Promise<{ accountPublicId: string; revokedSessions: number }> {
   const clock = deps.clock ?? systemClock;
@@ -576,7 +612,10 @@ export async function confirmPasswordReset(
       .returning({
         id: accounts.id,
         publicId: accounts.publicId,
+        username: accounts.username,
         emailLower: accounts.emailLower,
+        locale: accounts.locale,
+        timeZone: accounts.timeZone,
       });
 
     const account = updatedAccounts[0];
@@ -603,6 +642,24 @@ export async function confirmPasswordReset(
           isNull(authTokens.consumedAt)
         )
       );
+
+    await enqueueOutboxEvent(tx, {
+      eventType: "identity.password.changed.v1",
+      idempotencyKey: `pw-changed:${account.publicId}:${now.getTime()}`,
+      payload: {
+        eventType: "identity.password.changed.v1",
+        to: account.emailLower,
+        recipientAccountId: account.id,
+        locale: account.locale,
+        timeZone: account.timeZone,
+        variables: {
+          username: account.username,
+          changedAtFormatted: now.toISOString(),
+          settingsSecurityUrl: `${getAppUrl(deps)}/settings`,
+        },
+      },
+      clock,
+    });
 
     return account;
   });
@@ -823,6 +880,8 @@ export async function resendVerificationEmail(
       username: accounts.username,
       email: accounts.email,
       emailLower: accounts.emailLower,
+      locale: accounts.locale,
+      timeZone: accounts.timeZone,
       emailVerifiedAt: accounts.emailVerifiedAt,
       status: accounts.status,
       deletedAt: accounts.deletedAt,
@@ -873,12 +932,36 @@ export async function resendVerificationEmail(
   });
 
   const verifyUrl = `${getAppUrl(deps)}/verify-email?token=${encodeURIComponent(rawToken)}`;
-  await deps.mailAdapter.send({
-    to: account.email,
-    subject: "请验证您的 HelloPit 注册邮箱",
-    text: `您好 ${account.username}，\n\n请访问以下链接完成邮箱验证（${verifyTtlMin} 分钟内有效）：\n${verifyUrl}\n\n如非本人操作，请忽略此邮件。`,
-    idempotencyKey: `resend-verify-${account.publicId}-${tokenHash.slice(0, 12)}`,
-  });
+  try {
+    await dispatchIdentityTemplatedEmail(deps, {
+      eventType: "identity.email_verification.requested.v1",
+      to: account.email,
+      locale: account.locale,
+      timeZone: account.timeZone,
+      recipientAccountId: account.id,
+      accountPublicId: account.publicId,
+      idempotencyKey: `resend-verify-${account.publicId}-${tokenHash.slice(0, 12)}`,
+      variables: {
+        username: account.username,
+        verifyUrl,
+        expiresInMinutes: verifyTtlMin,
+      },
+    });
+  } catch (error) {
+    // 路径 A 发送失败时作废当前未消费哈希，确保下一次允许重新签发
+    await deps.db
+      .update(authTokens)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(authTokens.tokenHash, tokenHash),
+          eq(authTokens.purpose, "email_verification"),
+          isNull(authTokens.consumedAt)
+        )
+      )
+      .catch(() => undefined);
+    throw error;
+  }
 
   return {
     sent: true,

@@ -1,6 +1,10 @@
+import { createNotificationEmailDispatchPort } from "@/modules/notification";
+import { createMailAdapter } from "@/shared/adapters";
 import { checkDatabaseHealth, closeSharedDatabase, getDb } from "@/shared/db";
+import { getEnv } from "@/shared/env";
 import { createLogger } from "@/shared/logger";
 import { dispatchPendingOutboxEvents } from "@/shared/outbox";
+import { registerDefaultEmailDispatchFactory } from "@/shared/ports/email-dispatch";
 import { createQueueClient, createWorkerRuntime, DEFAULT_QUEUE_NAME } from "@/shared/queue";
 import { checkRedisHealth, closeSharedRedis } from "@/shared/redis";
 import { ShutdownCoordinator } from "@/shared/shutdown";
@@ -32,6 +36,18 @@ function getQuarterHourBucket(now: Date): string {
 }
 
 async function startWorker(): Promise<void> {
+  registerDefaultEmailDispatchFactory((ctx) =>
+    createNotificationEmailDispatchPort({
+      db: ctx.db,
+      redis: ctx.redis,
+      mailAdapter: ctx.mailAdapter,
+      clock: ctx.clock,
+      appUrl: ctx.appUrl,
+    })
+  );
+  const env = getEnv();
+  const workerMailAdapter = createMailAdapter(env);
+
   const shutdown = new ShutdownCoordinator();
   shutdown.register("redis", () => closeSharedRedis());
   shutdown.register("postgres", () => closeSharedDatabase());
@@ -67,7 +83,12 @@ async function startWorker(): Promise<void> {
       job.name,
       {
         eventType: job.data?.eventType,
+        outboxEventId: job.data?.eventId,
         ...(job.data?.payload ?? {}),
+      },
+      {
+        mailAdapter: workerMailAdapter,
+        appUrl: env.APP_URL,
       }
     );
 

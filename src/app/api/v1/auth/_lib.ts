@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ZodError, type z } from "zod";
+import { ensureEmailDispatchRegistered } from "@/app/_lib/email-dispatch-bootstrap";
 import {
   getIdentityDeps,
   IdentityError,
@@ -15,6 +16,8 @@ import {
   parseCookieHeader,
   verifyCsrfOrResponse,
 } from "@/shared/security";
+
+ensureEmailDispatchRegistered();
 
 export const OAUTH_FLOW_COOKIE_NAME = "hellopit_oauth_flow";
 

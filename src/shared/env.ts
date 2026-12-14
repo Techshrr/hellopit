@@ -44,6 +44,7 @@ const envSchema = z.object({
   // 邮件适配器配置（支持 fake / http / smtp 可插拔切换）
   MAIL_TRANSPORT: z.enum(["fake", "http", "smtp"]).default("fake"),
   MAIL_FROM: z.string().default("HelloPit <noreply@hellopit.local>"),
+  MAIL_EHLO_DOMAIN: z.string().trim().min(1).optional(),
   MAIL_HTTP_ENDPOINT: z.string().url().optional(),
   MAIL_HTTP_API_KEY: z.string().optional(),
   SMTP_HOST: z.string().optional(),

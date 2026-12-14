@@ -9,14 +9,19 @@ import {
 } from "@/modules/engagement";
 import { cleanupOrphanMediaAssets, getMediaDeps } from "@/modules/media";
 import {
+  deliverOutboxEmailJob,
   getNotificationDeps,
   handleReplyCreatedNotification,
   handleUpvoteNotification,
+  isKnownOutboxEmailEventType,
+  type OutboxEmailJobPayload,
   type ReplyCreatedNotificationPayload,
   type UpvoteNotificationPayload,
 } from "@/modules/notification";
+import { createMailAdapter, type MailAdapter } from "@/shared/adapters";
 import type { Clock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
+import { getEnv } from "@/shared/env";
 import { runWithJobIdempotency } from "@/shared/outbox";
 
 export const MEDIA_CLEANUP_JOB_NAME = "media.cleanup_orphans" as const;
@@ -29,6 +34,8 @@ export const NOTIFICATION_UPVOTE_RECEIVED_EVENT = "notification.upvote_received"
 export interface WorkerJobOverrides {
   clock?: Clock;
   redis?: Redis;
+  mailAdapter?: MailAdapter;
+  appUrl?: string;
   trustLevelPolicy?: TrustLevelPolicyConfig | null;
 }
 
@@ -86,6 +93,23 @@ export async function executeWorkerJobPayload(
         clock: overrides.clock,
       },
       payload as unknown as UpvoteNotificationPayload
+    );
+  }
+
+  if (isKnownOutboxEmailEventType(effectiveName) && payload && typeof payload.to === "string") {
+    const env = getEnv();
+    return deliverOutboxEmailJob(
+      {
+        db,
+        redis: overrides.redis ?? getNotificationDeps().redis,
+        mailAdapter: overrides.mailAdapter ?? createMailAdapter(env),
+        clock: overrides.clock,
+        appUrl: overrides.appUrl ?? env.APP_URL,
+      },
+      {
+        ...(payload as unknown as OutboxEmailJobPayload),
+        eventType: effectiveName,
+      }
     );
   }
 

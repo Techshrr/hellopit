@@ -2,13 +2,18 @@ import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { systemClock } from "@/shared/clock";
 import { getValidatedV1Defaults } from "@/shared/config/v1-defaults";
 import type { Database } from "@/shared/db";
+import { enqueueOutboxEvent } from "@/shared/outbox";
 import {
   acquireCooldown,
   consumeRateLimit,
   generateOpaqueToken,
   hashSecretToken,
 } from "@/shared/security";
-import { assertEmailDomainAllowed } from "./email-allowlist-service";
+import { assertEmailDomainAllowed, isEmailDomainAllowed } from "./email-allowlist-service";
+import {
+  dispatchIdentityTemplatedEmail,
+  maskEmailForSecurityAlert,
+} from "./email-helper";
 import { IdentityError } from "./errors";
 import { isSessionReauthenticated } from "./oauth-service";
 import { accounts, authTokens, oauthIdentities, usernameAliases } from "./schema";
@@ -152,6 +157,8 @@ export async function requestEmailChange(
   const rawToken = generateOpaqueToken(32);
   const tokenHash = hashSecretToken(rawToken);
 
+  const appUrl = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
+
   const acctInfo = await deps.db.transaction(async (tx) => {
     const locked = await tx
       .select({
@@ -159,6 +166,8 @@ export async function requestEmailChange(
         publicId: accounts.publicId,
         username: accounts.username,
         emailLower: accounts.emailLower,
+        locale: accounts.locale,
+        timeZone: accounts.timeZone,
         deletedAt: accounts.deletedAt,
       })
       .from(accounts)
@@ -219,18 +228,69 @@ export async function requestEmailChange(
       createdAt: now,
     });
 
+    if (
+      account.emailLower &&
+      (await isEmailDomainAllowed(
+        { db: deps.db, redis: deps.redis, clock },
+        account.emailLower,
+        { expectEmailAddress: true }
+      ))
+    ) {
+      await enqueueOutboxEvent(tx, {
+        eventType: "identity.email_change.alert.v1",
+        idempotencyKey: `email-change-alert:${account.publicId}:${tokenHash.slice(0, 12)}`,
+        payload: {
+          eventType: "identity.email_change.alert.v1",
+          to: account.emailLower,
+          recipientAccountId: account.id,
+          locale: account.locale,
+          timeZone: account.timeZone,
+          variables: {
+            username: account.username,
+            pendingEmailMasked: maskEmailForSecurityAlert(newEmail),
+            requestedAtFormatted: now.toISOString(),
+            securityUrl: `${appUrl}/settings`,
+          },
+        },
+        clock,
+      });
+    }
+
     return account;
   });
 
-  const appUrl = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
   const confirmUrl = `${appUrl}/verify-email-change?token=${encodeURIComponent(rawToken)}`;
 
-  await deps.mailAdapter.send({
-    to: newEmail,
-    subject: "请确认更换您的 HelloPit 绑定邮箱",
-    text: `您好 ${acctInfo.username}，\n\n请访问以下链接确认将账户邮箱更换为 ${newEmail}（${verifyTtlMin} 分钟内有效）：\n${confirmUrl}\n\n在您确认前，原绑定邮箱与登录状态均保持有效。`,
-    idempotencyKey: `email-change-${acctInfo.publicId}-${tokenHash.slice(0, 12)}`,
-  });
+  try {
+    await dispatchIdentityTemplatedEmail(deps, {
+      eventType: "identity.email_change.requested.v1",
+      to: newEmail,
+      locale: acctInfo.locale,
+      timeZone: acctInfo.timeZone,
+      recipientAccountId: acctInfo.id,
+      accountPublicId: acctInfo.publicId,
+      idempotencyKey: `email-change-${acctInfo.publicId}-${tokenHash.slice(0, 12)}`,
+      variables: {
+        username: acctInfo.username,
+        newEmail,
+        confirmUrl,
+        expiresInMinutes: verifyTtlMin,
+      },
+    });
+  } catch (error) {
+    await deps.db
+      .update(authTokens)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(authTokens.tokenHash, tokenHash),
+          eq(authTokens.purpose, "email_change"),
+          isNull(authTokens.consumedAt)
+        )
+      )
+      .catch(() => undefined);
+    throw error;
+  }
 
   return {
     sent: true,
@@ -243,7 +303,7 @@ export async function requestEmailChange(
  * 第二阶段：通过 POST 确认一次性换绑 Token，原子切换主邮箱并清除 pending_email。
  */
 export async function confirmEmailChange(
-  deps: Pick<IdentityDeps, "db" | "clock"> & { redis?: IdentityDeps["redis"] },
+  deps: Pick<IdentityDeps, "db" | "clock" | "appUrl"> & { redis?: IdentityDeps["redis"] },
   input: { token: string }
 ): Promise<{ email: string }> {
   const clock = deps.clock ?? systemClock;
@@ -307,6 +367,10 @@ export async function confirmEmailChange(
     const locked = await tx
       .select({
         id: accounts.id,
+        publicId: accounts.publicId,
+        username: accounts.username,
+        locale: accounts.locale,
+        timeZone: accounts.timeZone,
         pendingEmail: accounts.pendingEmail,
         deletedAt: accounts.deletedAt,
       })
@@ -368,6 +432,25 @@ export async function confirmEmailChange(
           isNull(authTokens.consumedAt)
         )
       );
+
+    const appUrl = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
+    await enqueueOutboxEvent(tx, {
+      eventType: "identity.email_change.completed.v1",
+      idempotencyKey: `email-change-done:${account.publicId}:${now.getTime()}`,
+      payload: {
+        eventType: "identity.email_change.completed.v1",
+        to: account.pendingEmail,
+        recipientAccountId: account.id,
+        locale: account.locale,
+        timeZone: account.timeZone,
+        variables: {
+          username: account.username,
+          updatedAtFormatted: now.toISOString(),
+          settingsUrl: `${appUrl}/settings`,
+        },
+      },
+      clock,
+    });
 
     return { email: account.pendingEmail };
   });

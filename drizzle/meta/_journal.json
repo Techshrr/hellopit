@@ -155,6 +155,13 @@
       "when": 1797212498418,
       "tag": "0021_v2_t03_email_domain_allowlist",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797213748680,
+      "tag": "0022_v2_t07_email_deliveries",
+      "breakpoints": true
     }
   ]
 }
