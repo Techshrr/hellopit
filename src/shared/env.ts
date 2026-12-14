@@ -78,6 +78,16 @@ const envSchema = z.object({
     .string()
     .regex(/^[a-z0-9_]+$/i, "无效的 PostgreSQL 分词配置名称")
     .default("simple"),
+
+  // V2 商家身份 HMAC 密钥多版本与限额可配置项（生产环境须显式注入独立 KMS 派生密钥）
+  MERCHANT_IDENTITY_HMAC_KEY_VERSION: z.coerce.number().int().min(1).max(10).default(1),
+  MERCHANT_IDENTITY_HMAC_KEY_V1: z
+    .string()
+    .min(16)
+    .default("hellopit-dev-merchant-hmac-key-v1-do-not-use-in-prod"),
+  MERCHANT_IDENTITY_HMAC_KEY_V2: z.string().min(16).optional(),
+  MERCHANT_MAX_BUSINESS_PER_ACCOUNT: z.coerce.number().int().positive().max(100).default(10),
+  PRIVACY_EXPORT_TTL_HOURS: z.coerce.number().int().positive().max(720).default(72),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

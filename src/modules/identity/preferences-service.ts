@@ -173,3 +173,15 @@ export async function getAccountEmailContactForNotification(
     timeZone: isValidIanaTimeZone(row.timeZone) ? row.timeZone : "UTC",
   };
 }
+
+export async function resolveAccountIdByPublicId(
+  db: Database,
+  publicId: string
+): Promise<number | null> {
+  const rows = await db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(and(eq(accounts.publicId, publicId.trim()), isNull(accounts.deletedAt)))
+    .limit(1);
+  return rows[0]?.id ?? null;
+}

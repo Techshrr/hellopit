@@ -72,7 +72,9 @@ export async function appendModerationLog(
       | "email_allowlist"
       | "legal_document"
       | "jurisdiction"
-      | "privacy_request";
+      | "privacy_request"
+      | "merchant"
+      | "merchant_application";
     targetPublicId: string;
     nodeId?: number | null;
     beforeState?: string;

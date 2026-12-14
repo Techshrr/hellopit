@@ -48,6 +48,7 @@ export {
 export {
   getAccountEmailContactForNotification,
   getAccountPreferences,
+  resolveAccountIdByPublicId,
   updateAccountPreferences,
   type AccountPreferences,
   type NotificationAccountContact,
