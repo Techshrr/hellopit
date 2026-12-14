@@ -162,6 +162,13 @@
       "when": 1797213748680,
       "tag": "0022_v2_t07_email_deliveries",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797240553220,
+      "tag": "0023_v2_t08_email_preferences_unsubscribe",
+      "breakpoints": true
     }
   ]
 }

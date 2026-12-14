@@ -44,9 +44,11 @@ export {
   type ResolvedMention,
 } from "./lifecycle-service";
 export {
+  getAccountEmailContactForNotification,
   getAccountPreferences,
   updateAccountPreferences,
   type AccountPreferences,
+  type NotificationAccountContact,
   type UpdateAccountPreferencesInput,
 } from "./preferences-service";
 export {

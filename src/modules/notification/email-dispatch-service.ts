@@ -17,6 +17,16 @@ import {
 } from "@/shared/ports/email-dispatch";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import {
+  getOrCreateEmailPreferences,
+  hashEmailForNotification,
+  isCategoryEnabledInPrefs,
+  isEmailSuppressed,
+  isOptionalEmailCategory,
+  issueUnsubscribeToken,
+  maskEmailForNotification,
+  upsertEmailSuppression,
+} from "./email-preferences-service";
+import {
   EMAIL_SCENARIO_ROUTES,
   renderEmailTemplate,
   type EmailTemplateId,
@@ -61,27 +71,17 @@ const ROUTE_BY_EVENT_TYPE = new Map(
   EMAIL_SCENARIO_ROUTES.map((r) => [r.eventType, r] as const)
 );
 
-export function hashEmailForDeliveryAudit(email: string): string {
-  return crypto.createHash("sha256").update(email.trim().toLowerCase(), "utf8").digest("hex");
-}
-
-export function maskEmailForDeliveryAudit(email: string): string {
-  const trimmed = email.trim().toLowerCase();
-  const atIdx = trimmed.indexOf("@");
-  if (atIdx <= 0) {
-    return "***";
-  }
-  const local = trimmed.slice(0, atIdx);
-  const domain = trimmed.slice(atIdx + 1);
-  if (local.length <= 2) {
-    return `${local[0] ?? "*"}***@${domain}`;
-  }
-  return `${local.slice(0, 2)}***${local.slice(-1)}@${domain}`;
-}
+export const hashEmailForDeliveryAudit = hashEmailForNotification;
+export const maskEmailForDeliveryAudit = maskEmailForNotification;
 
 export function isKnownOutboxEmailEventType(eventType: string): boolean {
   const route = ROUTE_BY_EVENT_TYPE.get(eventType);
   return Boolean(route && route.deliveryPath === "outbox_b");
+}
+
+function isPermanentBounceError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error ?? "");
+  return /SMTP error \(5\d\d\)|permanent|550\s/i.test(msg);
 }
 
 async function recordEmailDeliveryAudit(
@@ -282,16 +282,24 @@ export function createNotificationEmailDispatchPort(
 }
 
 /**
- * 路径 B：BullMQ Worker 消费 `outbox_events` 邮件事件处理器。
- * 遵循 Pre-Send Gate：发送前实时复查中央邮箱白名单，若域名已被移出则落库 `blocked_allowlist`
- * 并**正常返回结束 Job**，严禁抛异常退避重试或进 `dead_letter`。
+ * 路径 B：BullMQ Worker 消费 `outbox_events` 邮件事件处理器（完整三重复查 Pre-Send Gate）：
+ * 1. Check 1（中央白名单唯一事实源）：拦截写 `blocked_allowlist` 并正常结束 Job；
+ * 2. Check 2（偏好与退订复查）：对可选类别拦截写 `skipped_unsubscribed` 并正常结束 Job；
+ * 3. Check 3（硬退信与投诉抑制）：拦截写 `suppressed` 并正常结束 Job；SMTP 5xx 永久失败自动入抑制库且停止重试；
+ * 4. 可选类邮件实际发送前签发退订 Token 附带 RFC 8058 一键退订头。
  */
 export async function deliverOutboxEmailJob(
   deps: NotificationEmailDispatchDeps,
   payload: OutboxEmailJobPayload
 ): Promise<{
   delivered: boolean;
-  status: "sent" | "blocked_allowlist" | "already_processed";
+  status:
+    | "sent"
+    | "blocked_allowlist"
+    | "skipped_unsubscribed"
+    | "suppressed"
+    | "failed_permanent"
+    | "already_processed";
   templateId: string;
 }> {
   const clock = deps.clock ?? systemClock;
@@ -302,6 +310,7 @@ export async function deliverOutboxEmailJob(
     throw new Error(`Unknown outbox email eventType: ${payload.eventType}`);
   }
 
+  const category = route?.category ?? "mandatory";
   const idempotencyKey =
     payload.idempotencyKey ??
     `outbox-mail:${payload.outboxEventId ?? crypto.randomUUID()}:${templateId}`;
@@ -319,6 +328,7 @@ export async function deliverOutboxEmailJob(
     };
   }
 
+  // Check 1：实时校验全站中央邮箱域名白名单
   const allowance = await evaluateEmailDomainAllowance(
     { db: deps.db, redis: deps.redis, clock },
     payload.to,
@@ -330,7 +340,7 @@ export async function deliverOutboxEmailJob(
       idempotencyKey,
       eventType: payload.eventType,
       templateId,
-      category: route?.category ?? "mandatory",
+      category,
       deliveryPath: "outbox_b",
       recipientAccountId: payload.recipientAccountId,
       recipientEmail: payload.to,
@@ -354,49 +364,166 @@ export async function deliverOutboxEmailJob(
     };
   }
 
+  // Check 2：实时复查可选类别退订偏好
+  if (isOptionalEmailCategory(category) && payload.recipientAccountId) {
+    const prefs = await getOrCreateEmailPreferences(
+      deps.db,
+      payload.recipientAccountId,
+      clock
+    );
+    if (!isCategoryEnabledInPrefs(prefs, category)) {
+      await recordEmailDeliveryAudit(deps.db, {
+        outboxEventId: payload.outboxEventId ?? null,
+        idempotencyKey,
+        eventType: payload.eventType,
+        templateId,
+        category,
+        deliveryPath: "outbox_b",
+        recipientAccountId: payload.recipientAccountId,
+        recipientEmail: payload.to,
+        effectiveLocale: "zh-CN",
+        fallbackUsed: false,
+        status: "skipped_unsubscribed",
+        errorCode: "USER_UNSUBSCRIBED",
+        now,
+      });
+      logger.info("Worker pre-send gate skipped email due to user unsubscribe preference", {
+        eventType: payload.eventType,
+        templateId,
+        category,
+        recipientMasked: maskEmailForDeliveryAudit(payload.to),
+      });
+      return {
+        delivered: false,
+        status: "skipped_unsubscribed",
+        templateId,
+      };
+    }
+  }
+
+  // Check 3：复查硬退信与投诉抑制状态（阻断非极高安全通知继续骚扰）
+  const suppressed = await isEmailSuppressed(deps.db, payload.to);
+  if (suppressed) {
+    await recordEmailDeliveryAudit(deps.db, {
+      outboxEventId: payload.outboxEventId ?? null,
+      idempotencyKey,
+      eventType: payload.eventType,
+      templateId,
+      category,
+      deliveryPath: "outbox_b",
+      recipientAccountId: payload.recipientAccountId,
+      recipientEmail: payload.to,
+      effectiveLocale: "zh-CN",
+      fallbackUsed: false,
+      status: "suppressed",
+      errorCode: "EMAIL_SUPPRESSED",
+      now,
+    });
+    logger.warn("Worker pre-send gate suppressed email due to prior hard bounce or complaint", {
+      eventType: payload.eventType,
+      templateId,
+      recipientMasked: maskEmailForDeliveryAudit(payload.to),
+    });
+    return {
+      delivered: false,
+      status: "suppressed",
+      templateId,
+    };
+  }
+
   const fmtCtx = await resolveRecipientFormattingContext(deps, {
     recipientAccountId: payload.recipientAccountId,
     locale: payload.locale,
     timeZone: payload.timeZone,
   });
 
+  const appUrl = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
+  let unsubscribeUrl: string | undefined;
+  if (isOptionalEmailCategory(category) && payload.recipientAccountId) {
+    const issued = await issueUnsubscribeToken(deps.db, {
+      accountId: payload.recipientAccountId,
+      category,
+      clock,
+    });
+    unsubscribeUrl = `${appUrl}/email/unsubscribe?token=${encodeURIComponent(issued.rawToken)}`;
+  }
+
   const rendered = renderEmailTemplate({
     templateId,
     locale: fmtCtx.locale,
     timeZone: fmtCtx.timeZone,
-    appUrl: deps.appUrl,
+    appUrl,
+    unsubscribeUrl,
     variables: payload.variables,
   });
 
-  const sendResult = await deps.mailAdapter.send({
-    to: payload.to,
-    subject: rendered.subject,
-    text: rendered.text,
-    html: rendered.html,
-    headers: rendered.headers,
-    idempotencyKey,
-  });
+  try {
+    const sendResult = await deps.mailAdapter.send({
+      to: payload.to,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      headers: rendered.headers,
+      idempotencyKey,
+    });
 
-  await recordEmailDeliveryAudit(deps.db, {
-    outboxEventId: payload.outboxEventId ?? null,
-    idempotencyKey,
-    eventType: payload.eventType,
-    templateId: rendered.templateId,
-    category: rendered.category,
-    deliveryPath: "outbox_b",
-    recipientAccountId: payload.recipientAccountId,
-    recipientEmail: payload.to,
-    effectiveLocale: rendered.effectiveLocale,
-    fallbackUsed: rendered.fallbackUsed,
-    status: "sent",
-    providerMessageId: sendResult.messageId,
-    now,
-    sentAt: now,
-  });
+    await recordEmailDeliveryAudit(deps.db, {
+      outboxEventId: payload.outboxEventId ?? null,
+      idempotencyKey,
+      eventType: payload.eventType,
+      templateId: rendered.templateId,
+      category: rendered.category,
+      deliveryPath: "outbox_b",
+      recipientAccountId: payload.recipientAccountId,
+      recipientEmail: payload.to,
+      effectiveLocale: rendered.effectiveLocale,
+      fallbackUsed: rendered.fallbackUsed,
+      status: "sent",
+      providerMessageId: sendResult.messageId,
+      now,
+      sentAt: now,
+    });
 
-  return {
-    delivered: true,
-    status: "sent",
-    templateId: rendered.templateId,
-  };
+    return {
+      delivered: true,
+      status: "sent",
+      templateId: rendered.templateId,
+    };
+  } catch (error) {
+    if (isPermanentBounceError(error)) {
+      const detail = error instanceof Error ? error.message : String(error);
+      await upsertEmailSuppression(deps.db, {
+        email: payload.to,
+        reason: "hard_bounce",
+        providerDetail: detail,
+        clock,
+      });
+      await recordEmailDeliveryAudit(deps.db, {
+        outboxEventId: payload.outboxEventId ?? null,
+        idempotencyKey,
+        eventType: payload.eventType,
+        templateId: rendered.templateId,
+        category: rendered.category,
+        deliveryPath: "outbox_b",
+        recipientAccountId: payload.recipientAccountId,
+        recipientEmail: payload.to,
+        effectiveLocale: rendered.effectiveLocale,
+        fallbackUsed: rendered.fallbackUsed,
+        status: "failed_permanent",
+        errorCode: "HARD_BOUNCE_5XX",
+        now,
+      });
+      logger.error("Permanent SMTP 5xx bounce; recipient added to suppression list", {
+        eventType: payload.eventType,
+        templateId: rendered.templateId,
+        recipientMasked: maskEmailForDeliveryAudit(payload.to),
+      });
+      return {
+        delivered: false,
+        status: "failed_permanent",
+        templateId: rendered.templateId,
+      };
+    }
+    throw error;
+  }
 }

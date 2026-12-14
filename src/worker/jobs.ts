@@ -80,6 +80,8 @@ export async function executeWorkerJobPayload(
         db,
         redis: overrides.redis ?? getNotificationDeps().redis,
         clock: overrides.clock,
+        mailAdapter: overrides.mailAdapter,
+        appUrl: overrides.appUrl,
       },
       payload as unknown as ReplyCreatedNotificationPayload
     );
@@ -91,6 +93,8 @@ export async function executeWorkerJobPayload(
         db,
         redis: overrides.redis ?? getNotificationDeps().redis,
         clock: overrides.clock,
+        mailAdapter: overrides.mailAdapter,
+        appUrl: overrides.appUrl,
       },
       payload as unknown as UpvoteNotificationPayload
     );

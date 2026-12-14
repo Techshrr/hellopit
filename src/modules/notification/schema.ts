@@ -75,3 +75,76 @@ export const emailDeliveries = pgTable(
 );
 
 export type EmailDeliveryRow = typeof emailDeliveries.$inferSelect;
+
+/**
+ * 邮件通知可选类别偏好表（V2-T08）：
+ * 仅控制可选类别（community_activity / trade_updates / product_updates）；
+ * 必要安全与关键交易通知（mandatory）不可关闭。
+ */
+export const emailPreferences = pgTable("email_preferences", {
+  id: serial("id").primaryKey(),
+  accountId: integer("account_id").notNull().unique(),
+  communityActivityEnabled: boolean("community_activity_enabled").notNull().default(true),
+  tradeUpdatesEnabled: boolean("trade_updates_enabled").notNull().default(true),
+  productUpdatesEnabled: boolean("product_updates_enabled").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * 邮件退订令牌表（仅保存 SHA-256 哈希，不暴露明文 Token 或邮箱）。
+ */
+export const emailUnsubscribeTokens = pgTable(
+  "email_unsubscribe_tokens",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    accountId: integer("account_id").notNull(),
+    category: varchar("category", { length: 32 }).notNull(),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("email_unsub_tokens_acct_idx").on(table.accountId, table.category),
+  ]
+);
+
+/**
+ * 退订操作审计记录（只增不改，记录来源 web_confirm / one_click_rfc8058 / preference_center）。
+ */
+export const emailUnsubscribeLogs = pgTable(
+  "email_unsubscribe_logs",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    accountId: integer("account_id").notNull(),
+    recipientEmailHash: varchar("recipient_email_hash", { length: 64 }).notNull(),
+    category: varchar("category", { length: 32 }).notNull(),
+    source: varchar("source", { length: 32 }).notNull(),
+    outcome: varchar("outcome", { length: 48 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("email_unsub_logs_acct_idx").on(table.accountId, table.createdAt),
+  ]
+);
+
+/**
+ * 硬退信（SMTP 5xx）与垃圾邮件投诉抑制表。
+ */
+export const emailSuppressions = pgTable(
+  "email_suppressions",
+  {
+    id: serial("id").primaryKey(),
+    emailHash: varchar("email_hash", { length: 64 }).notNull().unique(),
+    emailMasked: varchar("email_masked", { length: 128 }).notNull(),
+    reason: varchar("reason", { length: 32 }).notNull(),
+    providerDetail: text("provider_detail").notNull().default(""),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("email_suppressions_active_idx").on(table.active, table.reason),
+  ]
+);

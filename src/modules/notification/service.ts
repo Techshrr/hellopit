@@ -1,10 +1,17 @@
 import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type Redis from "ioredis";
 import { listTopicWatcherAccountIds } from "@/modules/engagement";
-import { getPublicAuthorsByIds, resolveMentions } from "@/modules/identity";
+import {
+  getAccountEmailContactForNotification,
+  getPublicAuthorsByIds,
+  resolveMentions,
+} from "@/modules/identity";
+import { createMailAdapter, type MailAdapter } from "@/shared/adapters";
 import { systemClock, type Clock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
+import { getEnv } from "@/shared/env";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import { deliverOutboxEmailJob } from "./email-dispatch-service";
 import {
   publishNotificationSignal,
   topicRepliesChannel,
@@ -17,6 +24,8 @@ export interface NotificationDeps {
   db: Database;
   redis?: Redis;
   clock?: Clock;
+  mailAdapter?: MailAdapter;
+  appUrl?: string;
 }
 
 export interface ReplyCreatedNotificationPayload {
@@ -102,7 +111,11 @@ export async function handleReplyCreatedNotification(
   }
 
   const excerpt = toExcerpt(payload.bodyMarkdown);
-  const createdRecords: Array<{ recipientAccountId: number; notificationId: number }> = [];
+  const createdRecords: Array<{
+    recipientAccountId: number;
+    notificationId: number;
+    type: NotificationType;
+  }> = [];
 
   for (const [recipientAccountId, type] of recipientTypeMap.entries()) {
     const inserted = await withPublicIdCollisionRetry(async (publicId) => {
@@ -136,7 +149,7 @@ export async function handleReplyCreatedNotification(
       return rows[0]!;
     });
 
-    createdRecords.push({ recipientAccountId, notificationId: inserted.id });
+    createdRecords.push({ recipientAccountId, notificationId: inserted.id, type });
   }
 
   // 向所有收件人推送个人通知更新信号，并向正在阅读该主题的连接推送新回复提示信号
@@ -167,6 +180,60 @@ export async function handleReplyCreatedNotification(
       }
     ),
   ]);
+
+  // 场景 #60-#62：在站内通知与 SSE 完成后投递可选社区活动邮件（退订绝不影响站内通知）
+  if (createdRecords.length > 0) {
+    const actorMap = await getPublicAuthorsByIds(deps.db, [payload.replyAuthorAccountId]).catch(
+      () => new Map()
+    );
+    const actorUsername =
+      actorMap.get(payload.replyAuthorAccountId)?.username ?? "member";
+    const appUrl = (deps.appUrl ?? getEnv().APP_URL).replace(/\/+$/, "");
+    const mailAdapter = deps.mailAdapter ?? createMailAdapter();
+    const topicFloorUrl = `${appUrl}/t/${payload.topicPublicId}?floor=${payload.floor}#floor-${payload.floor}`;
+
+    await Promise.all(
+      createdRecords.map(async ({ recipientAccountId, type }) => {
+        const contact = await getAccountEmailContactForNotification(
+          deps.db,
+          recipientAccountId
+        ).catch(() => null);
+        if (!contact || !contact.email || !contact.emailVerified) {
+          return;
+        }
+        const eventType =
+          type === "mention"
+            ? "notification.community.mention.v1"
+            : type === "reply"
+              ? "notification.community.reply.v1"
+              : "notification.community.watch.v1";
+
+        await deliverOutboxEmailJob(
+          {
+            db: deps.db,
+            redis: deps.redis,
+            mailAdapter,
+            clock,
+            appUrl,
+          },
+          {
+            eventType,
+            idempotencyKey: `community-mail:${eventType}:${payload.replyPublicId}:${recipientAccountId}`,
+            to: contact.email,
+            recipientAccountId: contact.accountId,
+            locale: contact.locale,
+            timeZone: contact.timeZone,
+            variables: {
+              topicTitle: payload.topicTitle,
+              floor: payload.floor,
+              actorUsername,
+              topicFloorUrl,
+            },
+          }
+        ).catch(() => undefined);
+      })
+    );
+  }
 
   return { notifiedCount: createdRecords.length };
 }
@@ -274,6 +341,44 @@ export async function handleUpvoteNotification(
       floor: payload.floor ?? undefined,
     }
   );
+
+  // 场景 #63：同对象按小时桶聚合发送社区赞同聚合邮件（不逐赞发信轰炸，退订绝不影响站内通知）
+  const contact = await getAccountEmailContactForNotification(
+    deps.db,
+    payload.recipientAccountId
+  ).catch(() => null);
+  if (contact && contact.email && contact.emailVerified) {
+    const appUrl = (deps.appUrl ?? getEnv().APP_URL).replace(/\/+$/, "");
+    const mailAdapter = deps.mailAdapter ?? createMailAdapter();
+    const hourBucket = now.toISOString().slice(0, 13);
+    const targetUrl =
+      payload.targetType === "reply" && payload.floor
+        ? `${appUrl}/t/${payload.topicPublicId}?floor=${payload.floor}#floor-${payload.floor}`
+        : `${appUrl}/t/${payload.topicPublicId}`;
+
+    await deliverOutboxEmailJob(
+      {
+        db: deps.db,
+        redis: deps.redis,
+        mailAdapter,
+        clock,
+        appUrl,
+      },
+      {
+        eventType: "notification.community.upvote_agg.v1",
+        idempotencyKey: `upvote-agg-mail:${payload.recipientAccountId}:${aggregateKey}:${hourBucket}`,
+        to: contact.email,
+        recipientAccountId: contact.accountId,
+        locale: contact.locale,
+        timeZone: contact.timeZone,
+        variables: {
+          targetSummary: payload.titleExcerpt || payload.topicPublicId,
+          aggregateCount: upserted.aggregateCount,
+          targetUrl,
+        },
+      }
+    ).catch(() => undefined);
+  }
 
   return {
     aggregated: true,

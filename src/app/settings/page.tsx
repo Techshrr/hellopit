@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
@@ -107,6 +108,23 @@ export default async function SettingsPage() {
           initialTimeZone={accountPreferences.timeZone}
           initialCountryCode={accountPreferences.residenceCountryCode}
         />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-200 p-4 text-xs dark:border-neutral-800">
+          <div>
+            <div className="font-semibold text-neutral-900 dark:text-neutral-100">
+              邮件通知偏好与退订管理
+            </div>
+            <p className="mt-0.5 text-neutral-500 dark:text-neutral-400">
+              分类控制社区互动、交易进展及产品动态邮件提醒。
+            </p>
+          </div>
+          <Link
+            href="/settings/notifications/email"
+            className="rounded border border-neutral-300 px-3 py-1.5 font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+          >
+            管理邮件偏好
+          </Link>
+        </div>
 
         <SettingsCredentialsPanel initialSummary={credentialsSummary} />
 

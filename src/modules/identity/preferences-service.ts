@@ -125,3 +125,51 @@ export async function updateAccountPreferences(
     residenceCountryCode: row.residenceCountryCode ?? null,
   };
 }
+
+export interface NotificationAccountContact {
+  accountId: number;
+  publicId: string;
+  username: string;
+  email: string | null;
+  emailVerified: boolean;
+  locale: LanguageCode;
+  timeZone: string;
+}
+
+/**
+ * 供 `notification` 通过公开边界只读获取收件人邮箱及语言偏好（遵守 11 模块边界）。
+ */
+export async function getAccountEmailContactForNotification(
+  db: Database,
+  accountId: number
+): Promise<NotificationAccountContact | null> {
+  const rows = await db
+    .select({
+      id: accounts.id,
+      publicId: accounts.publicId,
+      username: accounts.username,
+      email: accounts.email,
+      emailVerifiedAt: accounts.emailVerifiedAt,
+      locale: accounts.locale,
+      timeZone: accounts.timeZone,
+      status: accounts.status,
+    })
+    .from(accounts)
+    .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)))
+    .limit(1);
+
+  const row = rows[0];
+  if (!row || row.status === "deleted" || row.status === "banned") {
+    return null;
+  }
+
+  return {
+    accountId: row.id,
+    publicId: row.publicId,
+    username: row.username,
+    email: row.email ?? null,
+    emailVerified: row.emailVerifiedAt !== null,
+    locale: resolveLocaleOrDefault(row.locale),
+    timeZone: isValidIanaTimeZone(row.timeZone) ? row.timeZone : "UTC",
+  };
+}

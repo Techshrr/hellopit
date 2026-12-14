@@ -27,6 +27,22 @@ export {
   type RenderedEmailContent,
 } from "./email-templates";
 export {
+  applyUnsubscribeToken,
+  clearEmailSuppression,
+  getOrCreateEmailPreferences,
+  inspectUnsubscribeTokenReadOnly,
+  isEmailSuppressed,
+  issueUnsubscribeToken,
+  NotificationError,
+  OPTIONAL_EMAIL_CATEGORIES,
+  updateEmailPreferences,
+  upsertEmailSuppression,
+  type EmailPreferencesView,
+  type OptionalEmailCategory,
+  type UnsubscribeScope,
+  type UnsubscribeSource,
+} from "./email-preferences-service";
+export {
   publishNotificationSignal,
   topicRepliesChannel,
   userNotificationChannel,
