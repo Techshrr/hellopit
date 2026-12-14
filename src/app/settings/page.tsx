@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { SettingsCredentialsPanel } from "@/components/auth/SettingsCredentialsPanel";
 import { SettingsLifecyclePanel } from "@/components/auth/SettingsLifecyclePanel";
+import { SettingsLocalePreferencesPanel } from "@/components/auth/SettingsLocalePreferencesPanel";
 import { SettingsSessionsPanel } from "@/components/auth/SettingsSessionsPanel";
 import { SettingsPreferencesPanel } from "@/components/engagement/SettingsPreferencesPanel";
 import { SiteShell } from "@/components/layout/SiteShell";
@@ -13,6 +14,7 @@ import {
 } from "@/modules/engagement";
 import {
   getAccountCredentialsSummary,
+  getAccountPreferences,
   getAccountTrustLevelOverview,
   getIdentityDeps,
   listActiveSessions,
@@ -49,6 +51,7 @@ export default async function SettingsPage() {
     bookmarkedTopics,
     ignoredTopics,
     tlOverview,
+    accountPreferences,
   ] = await Promise.all([
     listActiveTabs(db),
     listActiveNodes(db),
@@ -61,6 +64,7 @@ export default async function SettingsPage() {
     listBookmarkedTopics(db, access.auth.accountId, 50),
     listIgnoredTopics(db, access.auth.accountId, 50),
     getAccountTrustLevelOverview(db, access.auth.accountId),
+    getAccountPreferences(db, access.auth.accountId),
   ]);
 
   return (
@@ -97,6 +101,12 @@ export default async function SettingsPage() {
             </dd>
           </div>
         </dl>
+
+        <SettingsLocalePreferencesPanel
+          initialLocale={accountPreferences.locale}
+          initialTimeZone={accountPreferences.timeZone}
+          initialCountryCode={accountPreferences.residenceCountryCode}
+        />
 
         <SettingsCredentialsPanel initialSummary={credentialsSummary} />
 

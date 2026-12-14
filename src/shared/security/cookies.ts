@@ -1,5 +1,10 @@
 import type { NextResponse } from "next/server";
 import { getEnv } from "../env";
+import {
+  LOCALE_COOKIE_MAX_AGE_SECONDS,
+  LOCALE_COOKIE_NAME,
+  type LanguageCode,
+} from "../i18n";
 
 export function parseCookieHeader(
   cookieHeader: string | null | undefined,
@@ -57,6 +62,19 @@ export function clearSessionCookie(response: NextResponse): void {
     sameSite: "lax",
     path: "/",
     maxAge: 0,
+    secure: isSessionCookieSecure(),
+  });
+}
+
+export function setLocaleCookie(
+  response: NextResponse,
+  locale: LanguageCode
+): void {
+  response.cookies.set(LOCALE_COOKIE_NAME, locale, {
+    httpOnly: false,
+    sameSite: "lax",
+    path: "/",
+    maxAge: LOCALE_COOKIE_MAX_AGE_SECONDS,
     secure: isSessionCookieSecure(),
   });
 }

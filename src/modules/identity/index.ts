@@ -27,6 +27,12 @@ export {
   type ResolvedMention,
 } from "./lifecycle-service";
 export {
+  getAccountPreferences,
+  updateAccountPreferences,
+  type AccountPreferences,
+  type UpdateAccountPreferencesInput,
+} from "./preferences-service";
+export {
   getAccountCredentialsSummary,
   handleGitHubOAuthCallback,
   isSessionReauthenticated,

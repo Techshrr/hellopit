@@ -15,6 +15,8 @@ export interface PublicSessionUser {
   trustLevel: number;
   emailVerified: boolean;
   status: string;
+  locale?: string;
+  timeZone?: string;
 }
 
 export interface SessionInfo {
@@ -59,6 +61,8 @@ function toPublicUser(row: {
   manualTrustLevelOverride: number | null;
   emailVerifiedAt: Date | null;
   status: string;
+  locale?: string;
+  timeZone?: string;
 }): PublicSessionUser {
   return {
     publicId: row.publicId,
@@ -67,6 +71,8 @@ function toPublicUser(row: {
     trustLevel: row.manualTrustLevelOverride ?? row.trustLevel,
     emailVerified: row.emailVerifiedAt !== null,
     status: row.status,
+    locale: row.locale ?? "zh-CN",
+    timeZone: row.timeZone ?? "UTC",
   };
 }
 
@@ -213,6 +219,8 @@ export async function authenticateSessionToken(
       publicId: accounts.publicId,
       username: accounts.username,
       role: accounts.role,
+      locale: accounts.locale,
+      timeZone: accounts.timeZone,
       trustLevel: accounts.trustLevel,
       manualTrustLevelOverride: accounts.manualTrustLevelOverride,
       emailVerifiedAt: accounts.emailVerifiedAt,

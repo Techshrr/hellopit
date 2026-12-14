@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { getServerAcceptLanguageSuggestion, getServerLocale } from "@/app/_lib/viewer";
 import { DailyCheckinCard } from "@/components/engagement/DailyCheckinCard";
 import { NotificationBell } from "@/components/notification/NotificationBell";
 import type { PublicSessionUser } from "@/modules/identity";
 import type { PublicNode, PublicTab } from "@/modules/taxonomy";
-import { zhCN } from "@/shared/copy/zh-CN";
+import { t, type LanguageCode } from "@/shared/i18n";
+import { LocaleToggle } from "./LocaleToggle";
 import { ThemeToggle } from "./ThemeToggle";
 
 export interface SiteShellProps {
@@ -13,17 +15,22 @@ export interface SiteShellProps {
   activeTabSlug?: string;
   activeNodeSlug?: string;
   viewer?: PublicSessionUser | null;
+  locale?: LanguageCode;
   children: ReactNode;
 }
 
-export function SiteShell({
+export async function SiteShell({
   tabs,
   nodes,
   activeTabSlug,
   activeNodeSlug,
   viewer = null,
+  locale: explicitLocale,
   children,
 }: SiteShellProps) {
+  const locale = explicitLocale ?? (await getServerLocale());
+  const suggestedLocale = await getServerAcceptLanguageSuggestion(locale);
+
   return (
     <div className="min-h-screen bg-neutral-100 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       {/* 顶部导航栏 */}
@@ -34,21 +41,22 @@ export function SiteShell({
               href="/"
               className="shrink-0 text-base font-bold tracking-tight text-neutral-900 dark:text-neutral-50"
             >
-              {zhCN.site.name}
+              {t(locale, "site.name")}
             </Link>
             <form action="/search" method="GET" className="hidden w-64 sm:block">
               <input
                 type="search"
                 name="q"
                 data-shortcut-search
-                placeholder={zhCN.nav.searchPlaceholder}
-                aria-label={zhCN.nav.searchPlaceholder}
+                placeholder={t(locale, "nav.searchPlaceholder")}
+                aria-label={t(locale, "nav.searchPlaceholder")}
                 className="h-8 w-full rounded border border-neutral-300 bg-neutral-50 px-2.5 text-xs text-neutral-800 placeholder:text-neutral-400 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
             </form>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <LocaleToggle currentLocale={locale} suggestedLocale={suggestedLocale} />
             <ThemeToggle />
             {viewer ? (
               <>
@@ -58,7 +66,7 @@ export function SiteShell({
                     href="/moderation"
                     className="hidden rounded border border-neutral-200 px-2 py-1 text-xs text-neutral-700 hover:bg-neutral-50 sm:inline-block dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
                   >
-                    治理台
+                    {t(locale, "nav.moderation")}
                   </Link>
                 ) : null}
                 {viewer.role === "admin" ? (
@@ -66,14 +74,14 @@ export function SiteShell({
                     href="/admin"
                     className="hidden rounded border border-neutral-200 px-2 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-50 sm:inline-block dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
                   >
-                    管理后台
+                    {t(locale, "nav.admin")}
                   </Link>
                 ) : null}
                 <Link
                   href="/new"
                   className="rounded bg-neutral-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
                 >
-                  发布 Topic
+                  {t(locale, "nav.newTopic")}
                 </Link>
                 <Link
                   href="/settings"
@@ -91,13 +99,13 @@ export function SiteShell({
                   href="/login"
                   className="hidden rounded border border-neutral-200 px-2 py-1 text-xs text-neutral-700 hover:bg-neutral-50 sm:inline-block dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
                 >
-                  {zhCN.nav.login}
+                  {t(locale, "nav.login")}
                 </Link>
                 <Link
                   href="/register"
                   className="hidden rounded bg-neutral-900 px-2 py-1 text-xs font-medium text-white hover:bg-neutral-800 sm:inline-block dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
                 >
-                  {zhCN.nav.register}
+                  {t(locale, "nav.register")}
                 </Link>
               </>
             )}
@@ -119,7 +127,7 @@ export function SiteShell({
                 : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
             }`}
           >
-            {zhCN.nav.allTabs}
+            {t(locale, "nav.allTabs")}
           </Link>
           {tabs.map((tab) => {
             const isActive = activeTabSlug === tab.slug;
@@ -148,26 +156,26 @@ export function SiteShell({
           {/* 个人卡片与签到占位（未验证账户按匿名访客降级，不暴露私有信息） */}
           <section className="rounded border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900">
             <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-              {viewer ? viewer.username : zhCN.sidebar.welcomeTitle}
+              {viewer ? viewer.username : t(locale, "sidebar.welcomeTitle")}
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
               {viewer
-                ? `已认证 Member · 当前信任等级 TL${viewer.trustLevel}`
-                : zhCN.sidebar.welcomeDesc}
+                ? t(locale, "sidebar.memberBadge", { trustLevel: viewer.trustLevel })
+                : t(locale, "sidebar.welcomeDesc")}
             </p>
             <div className="mt-2.5 border-t border-neutral-100 pt-2 text-xs text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
-              {viewer ? <DailyCheckinCard /> : zhCN.sidebar.checkinPlaceholder}
+              {viewer ? <DailyCheckinCard /> : t(locale, "sidebar.checkinPlaceholder")}
             </div>
           </section>
 
           {/* Node 导航 */}
           <section className="rounded border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900">
             <h2 className="text-xs font-semibold tracking-wide text-neutral-500 uppercase dark:text-neutral-400">
-              {zhCN.sidebar.nodesTitle}
+              {t(locale, "sidebar.nodesTitle")}
             </h2>
             {nodes.length === 0 ? (
               <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
-                {zhCN.taxonomy.emptyTabs}
+                {t(locale, "taxonomy.emptyTabs")}
               </p>
             ) : (
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -186,7 +194,7 @@ export function SiteShell({
                       <span>{node.name}</span>
                       {node.isTradeEnabled ? (
                         <span className="rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
-                          {zhCN.taxonomy.tradeEnabledBadge}
+                          {t(locale, "taxonomy.tradeEnabledBadge")}
                         </span>
                       ) : null}
                     </Link>
@@ -199,17 +207,17 @@ export function SiteShell({
           {/* 热议占位 */}
           <section className="rounded border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900">
             <h2 className="text-xs font-semibold tracking-wide text-neutral-500 uppercase dark:text-neutral-400">
-              {zhCN.sidebar.hotTopicsTitle}
+              {t(locale, "sidebar.hotTopicsTitle")}
             </h2>
             <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
-              {zhCN.sidebar.hotTopicsEmpty}
+              {t(locale, "sidebar.hotTopicsEmpty")}
             </p>
           </section>
         </aside>
       </div>
 
       <footer className="mx-auto max-w-6xl px-3 pb-6 text-xs text-neutral-500 sm:px-4 dark:text-neutral-500">
-        <span>{zhCN.nav.shortcutsHint}</span>
+        <span>{t(locale, "nav.shortcutsHint")}</span>
       </footer>
     </div>
   );

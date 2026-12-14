@@ -1,14 +1,20 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { getServerLocale } from "@/app/_lib/viewer";
 import { KeyboardShortcuts } from "@/components/layout/KeyboardShortcuts";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
-import { zhCN } from "@/shared/copy/zh-CN";
+import { t } from "@/shared/i18n";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: `${zhCN.site.name} — ${zhCN.site.tagline}`,
-  description: zhCN.site.tagline,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getServerLocale();
+  const siteName = t(locale, "site.name");
+  const tagline = t(locale, "site.tagline");
+  return {
+    title: `${siteName} — ${tagline}`,
+    description: tagline,
+  };
+}
 
 const THEME_INIT_SCRIPT = `
 (() => {
@@ -21,9 +27,13 @@ const THEME_INIT_SCRIPT = `
 })();
 `.trim();
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default async function RootLayout({
+  children,
+}: Readonly<{ children: ReactNode }>) {
+  const locale = await getServerLocale();
+
   return (
-    <html lang="zh-CN" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
