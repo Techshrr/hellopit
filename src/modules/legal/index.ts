@@ -13,6 +13,20 @@ export {
   type LegalScope,
   type PublishedLegalDocumentView,
 } from "./service";
+export {
+  assertJurisdictionAllowed,
+  checkJurisdictionPolicy,
+  listJurisdictionPolicies,
+  normalizeIsoCountryCode,
+  upsertJurisdictionPolicy,
+  type AdminJurisdictionPolicyView,
+  type JurisdictionAssertionInput,
+  type JurisdictionAssertionResult,
+  type JurisdictionCapability,
+  type JurisdictionRegionDimension,
+  type PublicJurisdictionCheckView,
+  type UpsertJurisdictionPolicyInput,
+} from "./jurisdiction-service";
 
 export const LEGAL_DOCUMENT_TYPES = [
   "terms_of_service",

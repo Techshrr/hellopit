@@ -8,6 +8,7 @@ import type {
   InviteCodeItem,
   RegistrationMode,
 } from "@/modules/identity";
+import type { AdminJurisdictionPolicyView } from "@/modules/legal";
 import type {
   AdminEditableConfigItem,
   AdminModeratorBindingItem,
@@ -25,6 +26,7 @@ export interface AdminConsoleClientProps {
     entries: EmailAllowlistRule[];
     audits: EmailAllowlistAuditItem[];
   };
+  initialJurisdictionPolicies?: AdminJurisdictionPolicyView[];
 }
 
 export function AdminConsoleClient({
@@ -35,6 +37,7 @@ export function AdminConsoleClient({
   initialInviteCodes,
   initialConfigs,
   initialEmailAllowlist,
+  initialJurisdictionPolicies,
 }: AdminConsoleClientProps) {
   const router = useRouter();
   const [tabs, setTabs] = useState(initialTabs);
@@ -98,6 +101,19 @@ export function AdminConsoleClient({
     JSON.stringify(initialConfigs[0]?.value ?? null, null, 2)
   );
   const [configReason, setConfigReason] = useState("");
+
+  // 地区准入开关（V2-T05）
+  const [jurisdictionList, setJurisdictionList] = useState<AdminJurisdictionPolicyView[]>(
+    initialJurisdictionPolicies ?? []
+  );
+  const [jurCountryCode, setJurCountryCode] = useState("");
+  const [jurIndividual, setJurIndividual] = useState(true);
+  const [jurBusiness, setJurBusiness] = useState(true);
+  const [jurTrade, setJurTrade] = useState(true);
+  const [jurMinAge, setJurMinAge] = useState("");
+  const [jurSlaDays, setJurSlaDays] = useState("");
+  const [jurNotes, setJurNotes] = useState("");
+  const [jurReason, setJurReason] = useState("");
 
   function clearFeedback() {
     setNotice(null);
@@ -1167,6 +1183,169 @@ export function AdminConsoleClient({
             {allowlistAudits[0]!.actorLabel}（{allowlistAudits[0]!.reason}）
           </div>
         ) : null}
+      </section>
+
+      {/* 地区准入开关（V2-T05） */}
+      <section
+        id="admin-jurisdictions"
+        className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800"
+      >
+        <div>
+          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+            地区准入与合规开关（Jurisdiction Feature Gate）
+          </h2>
+          <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+            未配置的 ISO 3166-1 国家/地区默认拒绝商家入驻；请求 IP 仅作风控参考，绝不替代声明地校验。
+          </p>
+        </div>
+
+        <form
+          onSubmit={async (e: FormEvent) => {
+            e.preventDefault();
+            clearFeedback();
+            setBusy(true);
+            try {
+              const res = await fetch("/api/v1/admin/jurisdictions", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  countryCode: jurCountryCode.trim().toUpperCase(),
+                  individualMerchantEnabled: jurIndividual,
+                  businessMerchantEnabled: jurBusiness,
+                  tradeEnabled: jurTrade,
+                  minimumAge: jurMinAge.trim() ? Number(jurMinAge.trim()) : null,
+                  privacyRequestSlaDays: jurSlaDays.trim() ? Number(jurSlaDays.trim()) : null,
+                  notes: jurNotes.trim(),
+                  reason: jurReason.trim(),
+                }),
+              });
+              const data = (await res.json().catch(() => ({}))) as {
+                ok?: boolean;
+                policy?: AdminJurisdictionPolicyView;
+                error?: { message?: string };
+              };
+              if (!res.ok || !data.ok) {
+                setError(data.error?.message ?? "保存地区准入策略失败");
+                return;
+              }
+              const listRes = await fetch("/api/v1/admin/jurisdictions");
+              if (listRes.ok) {
+                const listData = (await listRes.json()) as {
+                  policies: AdminJurisdictionPolicyView[];
+                };
+                setJurisdictionList(listData.policies);
+              }
+              setNotice(`已保存地区准入配置：${data.policy?.countryCode ?? jurCountryCode}`);
+              router.refresh();
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+        >
+          <input
+            type="text"
+            maxLength={2}
+            required
+            placeholder="ISO 2位代码 (如 SG / JP / US)"
+            value={jurCountryCode}
+            onChange={(e) => setJurCountryCode(e.target.value.toUpperCase())}
+            className="rounded border border-neutral-300 bg-white px-2.5 py-1 uppercase dark:border-neutral-700 dark:bg-neutral-950"
+          />
+          <input
+            type="number"
+            min={13}
+            max={120}
+            placeholder="最低年龄门槛（可留空）"
+            value={jurMinAge}
+            onChange={(e) => setJurMinAge(e.target.value)}
+            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+          />
+          <input
+            type="number"
+            min={1}
+            max={365}
+            placeholder="隐私 SLA 天数（可留空）"
+            value={jurSlaDays}
+            onChange={(e) => setJurSlaDays(e.target.value)}
+            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+          />
+          <div className="flex flex-wrap items-center gap-4 sm:col-span-3">
+            <label className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={jurIndividual}
+                onChange={(e) => setJurIndividual(e.target.checked)}
+              />
+              允许个人商家
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={jurBusiness}
+                onChange={(e) => setJurBusiness(e.target.checked)}
+              />
+              允许企业商家
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={jurTrade}
+                onChange={(e) => setJurTrade(e.target.checked)}
+              />
+              允许交易功能
+            </label>
+          </div>
+          <input
+            type="text"
+            placeholder="内部合规备注（不对外展示）"
+            value={jurNotes}
+            onChange={(e) => setJurNotes(e.target.value)}
+            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+          />
+          <input
+            type="text"
+            required
+            placeholder="操作审计理由（必填）"
+            value={jurReason}
+            onChange={(e) => setJurReason(e.target.value)}
+            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+          />
+          <button
+            type="submit"
+            disabled={busy}
+            className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+          >
+            保存地区策略
+          </button>
+        </form>
+
+        {jurisdictionList.length === 0 ? (
+          <p className="text-[11px] text-neutral-500">
+            暂未配置任何开放国家/地区，所有国家默认拒绝商家入驻。
+          </p>
+        ) : (
+          <div className="space-y-1">
+            {jurisdictionList.map((item) => (
+              <div
+                key={item.countryCode}
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-100 px-2.5 py-1.5 text-[11px] dark:border-neutral-800"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono font-semibold">{item.countryCode}</span>
+                  <span>个人商家：{item.individualMerchantEnabled ? "开" : "关"}</span>
+                  <span>企业商家：{item.businessMerchantEnabled ? "开" : "关"}</span>
+                  <span>交易：{item.tradeEnabled ? "开" : "关"}</span>
+                  {item.minimumAge !== null ? <span>最小年龄：{item.minimumAge}</span> : null}
+                  {item.privacyRequestSlaDays !== null ? (
+                    <span>隐私 SLA：{item.privacyRequestSlaDays}天</span>
+                  ) : null}
+                </div>
+                {item.notes ? <span className="text-neutral-400">{item.notes}</span> : null}
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

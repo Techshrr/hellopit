@@ -118,3 +118,19 @@ export const consentRecords = pgTable(
     index("consent_records_acct_cat_idx").on(table.accountId, table.consentCategory, table.recordedAt),
   ]
 );
+
+/**
+ * ISO 3166-1 alpha-2 地区合规与商家准入开关策略表（V2-T05）：
+ * 未配置地区默认拒绝商家入驻（individualMerchantEnabled / businessMerchantEnabled = false），
+ * 并支持按国家/地区差异化配置年龄门槛、隐私请求处理期限与贸易开放状态。
+ */
+export const jurisdictionPolicies = pgTable("jurisdiction_policies", {
+  countryCode: varchar("country_code", { length: 2 }).primaryKey(),
+  individualMerchantEnabled: boolean("individual_merchant_enabled").notNull().default(false),
+  businessMerchantEnabled: boolean("business_merchant_enabled").notNull().default(false),
+  tradeEnabled: boolean("trade_enabled").notNull().default(false),
+  minimumAge: integer("minimum_age"),
+  privacyRequestSlaDays: integer("privacy_request_sla_days"),
+  notes: text("notes").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

@@ -130,6 +130,9 @@ export function SettingsLocalePreferencesPanel({
             data-testid="preferences-country-input"
             className="mt-1 h-9 w-full rounded border border-neutral-300 bg-white px-2.5 text-xs uppercase text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
           />
+          <span className="mt-1 block text-[11px] text-neutral-500 dark:text-neutral-400">
+            申报居住国家/地区（ISO 3166-1 两位代码），与请求 IP 及商家注册地相互独立；未获开放地区默认拒绝商家入驻。
+          </span>
         </label>
 
         <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
