@@ -47,20 +47,29 @@ describe("V2-T08 邮件偏好中心、Worker Pre-Send 三重拦截与 V1 社区�
   const clock = new FakeClock(new Date("2026-12-14T10:00:00.000Z"));
 
   async function cleanup() {
+    const t08EmailHashes = [
+      "t08_u1@example.com",
+      "t08_u2@example.com",
+      "t08_author@example.com",
+      "t08_watcher@example.com",
+      "t08_replier@example.com",
+      "t08_mention@example.com",
+    ].map((e) => hashSecretToken(e.trim().toLowerCase()));
     await pool.query(
-      "DELETE FROM email_deliveries WHERE recipient_email_masked LIKE '%t08_%'"
+      "DELETE FROM email_deliveries WHERE idempotency_key LIKE 't08-%' OR recipient_email_hash = ANY($1::text[]) OR (recipient_account_id IS NOT NULL AND recipient_account_id NOT IN (SELECT id FROM accounts))",
+      [t08EmailHashes]
     );
     await pool.query(
-      "DELETE FROM email_unsubscribe_logs WHERE account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 't08_%')"
+      "DELETE FROM email_unsubscribe_logs WHERE account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 't08_%') OR account_id NOT IN (SELECT id FROM accounts)"
     );
     await pool.query(
-      "DELETE FROM email_unsubscribe_tokens WHERE account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 't08_%')"
+      "DELETE FROM email_unsubscribe_tokens WHERE account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 't08_%') OR account_id NOT IN (SELECT id FROM accounts)"
     );
     await pool.query(
-      "DELETE FROM email_preferences WHERE account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 't08_%')"
+      "DELETE FROM email_preferences WHERE account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 't08_%') OR account_id NOT IN (SELECT id FROM accounts)"
     );
     await pool.query(
-      "DELETE FROM notifications WHERE recipient_account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 't08_%')"
+      "DELETE FROM notifications WHERE recipient_account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 't08_%') OR recipient_account_id NOT IN (SELECT id FROM accounts)"
     );
     await pool.query(
       "DELETE FROM topics WHERE author_account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 't08_%')"

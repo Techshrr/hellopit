@@ -22,6 +22,7 @@ import {
   readSessionTokenFromRequest,
   requireVerifiedMember,
 } from "../auth/_lib";
+import { enforceLegalAcceptanceGate } from "../legal/_lib";
 
 export const dynamic = "force-dynamic";
 
@@ -98,6 +99,12 @@ export async function POST(request: Request) {
 
   const parsed = await parseJsonBody(request, createTopicSchema);
   if ("response" in parsed) return parsed.response;
+
+  const legalError = await enforceLegalAcceptanceGate(
+    authRes.auth.accountId,
+    parsed.data.trade ? "trade_action" : "community_write"
+  );
+  if (legalError) return legalError;
 
   try {
     const topic = await createTopic(getDiscussionDeps(), {

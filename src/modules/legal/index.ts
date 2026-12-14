@@ -1,4 +1,19 @@
 export { LegalError } from "./errors";
+export {
+  assertRequiredLegalAcceptances,
+  ensureLegalCatalogSeeded,
+  getPublicLegalDocumentBySlug,
+  isKnownLegalDocType,
+  LEGAL_DOCUMENT_CATALOG,
+  listPublicLegalDocuments,
+  publishLegalDocumentVersion,
+  recordLegalAcceptances,
+  type LegalAcceptanceType,
+  type LegalCatalogEntrySpec,
+  type LegalScope,
+  type PublishedLegalDocumentView,
+} from "./service";
+
 export const LEGAL_DOCUMENT_TYPES = [
   "terms_of_service",
   "privacy_policy",

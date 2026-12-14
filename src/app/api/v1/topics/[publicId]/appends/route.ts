@@ -2,6 +2,7 @@ import { z } from "zod";
 import { createAppend, DiscussionError, getDiscussionDeps } from "@/modules/discussion";
 import { jsonNoStore } from "@/shared/security";
 import { enforceCsrf, parseJsonBody, requireVerifiedMember } from "../../../auth/_lib";
+import { enforceLegalAcceptanceGate } from "../../../legal/_lib";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,12 @@ export async function POST(
 
   const authRes = await requireVerifiedMember(request);
   if ("response" in authRes) return authRes.response;
+
+  const legalError = await enforceLegalAcceptanceGate(
+    authRes.auth.accountId,
+    "community_write"
+  );
+  if (legalError) return legalError;
 
   const parsed = await parseJsonBody(request, appendSchema);
   if ("response" in parsed) return parsed.response;

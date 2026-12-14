@@ -31,13 +31,13 @@ describe("V2-T08 真实 Next.js HTTP 邮件偏好中心、GET 防预取与 RFC 8
 
   async function cleanup() {
     await pool.query(
-      "DELETE FROM email_unsubscribe_logs WHERE account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 'http_t08_%')"
+      "DELETE FROM email_unsubscribe_logs WHERE account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 'http_t08_%') OR account_id NOT IN (SELECT id FROM accounts)"
     );
     await pool.query(
-      "DELETE FROM email_unsubscribe_tokens WHERE account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 'http_t08_%')"
+      "DELETE FROM email_unsubscribe_tokens WHERE account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 'http_t08_%') OR account_id NOT IN (SELECT id FROM accounts)"
     );
     await pool.query(
-      "DELETE FROM email_preferences WHERE account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 'http_t08_%')"
+      "DELETE FROM email_preferences WHERE account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 'http_t08_%') OR account_id NOT IN (SELECT id FROM accounts)"
     );
     await pool.query(
       "DELETE FROM accounts WHERE username_lower LIKE 'http_t08_%'"

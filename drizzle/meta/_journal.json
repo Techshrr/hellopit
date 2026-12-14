@@ -169,6 +169,13 @@
       "when": 1797240553220,
       "tag": "0023_v2_t08_email_preferences_unsubscribe",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797245303575,
+      "tag": "0024_v2_t04_legal_documents",
+      "breakpoints": true
     }
   ]
 }

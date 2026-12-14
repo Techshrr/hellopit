@@ -13,6 +13,7 @@ import {
   parseJsonBody,
   requireVerifiedMember,
 } from "../../../auth/_lib";
+import { enforceLegalAcceptanceGate } from "../../../legal/_lib";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,12 @@ export async function POST(
 
   const authRes = await requireVerifiedMember(request);
   if ("response" in authRes) return authRes.response;
+
+  const legalError = await enforceLegalAcceptanceGate(
+    authRes.auth.accountId,
+    "community_write"
+  );
+  if (legalError) return legalError;
 
   const parsed = await parseJsonBody(request, createReplySchema);
   if ("response" in parsed) return parsed.response;
