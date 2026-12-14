@@ -18,6 +18,24 @@ export {
   type TradeIntentView,
   type TradeTransactionStatus,
 } from "./intent-service";
+export {
+  cancelTradeTransaction,
+  claimTransactionCompletion,
+  COMPLETION_CLAIM_STATUSES,
+  confirmTransactionCompletion,
+  getTradeTransactionDetail,
+  listMyTradeTransactions,
+  rejectCompletionClaim,
+  timeoutCompletionClaims,
+  TRADE_COMPLETION_TIMEOUT_JOB_NAME,
+  withdrawCompletionClaim,
+  type CompletionClaimStatus,
+  type TradeCompletionClaimView,
+  type TradeTransactionDetailView,
+  type TradeTransactionEventView,
+  type TradeTransactionSummaryView,
+  type TransactionDeps,
+} from "./transaction-service";
 export { getMarketplaceDeps } from "./runtime";
 export {
   assertActorAuthorizedForParty,

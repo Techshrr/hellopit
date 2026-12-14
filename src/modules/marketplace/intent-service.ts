@@ -22,7 +22,7 @@ import { enqueueOutboxEvent, type DbOrTx } from "@/shared/outbox";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { consumeRateLimit } from "@/shared/security";
 import { MarketplaceError } from "./errors";
-import { tradeIntentEvents, tradeIntents, tradeTransactions } from "./schema";
+import { tradeIntentEvents, tradeIntents, tradeTransactionEvents, tradeTransactions } from "./schema";
 import {
   assertActorAuthorizedForParty,
   assertNoSelfTrade,
@@ -608,13 +608,14 @@ export async function acceptTradeIntent(
           actorAccountIdsB: [intent.requesterActorAccountId],
         });
 
-        // 检查同一 Topic 是否已存在进行中的正式交易，触发二次防误操作确认
+        // 检查同一 Topic 是否已存在进行中的正式交易，触发二次防误操作确认（同时校验整型主键与 publicId）
         const activeCountRes = await tx
           .select({ count: sql<number>`count(*)::int` })
           .from(tradeTransactions)
           .where(
             and(
               eq(tradeTransactions.tradeTopicId, intent.tradeTopicId),
+              eq(tradeTransactions.topicPublicId, intent.topicPublicId),
               inArray(tradeTransactions.status, ["InProgress", "CompletionPending"])
             )
           );
@@ -679,6 +680,18 @@ export async function acceptTradeIntent(
           actorPartyId: posterParty.partyId,
           reason: input.confirmMultiTransaction ? "ACCEPTED_MULTI_CONFIRMED" : "ACCEPTED",
           transactionId: txRow.id,
+          createdAt: now,
+        });
+
+        await tx.insert(tradeTransactionEvents).values({
+          transactionId: txRow.id,
+          fromStatus: null,
+          toStatus: "InProgress",
+          eventType: "created",
+          actorAccountId: input.actorAccountId,
+          actorPartyType: posterParty.partyType,
+          actorPartyId: posterParty.partyId,
+          reason: "INTENT_ACCEPTED",
           createdAt: now,
         });
 

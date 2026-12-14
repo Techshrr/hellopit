@@ -59,7 +59,7 @@ describe("V2-T12 Trade Intent 独立聚合、4 层防自买自卖、并发原子
   let adminPool: Pool;
   const createdDbs: string[] = [];
   const createdPools: Pool[] = [];
-  const redis = createRedisClient(redisUrl);
+  const createdRedises: ReturnType<typeof createRedisClient>[] = [];
   const mailAdapter = new FakeMailAdapter();
   const turnstileAdapter = new FakeTurnstileAdapter();
 
@@ -70,6 +70,8 @@ describe("V2-T12 Trade Intent 独立聚合、4 层防自买自卖、并发原子
     const url = buildDbUrl(BASE_TEST_DB_URL, dbName);
     const pool = new Pool({ connectionString: url });
     createdPools.push(pool);
+    const redis = createRedisClient(redisUrl, { keyPrefix: `${dbName}:` });
+    createdRedises.push(redis);
     await runMigrationsWithLock(pool, { migrationsFolder: FULL_DRIZZLE_DIR });
     const db = createDatabase(pool);
     const clock = new FakeClock(new Date("2026-06-10T00:00:00.000Z"));
@@ -100,12 +102,13 @@ describe("V2-T12 Trade Intent 独立聚合、4 层防自买自卖、并发原子
         { tabSlug: "t12-tab", slug: "t12-trade", name: "T12交易", isTradeEnabled: true, sortOrder: 1 },
       ],
     });
-    return { pool, db, clock };
+    return { pool, db, redis, clock };
   }
 
   async function createVerifiedMember(
     db: ReturnType<typeof createDatabase>,
     pool: Pool,
+    redis: ReturnType<typeof createRedisClient>,
     clock: FakeClock,
     username: string,
     trustLevel = 0
@@ -136,6 +139,7 @@ describe("V2-T12 Trade Intent 独立聚合、4 层防自买自卖、并发原子
 
   async function createVerifiedBusinessMerchant(
     db: ReturnType<typeof createDatabase>,
+    redis: ReturnType<typeof createRedisClient>,
     clock: FakeClock,
     adminId: number,
     ownerId: number,
@@ -169,7 +173,11 @@ describe("V2-T12 Trade Intent 独立聚合、4 层防自买自卖、并发原子
     return m;
   }
 
-  async function drainOutbox(db: ReturnType<typeof createDatabase>, clock: FakeClock) {
+  async function drainOutbox(
+    db: ReturnType<typeof createDatabase>,
+    redis: ReturnType<typeof createRedisClient>,
+    clock: FakeClock
+  ) {
     for (let round = 0; round < 4; round += 1) {
       const dispatched = await dispatchPendingOutboxEvents(
         db,
@@ -188,12 +196,13 @@ describe("V2-T12 Trade Intent 独立聚合、4 层防自买自卖、并发原子
   }
 
   beforeAll(async () => {
-    const keys = await redis.keys("marketplace:*");
-    if (keys.length > 0) await redis.del(...keys);
     adminPool = new Pool({ connectionString: BASE_TEST_DB_URL });
   });
 
   afterAll(async () => {
+    for (const r of createdRedises) {
+      await r.quit().catch(() => r.disconnect());
+    }
     for (const pool of createdPools) {
       await pool.end().catch(() => undefined);
     }
@@ -205,17 +214,16 @@ describe("V2-T12 Trade Intent 独立聚合、4 层防自买自卖、并发原子
       await adminPool.query(`DROP DATABASE IF EXISTS "${dbName}"`);
     }
     await adminPool.end();
-    await redis.quit().catch(() => redis.disconnect());
   });
 
   it("覆盖角色映射、deal 拦截、4 层防自买自卖、主体部分唯一索引、冷却撤回与不可篡改触发器", async () => {
-    const { pool, db, clock } = await createScratchDb("matrix");
-    const admin = await createVerifiedMember(db, pool, clock, "t12_admin", 5);
-    const sellerMember = await createVerifiedMember(db, pool, clock, "t12_seller", 3);
-    const buyerMember = await createVerifiedMember(db, pool, clock, "t12_buyer", 3);
+    const { pool, db, redis, clock } = await createScratchDb("matrix");
+    const admin = await createVerifiedMember(db, pool, redis, clock, "t12_admin", 5);
+    const sellerMember = await createVerifiedMember(db, pool, redis, clock, "t12_seller", 3);
+    const buyerMember = await createVerifiedMember(db, pool, redis, clock, "t12_buyer", 3);
 
-    const personSeller = await createVerifiedMember(db, pool, clock, "t12_nat_a", 3);
-    const personAltAccount = await createVerifiedMember(db, pool, clock, "t12_nat_b", 0);
+    const personSeller = await createVerifiedMember(db, pool, redis, clock, "t12_nat_a", 3);
+    const personAltAccount = await createVerifiedMember(db, pool, redis, clock, "t12_nat_b", 0);
     const indA = await createMerchantDraft(
       { db, redis, mailAdapter, clock },
       {
@@ -238,10 +246,10 @@ describe("V2-T12 Trade Intent 独立聚合、4 层防自买自卖、并发原子
       { reviewerAccountId: admin.accountId, applicationPublicId: indAApp.publicId, decision: "verified", notes: "个人核验通过" }
     );
 
-    const bizShared = await createVerifiedBusinessMerchant(db, clock, admin.accountId, sellerMember.accountId, "t12-biz-shared");
-    const tm1 = await createVerifiedMember(db, pool, clock, "t12_tm1", 0);
-    const tm2 = await createVerifiedMember(db, pool, clock, "t12_tm2", 0);
-    const editorUser = await createVerifiedMember(db, pool, clock, "t12_editor", 0);
+    const bizShared = await createVerifiedBusinessMerchant(db, redis, clock, admin.accountId, sellerMember.accountId, "t12-biz-shared");
+    const tm1 = await createVerifiedMember(db, pool, redis, clock, "t12_tm1", 0);
+    const tm2 = await createVerifiedMember(db, pool, redis, clock, "t12_tm2", 0);
+    const editorUser = await createVerifiedMember(db, pool, redis, clock, "t12_editor", 0);
 
     for (const [acc, role] of [
       [tm1, "trade_manager"],
@@ -268,7 +276,7 @@ describe("V2-T12 Trade Intent 独立聚合、4 层防自买自卖、并发原子
       );
     }
 
-    const bizCross = await createVerifiedBusinessMerchant(db, clock, admin.accountId, buyerMember.accountId, "t12-biz-cross");
+    const bizCross = await createVerifiedBusinessMerchant(db, redis, clock, admin.accountId, buyerMember.accountId, "t12-biz-cross");
     await inviteMerchantMember(
       { db, redis, mailAdapter, clock },
       {
@@ -501,7 +509,7 @@ describe("V2-T12 Trade Intent 独立聚合、4 层防自买自卖、并发原子
     ).rejects.toMatchObject({ code: "INTENT_DECLINE_COOLDOWN", status: 429 });
 
     const mailCountBeforeDrain = mailAdapter.sentMessages.length;
-    await drainOutbox(db, clock);
+    await drainOutbox(db, redis, clock);
     const newMails = mailAdapter.sentMessages.slice(mailCountBeforeDrain);
     const newSubjects = newMails.map((m) => m.subject);
     expect(newSubjects.some((s) => s.includes("撤回"))).toBe(true);
@@ -516,17 +524,17 @@ describe("V2-T12 Trade Intent 独立聚合、4 层防自买自卖、并发原子
   });
 
   it("高并发 Accept/Withdraw/TopicClose/Expire 零 40P01 死锁、多单二次确认与 ClosedByTopic 联动", async () => {
-    const { pool, db, clock } = await createScratchDb("race");
-    const admin = await createVerifiedMember(db, pool, clock, "t12_race_admin", 5);
-    const sellerOwner = await createVerifiedMember(db, pool, clock, "t12_race_owner", 0);
-    const sellerTm = await createVerifiedMember(db, pool, clock, "t12_race_tm", 0);
-    const buyer1 = await createVerifiedMember(db, pool, clock, "t12_race_b1", 0);
-    const buyer2 = await createVerifiedMember(db, pool, clock, "t12_race_b2", 0);
-    const buyer3 = await createVerifiedMember(db, pool, clock, "t12_race_b3", 0);
-    const buyer4 = await createVerifiedMember(db, pool, clock, "t12_race_b4", 0);
-    const buyer5 = await createVerifiedMember(db, pool, clock, "t12_race_b5", 0);
+    const { pool, db, redis, clock } = await createScratchDb("race");
+    const admin = await createVerifiedMember(db, pool, redis, clock, "t12_race_admin", 5);
+    const sellerOwner = await createVerifiedMember(db, pool, redis, clock, "t12_race_owner", 0);
+    const sellerTm = await createVerifiedMember(db, pool, redis, clock, "t12_race_tm", 0);
+    const buyer1 = await createVerifiedMember(db, pool, redis, clock, "t12_race_b1", 0);
+    const buyer2 = await createVerifiedMember(db, pool, redis, clock, "t12_race_b2", 0);
+    const buyer3 = await createVerifiedMember(db, pool, redis, clock, "t12_race_b3", 0);
+    const buyer4 = await createVerifiedMember(db, pool, redis, clock, "t12_race_b4", 0);
+    const buyer5 = await createVerifiedMember(db, pool, redis, clock, "t12_race_b5", 0);
 
-    const biz = await createVerifiedBusinessMerchant(db, clock, admin.accountId, sellerOwner.accountId, "t12-race-biz");
+    const biz = await createVerifiedBusinessMerchant(db, redis, clock, admin.accountId, sellerOwner.accountId, "t12-race-biz");
     await inviteMerchantMember(
       { db, redis, mailAdapter, clock },
       {
@@ -669,7 +677,7 @@ describe("V2-T12 Trade Intent 独立聚合、4 层防自买自卖、并发原子
       reason: "测试重开",
       now: new Date(clock.now().getTime() + 1000),
     });
-    const postReopenBuyer = await createVerifiedMember(db, pool, clock, "t12_reopen_b", 0);
+    const postReopenBuyer = await createVerifiedMember(db, pool, redis, clock, "t12_reopen_b", 0);
     const pendingToBeClosed = await createTradeIntent(
       { db, redis, clock },
       { topicPublicId: topic.publicId, actorAccountId: postReopenBuyer.accountId }
@@ -683,7 +691,7 @@ describe("V2-T12 Trade Intent 独立聚合、4 层防自买自卖、并发原子
     });
 
     const sentBeforeOutbox = mailAdapter.sentMessages.length;
-    await drainOutbox(db, clock);
+    await drainOutbox(db, redis, clock);
     const rowAfterClose = await db
       .select()
       .from(tradeIntents)

@@ -1,13 +1,23 @@
+import crypto from "node:crypto";
+import path from "node:path";
+import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bootstrapEmailDomainAllowlist } from "@/modules/identity";
 import { seedTaxonomy } from "@/modules/taxonomy";
-import { createDatabase, createPool } from "@/shared/db";
+import { createDatabase } from "@/shared/db";
 import { runMigrationsWithLock } from "@/shared/db/migrate";
 import { createRedisClient } from "@/shared/redis";
 import { assertIsolatedTestEnv } from "../helpers/env-guard";
 import { startRealNextServer, type RunningNextServer } from "../helpers/next-server";
 
-const { databaseUrl, redisUrl } = assertIsolatedTestEnv();
+const { databaseUrl: BASE_TEST_DB_URL, redisUrl } = assertIsolatedTestEnv();
+const FULL_DRIZZLE_DIR = path.join(process.cwd(), "drizzle");
+
+function buildDbUrl(baseUrl: string, dbName: string): string {
+  const parsed = new URL(baseUrl);
+  parsed.pathname = `/${dbName}`;
+  return parsed.toString();
+}
 
 function extractCookiePair(setCookies: string[], name: string): string {
   for (const header of setCookies) {
@@ -25,28 +35,24 @@ function getSetCookies(res: Response): string[] {
 }
 
 describe("V2-T12 真实 Next.js HTTP Trade Intent 发起、多单确认、Editor 越权拦截与 SSR 工作台测试", () => {
-  const pool = createPool(databaseUrl);
-  const db = createDatabase(pool);
+  const adminPool = new Pool({ connectionString: BASE_TEST_DB_URL });
+  const dbName = `hp_http_t12_${crypto.randomBytes(4).toString("hex")}`;
+  const scratchDbUrl = buildDbUrl(BASE_TEST_DB_URL, dbName);
+  let pool: Pool;
   const redis = createRedisClient(redisUrl);
   let server: RunningNextServer;
   const runKey = Date.now().toString(36);
 
-  async function cleanup() {
-    await pool.query("DELETE FROM nodes WHERE slug = 'http-t12-trade'");
-    await pool.query("DELETE FROM tabs WHERE slug = 'http-t12-tab'");
+  beforeAll(async () => {
+    await adminPool.query(`CREATE DATABASE "${dbName}"`);
+    pool = new Pool({ connectionString: scratchDbUrl });
+    const db = createDatabase(pool);
+    await runMigrationsWithLock(pool, { migrationsFolder: FULL_DRIZZLE_DIR });
     const keys = [
       ...(await redis.keys("*10.52.*")),
       ...(await redis.keys("marketplace:intent:*")),
-      ...(await redis.keys("discussion:merchant*")),
-      ...(await redis.keys("cooldown:auth:*")),
-      ...(await redis.keys("rl:auth:*")),
     ];
     if (keys.length > 0) await redis.del(...keys);
-  }
-
-  beforeAll(async () => {
-    await runMigrationsWithLock(pool);
-    await cleanup();
     await bootstrapEmailDomainAllowlist(
       { db, redis },
       {
@@ -68,16 +74,21 @@ describe("V2-T12 真实 Next.js HTTP Trade Intent 发起、多单确认、Editor
       ],
     });
     server = await startRealNextServer({
-      DATABASE_URL: databaseUrl,
+      DATABASE_URL: scratchDbUrl,
       REDIS_URL: redisUrl,
     });
   }, 60_000);
 
   afterAll(async () => {
     await server?.stop();
-    await cleanup();
     await redis.quit().catch(() => redis.disconnect());
-    await pool.end();
+    await pool?.end().catch(() => undefined);
+    await adminPool.query(
+      `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`,
+      [dbName]
+    );
+    await adminPool.query(`DROP DATABASE IF EXISTS "${dbName}"`);
+    await adminPool.end();
   });
 
   const shortKey = runKey.slice(-6);

@@ -23,6 +23,8 @@ import {
 import {
   closePendingIntentsByTopic,
   expirePendingTradeIntents,
+  timeoutCompletionClaims,
+  TRADE_COMPLETION_TIMEOUT_JOB_NAME,
   TRADE_INTENT_EXPIRY_SCAN_JOB_NAME,
 } from "@/modules/marketplace";
 import { cleanupOrphanMediaAssets, getMediaDeps } from "@/modules/media";
@@ -105,6 +107,14 @@ export async function executeWorkerJobPayload(
 
   if (effectiveName === TRADE_INTENT_EXPIRY_SCAN_JOB_NAME) {
     return expirePendingTradeIntents({
+      db,
+      clock: overrides.clock,
+      appUrl: overrides.appUrl,
+    });
+  }
+
+  if (effectiveName === TRADE_COMPLETION_TIMEOUT_JOB_NAME) {
+    return timeoutCompletionClaims({
       db,
       clock: overrides.clock,
       appUrl: overrides.appUrl,

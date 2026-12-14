@@ -1,11 +1,15 @@
 import Redis from "ioredis";
 import { getEnv } from "../env";
 
-export function createRedisClient(redisUrl: string = getEnv().REDIS_URL): Redis {
+export function createRedisClient(
+  redisUrl: string = getEnv().REDIS_URL,
+  options?: { keyPrefix?: string }
+): Redis {
   return new Redis(redisUrl, {
     maxRetriesPerRequest: 3,
     enableReadyCheck: true,
     lazyConnect: true,
+    ...(options?.keyPrefix ? { keyPrefix: options.keyPrefix } : {}),
   });
 }
 

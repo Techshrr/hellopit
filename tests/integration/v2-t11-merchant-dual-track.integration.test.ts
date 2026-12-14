@@ -51,7 +51,7 @@ describe("V2-T11 商家公开主页、TL0 双轨豁免发 Trade Topic、企业�
   let adminPool: Pool;
   const createdDbs: string[] = [];
   const createdPools: Pool[] = [];
-  const redis = createRedisClient(redisUrl);
+  const createdRedises: ReturnType<typeof createRedisClient>[] = [];
   const mailAdapter = new FakeMailAdapter();
   const turnstileAdapter = new FakeTurnstileAdapter();
 
@@ -62,6 +62,8 @@ describe("V2-T11 商家公开主页、TL0 双轨豁免发 Trade Topic、企业�
     const url = buildDbUrl(BASE_TEST_DB_URL, dbName);
     const pool = new Pool({ connectionString: url });
     createdPools.push(pool);
+    const redis = createRedisClient(redisUrl, { keyPrefix: `${dbName}:` });
+    createdRedises.push(redis);
     await runMigrationsWithLock(pool, { migrationsFolder: FULL_DRIZZLE_DIR });
     const db = createDatabase(pool);
     const clock = new FakeClock(new Date("2026-06-01T00:00:00.000Z"));
@@ -92,12 +94,13 @@ describe("V2-T11 商家公开主页、TL0 双轨豁免发 Trade Topic、企业�
         { tabSlug: "t11-tab", slug: "t11-trade", name: "T11交易", isTradeEnabled: true, sortOrder: 1 },
       ],
     });
-    return { pool, db, clock };
+    return { pool, db, redis, clock };
   }
 
   async function createVerifiedUser(
     pool: Pool,
     db: ReturnType<typeof createDatabase>,
+    redis: ReturnType<typeof createRedisClient>,
     clock: FakeClock,
     username: string,
     email: string,
@@ -125,6 +128,7 @@ describe("V2-T11 商家公开主页、TL0 双轨豁免发 Trade Topic、企业�
   });
 
   afterAll(async () => {
+    for (const r of createdRedises) await r.quit().catch(() => r.disconnect());
     for (const p of createdPools) await p.end().catch(() => undefined);
     for (const dbName of createdDbs) {
       await adminPool.query(
@@ -133,17 +137,16 @@ describe("V2-T11 商家公开主页、TL0 双轨豁免发 Trade Topic、企业�
       );
       await adminPool.query(`DROP DATABASE IF EXISTS "${dbName}"`);
     }
-    await redis.quit().catch(() => redis.disconnect());
     await adminPool.end();
   });
 
   it("TL0 Verified 商家可发含外链 Trade Topic（且 TL 保持 0），Editor 禁发，原发帖员工撤权后现 Trade Manager 接管改状态与 Append，Suspended 后自动关闭活跃帖", async () => {
-    const { pool, db, clock } = await createScratchDb("dual");
-    const owner = await createVerifiedUser(pool, db, clock, "t11_own", "t11_own@example.com", "10.11.0.1");
-    const tm1 = await createVerifiedUser(pool, db, clock, "t11_tm1", "t11_tm1@example.com", "10.11.0.2");
-    const tm2 = await createVerifiedUser(pool, db, clock, "t11_tm2", "t11_tm2@example.com", "10.11.0.3");
-    const editor = await createVerifiedUser(pool, db, clock, "t11_ed", "t11_ed@example.com", "10.11.0.4");
-    const adm = await createVerifiedUser(pool, db, clock, "t11_adm", "t11_adm@example.com", "10.11.0.5");
+    const { pool, db, redis, clock } = await createScratchDb("dual");
+    const owner = await createVerifiedUser(pool, db, redis, clock, "t11_own", "t11_own@example.com", "10.11.0.1");
+    const tm1 = await createVerifiedUser(pool, db, redis, clock, "t11_tm1", "t11_tm1@example.com", "10.11.0.2");
+    const tm2 = await createVerifiedUser(pool, db, redis, clock, "t11_tm2", "t11_tm2@example.com", "10.11.0.3");
+    const editor = await createVerifiedUser(pool, db, redis, clock, "t11_ed", "t11_ed@example.com", "10.11.0.4");
+    const adm = await createVerifiedUser(pool, db, redis, clock, "t11_adm", "t11_adm@example.com", "10.11.0.5");
 
     const biz = await createMerchantDraft(
       { db, redis, mailAdapter, clock },

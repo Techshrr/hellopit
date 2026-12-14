@@ -184,3 +184,73 @@ export const tradeTransactions = pgTable(
 export type TradeIntentRow = typeof tradeIntents.$inferSelect;
 export type TradeIntentEventRow = typeof tradeIntentEvents.$inferSelect;
 export type TradeTransactionRow = typeof tradeTransactions.$inferSelect;
+
+/**
+ * 交易记录追加式不可篡改事件历史表（V2-T13）：
+ * 由数据库 BEFORE UPDATE OR DELETE 触发器保护，永久不可覆写或物理删除。
+ */
+export const tradeTransactionEvents = pgTable(
+  "trade_transaction_events",
+  {
+    id: serial("id").primaryKey(),
+    transactionId: integer("transaction_id")
+      .notNull()
+      .references(() => tradeTransactions.id, { onDelete: "restrict" }),
+    fromStatus: varchar("from_status", { length: 24 }),
+    toStatus: varchar("to_status", { length: 24 }).notNull(),
+    eventType: varchar("event_type", { length: 48 }).notNull(),
+    actorAccountId: integer("actor_account_id"),
+    actorPartyType: varchar("actor_party_type", { length: 16 }),
+    actorPartyId: integer("actor_party_id"),
+    reason: text("reason").notNull().default(""),
+    claimId: integer("claim_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("trade_transaction_events_tx_idx").on(table.transactionId, table.createdAt),
+  ]
+);
+
+/**
+ * 交易完成确认声明历史表（V2-T13）：
+ * - 每笔交易同时最多存在一条 Pending 完成声明（部分唯一索引）；
+ * - 历史声明记录（Confirmed / Withdrawn / Rejected / TimedOut）永久保留不覆写；
+ * - 超时自动退回 InProgress 绝不推定完成且严禁刷新 last_meaningful_activity_at。
+ */
+export const tradeCompletionClaims = pgTable(
+  "trade_completion_claims",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    transactionId: integer("transaction_id")
+      .notNull()
+      .references(() => tradeTransactions.id, { onDelete: "restrict" }),
+    claimantPartyType: varchar("claimant_party_type", { length: 16 }).notNull(),
+    claimantPartyId: integer("claimant_party_id").notNull(),
+    claimantActorAccountId: integer("claimant_actor_account_id").notNull(),
+    note: text("note").notNull().default(""),
+    status: varchar("status", { length: 24 }).notNull().default("Pending"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    responderPartyType: varchar("responder_party_type", { length: 16 }),
+    responderPartyId: integer("responder_party_id"),
+    responderActorAccountId: integer("responder_actor_account_id"),
+    responseReason: text("response_reason").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("trade_completion_claims_pending_tx_uq")
+      .on(table.transactionId)
+      .where(sql`${table.status} = 'Pending'`),
+    index("trade_completion_claims_tx_idx").on(table.transactionId, table.createdAt),
+    index("trade_completion_claims_exp_idx").on(table.status, table.expiresAt),
+    check(
+      "trade_completion_claims_status_chk",
+      sql`${table.status} IN ('Pending', 'Confirmed', 'Withdrawn', 'Rejected', 'TimedOut')`
+    ),
+  ]
+);
+
+export type TradeTransactionEventRow = typeof tradeTransactionEvents.$inferSelect;
+export type TradeCompletionClaimRow = typeof tradeCompletionClaims.$inferSelect;
