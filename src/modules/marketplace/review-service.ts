@@ -890,3 +890,30 @@ export async function listMerchantPublicReviews(
     false
   );
 }
+
+/**
+ * 供 Admin 后台统一治理列表使用：仅列出已公开或已隐藏的评价记录，严格禁止透出 blind_pending 盲态内容。
+ */
+export async function adminListGovernanceTradeReviews(
+  db: Database,
+  limit = 30
+): Promise<TradeReviewPublicView[]> {
+  const safeLimit = Math.min(100, Math.max(1, limit));
+  const rows = await db
+    .select({
+      review: tradeReviews,
+      txPublicId: tradeTransactions.publicId,
+    })
+    .from(tradeReviews)
+    .innerJoin(tradeTransactions, eq(tradeReviews.transactionId, tradeTransactions.id))
+    .where(inArray(tradeReviews.visibilityStatus, ["published", "moderation_hidden"]))
+    .orderBy(desc(tradeReviews.updatedAt), desc(tradeReviews.id))
+    .limit(safeLimit);
+
+  return mapReviewsToView(
+    db,
+    rows.map((r) => ({ ...r.review, txPublicId: r.txPublicId })),
+    null,
+    false
+  );
+}

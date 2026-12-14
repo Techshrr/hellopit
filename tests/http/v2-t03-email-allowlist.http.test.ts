@@ -315,7 +315,32 @@ describe("V2-T03 真实 Next.js HTTP 全站中央邮箱白名单、OAuth 与存�
       "10.63.1.3"
     );
 
-    // 5. Admin 将 t03temp.example 移出白名单
+    // 5. 未重验证前移除白名单域名返回 403 REAUTH_REQUIRED，完成密码重验证后才允许执行 DELETE
+    const delBlockedRes = await fetch(`${server.baseUrl}/api/v1/admin/email-allowlist/t03temp.example`, {
+      method: "DELETE",
+      headers: {
+        Origin: server.baseUrl,
+        Cookie: adminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ reason: "下线合作域触发存量自救" }),
+    });
+    expect(delBlockedRes.status).toBe(403);
+    expect(((await delBlockedRes.json()) as { error: { code: string } }).error.code).toBe(
+      "REAUTH_REQUIRED"
+    );
+
+    const reauthAdminRes = await fetch(`${server.baseUrl}/api/v1/auth/reauthenticate`, {
+      method: "POST",
+      headers: {
+        Origin: server.baseUrl,
+        Cookie: adminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ currentPassword: "Password123!" }),
+    });
+    expect(reauthAdminRes.status).toBe(200);
+
     const delRes = await fetch(`${server.baseUrl}/api/v1/admin/email-allowlist/t03temp.example`, {
       method: "DELETE",
       headers: {

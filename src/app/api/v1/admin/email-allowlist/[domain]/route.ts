@@ -7,7 +7,7 @@ import {
 } from "@/modules/identity";
 import { appendModerationLog, getModerationDb } from "@/modules/moderation";
 import { jsonNoStore } from "@/shared/security";
-import { requireVerifiedAdmin } from "../../_lib";
+import { requireVerifiedAdminReauthenticated } from "../../_lib";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export async function DELETE(
   const csrfError = enforceCsrf(request);
   if (csrfError) return csrfError;
 
-  const guard = await requireVerifiedAdmin(request);
+  const guard = await requireVerifiedAdminReauthenticated(request);
   if ("response" in guard) return guard.response;
 
   const parsed = await parseJsonBody(request, removeAllowlistSchema);

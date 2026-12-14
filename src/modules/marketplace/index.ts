@@ -55,6 +55,7 @@ export {
   type TransactionReportTargetContext,
 } from "./transaction-service";
 export {
+  adminListGovernanceTradeReviews,
   getMerchantReputationPublicSummary,
   getTransactionReviewsForParticipant,
   hideTradeReviewByModeration,

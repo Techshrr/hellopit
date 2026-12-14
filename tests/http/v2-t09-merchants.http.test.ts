@@ -161,7 +161,7 @@ describe("V2-T09 真实 Next.js HTTP 商家创建门槛、唯一 Owner 注销拦
     expect(delBlockedRes.status).toBe(409);
     expect(await delBlockedRes.text()).toContain("LAST_MERCHANT_OWNER_CANNOT_DELETE");
 
-    // 4. 非 Admin 禁访 owner-recovery；Admin 可执行恢复并记录审计日志
+    // 4. 非 Admin 禁访 owner-recovery；Admin 未重验证返回 403 REAUTH_REQUIRED；重验证后可执行恢复并记录审计日志
     const nonAdminRec = await fetch(
       `${server.baseUrl}/api/v1/admin/merchants/${createdJson.merchant.publicId}/owner-recovery`,
       {
@@ -178,6 +178,38 @@ describe("V2-T09 真实 Next.js HTTP 商家创建门槛、唯一 Owner 注销拦
       }
     );
     expect(nonAdminRec.status).toBe(403);
+
+    const adminNoReauthRec = await fetch(
+      `${server.baseUrl}/api/v1/admin/merchants/${createdJson.merchant.publicId}/owner-recovery`,
+      {
+        method: "POST",
+        headers: {
+          Origin: server.baseUrl,
+          Cookie: admin.cookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          newOwnerAccountPublicId: succ.publicId,
+          revokeLostOwnerAccountPublicId: owner.publicId,
+          reason: "HTTP test Admin owner recovery without reauth",
+        }),
+      }
+    );
+    expect(adminNoReauthRec.status).toBe(403);
+    expect(((await adminNoReauthRec.json()) as { error: { code: string } }).error.code).toBe(
+      "REAUTH_REQUIRED"
+    );
+
+    const reauthAdmRes = await fetch(`${server.baseUrl}/api/v1/auth/reauthenticate`, {
+      method: "POST",
+      headers: {
+        Origin: server.baseUrl,
+        Cookie: admin.cookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ currentPassword: "Password123!" }),
+    });
+    expect(reauthAdmRes.status).toBe(200);
 
     const adminRec = await fetch(
       `${server.baseUrl}/api/v1/admin/merchants/${createdJson.merchant.publicId}/owner-recovery`,

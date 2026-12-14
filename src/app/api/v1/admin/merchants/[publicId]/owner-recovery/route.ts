@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireVerifiedAdmin } from "@/app/api/v1/admin/_lib";
+import { requireVerifiedAdminReauthenticated } from "@/app/api/v1/admin/_lib";
 import { enforceCsrf, parseJsonBody } from "@/app/api/v1/auth/_lib";
 import { handleMerchantRouteError } from "@/app/api/v1/merchants/_lib";
 import {
@@ -24,7 +24,7 @@ export async function POST(
   const csrfError = enforceCsrf(request);
   if (csrfError) return csrfError;
 
-  const guard = await requireVerifiedAdmin(request);
+  const guard = await requireVerifiedAdminReauthenticated(request);
   if ("response" in guard) return guard.response;
 
   const parsed = await parseJsonBody(request, recoverySchema);

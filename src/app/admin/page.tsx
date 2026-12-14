@@ -3,8 +3,17 @@ import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { AdminConsoleClient } from "@/components/admin/AdminConsoleClient";
 import { SiteShell } from "@/components/layout/SiteShell";
-import { listEmailDomainAllowlist } from "@/modules/identity";
-import { adminListPrivacyRequests, listJurisdictionPolicies } from "@/modules/legal";
+import {
+  getIdentityDeps,
+  isSessionReauthenticated,
+  listEmailDomainAllowlist,
+} from "@/modules/identity";
+import {
+  adminListPrivacyRequests,
+  listJurisdictionPolicies,
+  listPublicLegalDocuments,
+} from "@/modules/legal";
+import { adminListGovernanceTradeReviews } from "@/modules/marketplace";
 import { adminListMerchantApplications } from "@/modules/merchant";
 import {
   adminGetEditableConfigs,
@@ -12,6 +21,8 @@ import {
   adminListNodeModerators,
   adminListTaxonomy,
   getModerationDb,
+  listModerationLogs,
+  listReports,
 } from "@/modules/moderation";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
@@ -57,6 +68,11 @@ export default async function AdminPage() {
     jurisdictionPolicies,
     privacyRequests,
     merchantApplications,
+    reauthenticated,
+    legalDocuments,
+    reports,
+    governanceReviews,
+    moderationLogs,
   ] = await Promise.all([
     adminListTaxonomy(modDb, actor),
     adminListNodeModerators(modDb, actor),
@@ -66,6 +82,11 @@ export default async function AdminPage() {
     listJurisdictionPolicies(db),
     adminListPrivacyRequests(db, 50),
     adminListMerchantApplications(db, 50),
+    isSessionReauthenticated(getIdentityDeps(), access.auth.sessionPublicId),
+    listPublicLegalDocuments(db, { locale: "zh-CN" }),
+    listReports(modDb, actor, { limit: 50 }),
+    adminListGovernanceTradeReviews(db, 30),
+    listModerationLogs(modDb, actor, { limit: 50 }),
   ]);
 
   return (
@@ -76,7 +97,7 @@ export default async function AdminPage() {
             HelloPit 系统与社区治理后台（Admin）
           </h1>
           <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-            所有管理与赋权操作均严格记录不可篡改 Moderation Log；手动 TL 覆盖受自动评估保护直至显式解除。
+            统一聚合：商家认证与失联 Owner 恢复、商家状态切换、地区准入、法律政策版本、隐私请求处置、邮箱白名单、交易异常举报与违规评价治理；全操作强制审计留痕。
           </p>
         </header>
 
@@ -91,6 +112,11 @@ export default async function AdminPage() {
           initialJurisdictionPolicies={jurisdictionPolicies}
           initialPrivacyRequests={privacyRequests}
           initialMerchantApplications={merchantApplications}
+          initialReauthenticated={reauthenticated}
+          initialLegalDocuments={legalDocuments}
+          initialReports={reports}
+          initialReviews={governanceReviews}
+          initialModerationLogs={moderationLogs}
         />
       </section>
     </SiteShell>

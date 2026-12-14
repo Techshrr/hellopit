@@ -12,7 +12,9 @@ import type {
   AdminJurisdictionPolicyView,
   AdminPrivacyRequestView,
   PrivacyRequestStatus,
+  PublishedLegalDocumentView,
 } from "@/modules/legal";
+import type { TradeReviewPublicView } from "@/modules/marketplace";
 import type {
   MerchantApplicationView,
   MerchantVerificationDecision,
@@ -20,8 +22,11 @@ import type {
 import type {
   AdminEditableConfigItem,
   AdminModeratorBindingItem,
+  PublicModerationLogItem,
+  PublicReportItem,
 } from "@/modules/moderation";
 import type { AdminNodeRecord, AdminTabRecord } from "@/modules/taxonomy";
+import { AdminV2GovernancePanels } from "./AdminV2GovernancePanels";
 
 export interface AdminConsoleClientProps {
   initialTabs: AdminTabRecord[];
@@ -37,6 +42,11 @@ export interface AdminConsoleClientProps {
   initialJurisdictionPolicies?: AdminJurisdictionPolicyView[];
   initialPrivacyRequests?: AdminPrivacyRequestView[];
   initialMerchantApplications?: MerchantApplicationView[];
+  initialReauthenticated?: boolean;
+  initialLegalDocuments?: PublishedLegalDocumentView[];
+  initialReports?: PublicReportItem[];
+  initialReviews?: TradeReviewPublicView[];
+  initialModerationLogs?: PublicModerationLogItem[];
 }
 
 export function AdminConsoleClient({
@@ -50,6 +60,11 @@ export function AdminConsoleClient({
   initialJurisdictionPolicies,
   initialPrivacyRequests,
   initialMerchantApplications,
+  initialReauthenticated = false,
+  initialLegalDocuments = [],
+  initialReports = [],
+  initialReviews = [],
+  initialModerationLogs = [],
 }: AdminConsoleClientProps) {
   const router = useRouter();
   const [tabs, setTabs] = useState(initialTabs);
@@ -581,6 +596,20 @@ export function AdminConsoleClient({
 
   return (
     <div className="space-y-6 text-xs">
+      <nav
+        aria-label="Admin 治理模块导航"
+        className="flex flex-wrap gap-2 rounded border border-neutral-200 bg-neutral-50/70 p-2.5 text-[11px] dark:border-neutral-800 dark:bg-neutral-950/50"
+      >
+        <a href="#admin-reauth" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">密码重验证</a>
+        <a href="#admin-merchant-applications" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">商家认证审核</a>
+        <a href="#admin-merchant-governance" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">商家状态与失联恢复</a>
+        <a href="#admin-email-allowlist" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">邮箱域名白名单</a>
+        <a href="#admin-jurisdictions" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">地区准入开关</a>
+        <a href="#admin-legal-documents" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">法律政策版本</a>
+        <a href="#admin-privacy-requests" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">隐私权利请求</a>
+        <a href="#admin-trade-governance" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">交易举报与评价治理</a>
+        <a href="#admin-audit-logs" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">不可篡改审计日志</a>
+      </nav>
       {error ? (
         <div
           role="alert"
@@ -1640,6 +1669,19 @@ export function AdminConsoleClient({
           </div>
         )}
       </section>
+
+      <AdminV2GovernancePanels
+        initialReauthenticated={initialReauthenticated}
+        initialLegalDocuments={initialLegalDocuments}
+        initialReports={initialReports}
+        initialReviews={initialReviews}
+        initialLogs={initialModerationLogs}
+        busy={busy}
+        setBusy={setBusy}
+        setNotice={setNotice}
+        setError={setError}
+        clearFeedback={clearFeedback}
+      />
     </div>
   );
 }
