@@ -85,6 +85,19 @@ export function TransactionDetailClient({
       setContactValue("");
       setContactNote("");
       setProgressBody("");
+      if (data.transaction.status === "Completed") {
+        const revRes = await fetch(
+          `/api/v1/transactions/${encodeURIComponent(data.transaction.publicId)}/reviews`,
+          { cache: "no-store" }
+        );
+        const revData = (await revRes.json().catch(() => ({}))) as {
+          ok?: boolean;
+          reviews?: TransactionReviewPanelView;
+        };
+        if (revRes.ok && revData.reviews) {
+          setReviewsPanel(revData.reviews);
+        }
+      }
     } catch {
       setError("网络请求失败");
     } finally {
@@ -613,7 +626,7 @@ export function TransactionDetailClient({
                   </span>
                   <span>权重：{reviewsPanel.myReview.weightFactor}</span>
                 </div>
-                <p className="mt-1 text-neutral-900 dark:text-neutral-100">
+                <p className="mt-1 break-all sm:break-words text-neutral-900 dark:text-neutral-100">
                   {reviewsPanel.myReview.comment}
                 </p>
                 {reviewsPanel.myReview.replyBody ? (
@@ -633,7 +646,7 @@ export function TransactionDetailClient({
                   </span>
                   <span>权重：{reviewsPanel.counterpartyReview.weightFactor}</span>
                 </div>
-                <p className="text-neutral-900 dark:text-neutral-100">
+                <p className="break-all sm:break-words text-neutral-900 dark:text-neutral-100">
                   {reviewsPanel.counterpartyReview.comment}
                 </p>
                 {reviewsPanel.counterpartyReview.replyBody ? (

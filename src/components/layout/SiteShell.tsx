@@ -35,7 +35,7 @@ export async function SiteShell({
     <div className="min-h-screen bg-neutral-100 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       {/* 顶部导航栏 */}
       <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white/95 backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/95">
-        <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-3 px-3 sm:px-4">
+        <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-3">
             <Link
               href="/"
@@ -55,7 +55,7 @@ export async function SiteShell({
             </form>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-2">
             <LocaleToggle currentLocale={locale} suggestedLocale={suggestedLocale} />
             <ThemeToggle />
             {viewer ? (
@@ -79,16 +79,16 @@ export async function SiteShell({
                 ) : null}
                 <Link
                   href="/new"
-                  className="rounded bg-neutral-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
+                  className="whitespace-nowrap rounded bg-neutral-900 px-2 py-1 text-xs font-medium text-white hover:bg-neutral-800 sm:px-2.5 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
                 >
                   {t(locale, "nav.newTopic")}
                 </Link>
                 <Link
                   href="/settings"
-                  className="inline-flex items-center gap-1.5 rounded border border-neutral-200 px-2.5 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                  className="inline-flex min-w-0 max-w-[76px] items-center gap-1 rounded border border-neutral-200 px-1.5 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-50 sm:max-w-none sm:gap-1.5 sm:px-2.5 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
                 >
-                  <span>{viewer.username}</span>
-                  <span className="rounded bg-neutral-100 px-1 py-0.5 text-[10px] text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+                  <span className="truncate">{viewer.username}</span>
+                  <span className="hidden rounded bg-neutral-100 px-1 py-0.5 text-[10px] text-neutral-600 sm:inline dark:bg-neutral-800 dark:text-neutral-300">
                     TL{viewer.trustLevel}
                   </span>
                 </Link>

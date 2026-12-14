@@ -19,6 +19,28 @@ export function EmailPreferencesClient({ initial }: EmailPreferencesClientProps)
     productUpdatesEnabled?: boolean;
     disableAllOptional?: boolean;
   }) {
+    const snapshot = prefs;
+    setPrefs((prev) =>
+      payload.disableAllOptional
+        ? {
+            ...prev,
+            communityActivityEnabled: false,
+            tradeUpdatesEnabled: false,
+            productUpdatesEnabled: false,
+          }
+        : {
+            ...prev,
+            ...(payload.communityActivityEnabled !== undefined
+              ? { communityActivityEnabled: payload.communityActivityEnabled }
+              : {}),
+            ...(payload.tradeUpdatesEnabled !== undefined
+              ? { tradeUpdatesEnabled: payload.tradeUpdatesEnabled }
+              : {}),
+            ...(payload.productUpdatesEnabled !== undefined
+              ? { productUpdatesEnabled: payload.productUpdatesEnabled }
+              : {}),
+          }
+    );
     setBusy(true);
     setMessage(null);
     setError(null);
@@ -33,12 +55,14 @@ export function EmailPreferencesClient({ initial }: EmailPreferencesClientProps)
         error?: { message?: string };
       };
       if (!res.ok || !json.preferences) {
+        setPrefs(snapshot);
         setError(json.error?.message ?? "保存失败，请重试");
         return;
       }
       setPrefs(json.preferences);
       setMessage("邮件通知偏好已保存，退订操作仅影响邮件投递，不影响站内通知。");
     } catch {
+      setPrefs(snapshot);
       setError("网络请求异常，请稍后重试");
     } finally {
       setBusy(false);

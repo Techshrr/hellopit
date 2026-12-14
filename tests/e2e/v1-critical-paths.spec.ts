@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { eq, sql } from "drizzle-orm";
 import sharp from "sharp";
+import { ensureEmailDispatchRegistered } from "@/app/_lib/email-dispatch-bootstrap";
 import { createReply, createTopic } from "@/modules/discussion";
-import { registerWithEmail, verifyEmailWithToken } from "@/modules/identity";
+import { bootstrapEmailDomainAllowlist, registerWithEmail, verifyEmailWithToken } from "@/modules/identity";
 import { accounts } from "@/modules/identity/schema";
 import { seedTaxonomy } from "@/modules/taxonomy";
 import { FakeMailAdapter, FakeTurnstileAdapter } from "@/shared/adapters";
@@ -14,6 +15,7 @@ import { assertIsolatedTestEnv } from "../helpers/env-guard";
 import { startRealNextServer, type RunningNextServer } from "../helpers/next-server";
 
 const { databaseUrl, redisUrl } = assertIsolatedTestEnv();
+ensureEmailDispatchRegistered();
 
 function extractToken(text: string): string {
   const m = /token=([A-Za-z0-9_-]+)/.exec(text);
@@ -100,6 +102,15 @@ test.describe("T22 HelloPit V1 关键路径真实浏览器 Playwright E2E 验收
   test.beforeAll(async () => {
     await runMigrationsWithLock(pool);
     await cleanup();
+    await bootstrapEmailDomainAllowlist(
+      { db, redis },
+      {
+        domains: ["example.com"],
+        actorLabel: "e2e-v1",
+        reason: "Ensure example.com allowlisted for V1 Playwright E2E",
+        source: "test_setup",
+      }
+    ).catch(() => undefined);
 
     await seedTaxonomy(db, {
       tabs: [{ slug: "e2e-t22-tab", name: "E2E体验频道", sortOrder: 1 }],

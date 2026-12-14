@@ -66,7 +66,7 @@ export default async function PublicMerchantProfilePage({
       nodes={nodes}
       viewer={access.state === "verified" ? access.auth.user : null}
     >
-      <section className="space-y-4 rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
+      <section className="min-w-0 overflow-hidden space-y-4 rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
         <header className="space-y-2 border-b border-neutral-100 pb-4 dark:border-neutral-800">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -152,9 +152,9 @@ export default async function PublicMerchantProfilePage({
                       {rev.publishedAt ? `${rev.publishedAt.slice(0, 16).replace("T", " ")} UTC` : ""}
                     </span>
                   </div>
-                  <p className="mt-1 text-neutral-800 dark:text-neutral-200">{rev.comment}</p>
+                  <p className="mt-1 break-all sm:break-words text-neutral-800 dark:text-neutral-200">{rev.comment}</p>
                   {rev.replyBody ? (
-                    <p className="mt-1.5 rounded bg-neutral-50 px-2 py-1 text-[11px] text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                    <p className="mt-1.5 break-all sm:break-words rounded bg-neutral-50 px-2 py-1 text-[11px] text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
                       {`商家公开回复：${rev.replyBody}`}
                     </p>
                   ) : null}
