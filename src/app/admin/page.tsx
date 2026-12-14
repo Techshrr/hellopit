@@ -5,6 +5,7 @@ import { AdminConsoleClient } from "@/components/admin/AdminConsoleClient";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { listEmailDomainAllowlist } from "@/modules/identity";
 import { adminListPrivacyRequests, listJurisdictionPolicies } from "@/modules/legal";
+import { adminListMerchantApplications } from "@/modules/merchant";
 import {
   adminGetEditableConfigs,
   adminGetRegistrationOverview,
@@ -55,6 +56,7 @@ export default async function AdminPage() {
     emailAllowlist,
     jurisdictionPolicies,
     privacyRequests,
+    merchantApplications,
   ] = await Promise.all([
     adminListTaxonomy(modDb, actor),
     adminListNodeModerators(modDb, actor),
@@ -63,6 +65,7 @@ export default async function AdminPage() {
     listEmailDomainAllowlist(db, 30),
     listJurisdictionPolicies(db),
     adminListPrivacyRequests(db, 50),
+    adminListMerchantApplications(db, 50),
   ]);
 
   return (
@@ -87,6 +90,7 @@ export default async function AdminPage() {
           initialEmailAllowlist={emailAllowlist}
           initialJurisdictionPolicies={jurisdictionPolicies}
           initialPrivacyRequests={privacyRequests}
+          initialMerchantApplications={merchantApplications}
         />
       </section>
     </SiteShell>

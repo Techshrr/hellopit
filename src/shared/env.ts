@@ -88,6 +88,16 @@ const envSchema = z.object({
   MERCHANT_IDENTITY_HMAC_KEY_V2: z.string().min(16).optional(),
   MERCHANT_MAX_BUSINESS_PER_ACCOUNT: z.coerce.number().int().positive().max(100).default(10),
   PRIVACY_EXPORT_TTL_HOURS: z.coerce.number().int().positive().max(720).default(72),
+
+  // V2 商家认证私有敏件独立加密与有效期配置（不锁死固定业务阈值，支持部署配置）
+  MERCHANT_EVIDENCE_ENCRYPTION_KEY: z
+    .string()
+    .min(16)
+    .default("hellopit-dev-evidence-aes256-key-do-not-use-in-prod"),
+  MERCHANT_EVIDENCE_S3_BUCKET: z.string().optional(),
+  MERCHANT_VERIFICATION_VALIDITY_DAYS: z.coerce.number().int().positive().max(1825).default(365),
+  MERCHANT_EXPIRING_REMINDER_DAYS: z.coerce.number().int().positive().max(90).default(14),
+  MERCHANT_EVIDENCE_RETENTION_DAYS: z.coerce.number().int().positive().max(3650).default(90),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

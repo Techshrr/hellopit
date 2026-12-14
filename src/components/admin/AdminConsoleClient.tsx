@@ -14,6 +14,10 @@ import type {
   PrivacyRequestStatus,
 } from "@/modules/legal";
 import type {
+  MerchantApplicationView,
+  MerchantVerificationDecision,
+} from "@/modules/merchant";
+import type {
   AdminEditableConfigItem,
   AdminModeratorBindingItem,
 } from "@/modules/moderation";
@@ -32,6 +36,7 @@ export interface AdminConsoleClientProps {
   };
   initialJurisdictionPolicies?: AdminJurisdictionPolicyView[];
   initialPrivacyRequests?: AdminPrivacyRequestView[];
+  initialMerchantApplications?: MerchantApplicationView[];
 }
 
 export function AdminConsoleClient({
@@ -44,6 +49,7 @@ export function AdminConsoleClient({
   initialEmailAllowlist,
   initialJurisdictionPolicies,
   initialPrivacyRequests,
+  initialMerchantApplications,
 }: AdminConsoleClientProps) {
   const router = useRouter();
   const [tabs, setTabs] = useState(initialTabs);
@@ -131,6 +137,15 @@ export function AdminConsoleClient({
   const [privacyResolutionSummary, setPrivacyResolutionSummary] = useState("");
   const [privacyInternalNotes, setPrivacyInternalNotes] = useState("");
   const [privacyReason, setPrivacyReason] = useState("");
+
+  // 商家认证审核队列（V2-T10）
+  const [merchantAppList, setMerchantAppList] = useState<MerchantApplicationView[]>(
+    initialMerchantApplications ?? []
+  );
+  const [appTargetId, setAppTargetId] = useState("");
+  const [appDecision, setAppDecision] =
+    useState<MerchantVerificationDecision>("verified");
+  const [appNotes, setAppNotes] = useState("");
 
   function clearFeedback() {
     setNotice(null);
@@ -1499,6 +1514,126 @@ export function AdminConsoleClient({
                   className="text-neutral-600 hover:underline dark:text-neutral-300"
                 >
                   选中处置
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 商家主体认证审核（V2-T10） */}
+      <section
+        id="admin-merchant-applications"
+        className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800"
+      >
+        <div>
+          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+            商家认证审核队列（Merchant Verification）
+          </h2>
+          <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+            核验通过仅更新商家经营态至 Verified，绝不自动提高操作成员 Trust Level。
+          </p>
+        </div>
+
+        <form
+          onSubmit={async (e: FormEvent) => {
+            e.preventDefault();
+            clearFeedback();
+            setBusy(true);
+            try {
+              const target = appTargetId.trim();
+              if (!target) {
+                setError("请输入认证申请编号");
+                return;
+              }
+              const res = await fetch(
+                `/api/v1/admin/merchant-applications/${encodeURIComponent(target)}/decision`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    decision: appDecision,
+                    notes: appNotes.trim(),
+                  }),
+                }
+              );
+              const data = (await res.json().catch(() => ({}))) as {
+                ok?: boolean;
+                error?: { message?: string };
+              };
+              if (!res.ok || !data.ok) {
+                setError(data.error?.message ?? "商家审核操作失败");
+                return;
+              }
+              const listRes = await fetch("/api/v1/admin/merchant-applications");
+              if (listRes.ok) {
+                const listData = (await listRes.json()) as {
+                  applications: MerchantApplicationView[];
+                };
+                setMerchantAppList(listData.applications);
+              }
+              setNotice(`已审核商家申请 ${target} -> ${appDecision}`);
+              router.refresh();
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+        >
+          <input
+            type="text"
+            required
+            placeholder="申请单号 Public ID"
+            value={appTargetId}
+            onChange={(e) => setAppTargetId(e.target.value)}
+            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+          />
+          <select
+            value={appDecision}
+            onChange={(e) => setAppDecision(e.target.value as MerchantVerificationDecision)}
+            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+          >
+            <option value="under_review">under_review（标记审核中）</option>
+            <option value="needs_information">needs_information（退回补件）</option>
+            <option value="verified">verified（核验通过）</option>
+            <option value="rejected">rejected（拒绝申请）</option>
+          </select>
+          <input
+            type="text"
+            required
+            placeholder="审核决定及理由说明（必填）"
+            value={appNotes}
+            onChange={(e) => setAppNotes(e.target.value)}
+            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+          />
+          <button
+            type="submit"
+            disabled={busy}
+            className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 sm:w-fit dark:bg-neutral-100 dark:text-neutral-900"
+          >
+            提交商家审核结论
+          </button>
+        </form>
+
+        {merchantAppList.length === 0 ? (
+          <p className="text-[11px] text-neutral-500">当前暂无商家认证申请记录。</p>
+        ) : (
+          <div className="space-y-1">
+            {merchantAppList.map((app) => (
+              <div
+                key={app.publicId}
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-100 px-2.5 py-1.5 text-[11px] dark:border-neutral-800"
+              >
+                <span>
+                  {app.publicId} · {app.merchantDisplayName} ({app.merchantType}) · 申请状态：
+                  {app.status} · 经营态：{app.operatingStatus} · 敏件数：{app.evidenceCount}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAppTargetId(app.publicId)}
+                  className="text-neutral-600 hover:underline dark:text-neutral-300"
+                >
+                  选中审核
                 </button>
               </div>
             ))}

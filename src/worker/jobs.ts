@@ -19,6 +19,14 @@ import {
   PRIVACY_EXPORT_JOB_NAME,
 } from "@/modules/legal";
 import { cleanupOrphanMediaAssets, getMediaDeps } from "@/modules/media";
+import {
+  MERCHANT_EVIDENCE_PURGE_JOB_NAME,
+  MERCHANT_EXPIRE_SCAN_JOB_NAME,
+  MERCHANT_EXPIRING_SCAN_JOB_NAME,
+  runMerchantEvidenceRetentionPurge,
+  runMerchantVerificationExpiringReminders,
+  runMerchantVerificationExpiryScan,
+} from "@/modules/merchant";
 import { listOwnReportsForPrivacyExport } from "@/modules/moderation";
 import {
   deliverOutboxEmailJob,
@@ -31,6 +39,7 @@ import {
   type UpvoteNotificationPayload,
 } from "@/modules/notification";
 import { createMailAdapter, type MailAdapter } from "@/shared/adapters";
+import type { ObjectStorageAdapter } from "@/shared/adapters/object-storage";
 import type { Clock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { getEnv } from "@/shared/env";
@@ -47,6 +56,7 @@ export interface WorkerJobOverrides {
   clock?: Clock;
   redis?: Redis;
   mailAdapter?: MailAdapter;
+  evidenceStorage?: ObjectStorageAdapter;
   appUrl?: string;
   trustLevelPolicy?: TrustLevelPolicyConfig | null;
 }
@@ -83,6 +93,32 @@ export async function executeWorkerJobPayload(
   if (effectiveName === TRADE_AUTO_EXPIRE_JOB_NAME) {
     return expireInactiveTradeTopics(db, {
       now: overrides.clock?.now(),
+    });
+  }
+
+  if (effectiveName === MERCHANT_EXPIRING_SCAN_JOB_NAME) {
+    return runMerchantVerificationExpiringReminders({
+      db,
+      redis: overrides.redis ?? getNotificationDeps().redis,
+      clock: overrides.clock,
+      appUrl: overrides.appUrl,
+    });
+  }
+
+  if (effectiveName === MERCHANT_EXPIRE_SCAN_JOB_NAME) {
+    return runMerchantVerificationExpiryScan({
+      db,
+      redis: overrides.redis ?? getNotificationDeps().redis,
+      clock: overrides.clock,
+      appUrl: overrides.appUrl,
+    });
+  }
+
+  if (effectiveName === MERCHANT_EVIDENCE_PURGE_JOB_NAME) {
+    return runMerchantEvidenceRetentionPurge({
+      db,
+      clock: overrides.clock,
+      evidenceStorage: overrides.evidenceStorage,
     });
   }
 

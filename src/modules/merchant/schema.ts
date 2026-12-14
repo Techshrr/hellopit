@@ -39,6 +39,9 @@ export const merchants = pgTable(
     badgeScope: varchar("badge_scope", { length: 32 }).notNull().default("none"),
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
+    expiringReminderForExpiresAt: timestamp("expiring_reminder_for_expires_at", {
+      withTimezone: true,
+    }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -186,5 +189,116 @@ export const merchantStatusHistory = pgTable(
       table.merchantId,
       table.createdAt
     ),
+  ]
+);
+
+/**
+ * 商家主体认证申请工作流表（V2-T10）：
+ * 申请状态 Draft -> Submitted -> UnderReview <-> NeedsInformation -> Verified | Rejected，
+ * 明确与 merchants.operating_status（verified / expired / withdrawn / suspended）分开建模。
+ */
+export const merchantApplications = pgTable(
+  "merchant_applications",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    merchantId: integer("merchant_id")
+      .notNull()
+      .references(() => merchants.id, { onDelete: "cascade" }),
+    applicantAccountId: integer("applicant_account_id").notNull(),
+    merchantType: varchar("merchant_type", { length: 16 }).notNull(),
+    status: varchar("status", { length: 24 }).notNull(),
+    submittedJurisdiction: varchar("submitted_jurisdiction", { length: 2 }),
+    summaryNote: text("summary_note").notNull().default(""),
+    reviewerNotes: text("reviewer_notes").notNull().default(""),
+    rejectionReason: text("rejection_reason").notNull().default(""),
+    allowReapply: boolean("allow_reapply").notNull().default(true),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("merchant_applications_merchant_status_idx").on(table.merchantId, table.status),
+  ]
+);
+
+/**
+ * 审核核验结论记录表（V2-T10）。
+ */
+export const merchantVerificationCases = pgTable(
+  "merchant_verification_cases",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    merchantId: integer("merchant_id")
+      .notNull()
+      .references(() => merchants.id, { onDelete: "cascade" }),
+    applicationId: integer("application_id")
+      .notNull()
+      .references(() => merchantApplications.id, { onDelete: "cascade" }),
+    reviewerAccountId: integer("reviewer_account_id").notNull(),
+    decision: varchar("decision", { length: 24 }).notNull(),
+    notes: text("notes").notNull().default(""),
+    validUntil: timestamp("valid_until", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("merchant_verification_cases_app_idx").on(table.applicationId, table.createdAt),
+  ]
+);
+
+/**
+ * 商家认证私有敏件元数据表（V2-T10）：
+ * 与 V1 公开媒体桶完全隔离，仅存独立私有加密对象的键值与 AES-256-GCM 认证标签，严禁公开 CDN URL，
+ * 并由 Worker 按 retention_until 物理清理过期敏件原件。
+ */
+export const merchantEvidences = pgTable(
+  "merchant_evidences",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    merchantId: integer("merchant_id")
+      .notNull()
+      .references(() => merchants.id, { onDelete: "cascade" }),
+    applicationId: integer("application_id")
+      .notNull()
+      .references(() => merchantApplications.id, { onDelete: "cascade" }),
+    uploadedByAccountId: integer("uploaded_by_account_id").notNull(),
+    evidenceType: varchar("evidence_type", { length: 32 }).notNull(),
+    bucketScope: varchar("bucket_scope", { length: 32 }).notNull().default("private_evidence"),
+    objectKey: varchar("object_key", { length: 255 }).notNull().unique(),
+    mimeType: varchar("mime_type", { length: 64 }).notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    ciphertextSha256: varchar("ciphertext_sha256", { length: 64 }).notNull(),
+    ivHex: varchar("iv_hex", { length: 32 }).notNull(),
+    authTagHex: varchar("auth_tag_hex", { length: 32 }).notNull(),
+    retentionUntil: timestamp("retention_until", { withTimezone: true }).notNull(),
+    purgedAt: timestamp("purged_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("merchant_evidences_app_idx").on(table.applicationId),
+    index("merchant_evidences_retention_idx").on(table.purgedAt, table.retentionUntil),
+  ]
+);
+
+/**
+ * 敏件后台短时查阅审计日志表（V2-T10）：每次 Admin 解密查阅均强制落库审计。
+ */
+export const merchantEvidenceAccessLogs = pgTable(
+  "merchant_evidence_access_logs",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    evidenceId: integer("evidence_id")
+      .notNull()
+      .references(() => merchantEvidences.id, { onDelete: "cascade" }),
+    actorAccountId: integer("actor_account_id").notNull(),
+    accessReason: text("access_reason").notNull(),
+    accessedAt: timestamp("accessed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("merchant_evidence_access_ev_idx").on(table.evidenceId, table.accessedAt),
   ]
 );

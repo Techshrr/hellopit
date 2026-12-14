@@ -7,7 +7,37 @@ export {
   normalizeIdentityDocumentNumber,
   type MerchantHmacKeyConfig,
 } from "./identity-hmac";
-export { getMerchantDeps } from "./runtime";
+export {
+  getMerchantDeps,
+  getMerchantVerificationDeps,
+} from "./runtime";
+export {
+  createPrivateEvidenceStorageAdapter,
+  decryptEvidenceBytes,
+  detectAllowedEvidenceMimeType,
+  encryptEvidenceBytes,
+  getSharedPrivateFakeEvidenceStorage,
+} from "./evidence-storage";
+export {
+  adminListMerchantApplications,
+  adminReadMerchantEvidence,
+  adminReviewMerchantApplication,
+  adminSetMerchantOperatingStatus,
+  MERCHANT_EVIDENCE_PURGE_JOB_NAME,
+  MERCHANT_EXPIRE_SCAN_JOB_NAME,
+  MERCHANT_EXPIRING_SCAN_JOB_NAME,
+  runMerchantEvidenceRetentionPurge,
+  runMerchantVerificationExpiringReminders,
+  runMerchantVerificationExpiryScan,
+  submitMerchantApplication,
+  uploadMerchantEvidence,
+  withdrawMerchantVerification,
+  type MerchantApplicationStatus,
+  type MerchantApplicationView,
+  type MerchantEvidenceMetaView,
+  type MerchantVerificationDecision,
+  type MerchantVerificationDeps,
+} from "./verification-service";
 export {
   acceptMerchantMemberInvite,
   acceptOwnershipTransfer,
