@@ -72,6 +72,7 @@ export {
   getTradeTopicMetaForMarketplace,
   lockAndAssertTradeTopicActiveInTx,
   moveTopicNodeSafely,
+  TRADE_TOPIC_DISPUTED_EVENT,
   TRADE_TOPIC_LEFT_ACTIVE_EVENT,
   transitionTradeStatusByAuthor,
   transitionTradeStatusByGovernance,

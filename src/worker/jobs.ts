@@ -4,6 +4,7 @@ import {
   expireInactiveTradeTopics,
   listOwnDiscussionForPrivacyExport,
   recalculateActiveTopicHotScores,
+  TRADE_TOPIC_DISPUTED_EVENT,
   TRADE_TOPIC_LEFT_ACTIVE_EVENT,
 } from "@/modules/discussion";
 import {
@@ -22,9 +23,13 @@ import {
 } from "@/modules/legal";
 import {
   closePendingIntentsByTopic,
+  expireInactiveTradeTransactions,
   expirePendingTradeIntents,
+  notifyCounterpartiesOfSuspendedMerchant,
+  notifyOpenTransactionsOfDisputedTopic,
   timeoutCompletionClaims,
   TRADE_COMPLETION_TIMEOUT_JOB_NAME,
+  TRADE_INACTIVITY_EXPIRE_JOB_NAME,
   TRADE_INTENT_EXPIRY_SCAN_JOB_NAME,
 } from "@/modules/marketplace";
 import { cleanupOrphanMediaAssets, getMediaDeps } from "@/modules/media";
@@ -121,6 +126,34 @@ export async function executeWorkerJobPayload(
     });
   }
 
+  if (effectiveName === TRADE_INACTIVITY_EXPIRE_JOB_NAME) {
+    return expireInactiveTradeTransactions({
+      db,
+      clock: overrides.clock,
+      appUrl: overrides.appUrl,
+    });
+  }
+
+  if (
+    effectiveName === TRADE_TOPIC_DISPUTED_EVENT &&
+    payload &&
+    typeof payload.topicId === "number" &&
+    typeof payload.topicPublicId === "string"
+  ) {
+    return notifyOpenTransactionsOfDisputedTopic(
+      {
+        db,
+        clock: overrides.clock,
+        appUrl: overrides.appUrl,
+      },
+      {
+        topicId: payload.topicId,
+        topicPublicId: payload.topicPublicId,
+        topicTitle: typeof payload.topicTitle === "string" ? payload.topicTitle : undefined,
+      }
+    );
+  }
+
   if (
     effectiveName === TRADE_TOPIC_LEFT_ACTIVE_EVENT &&
     payload &&
@@ -178,11 +211,23 @@ export async function executeWorkerJobPayload(
       payload.action === "withdrawn" ||
       payload.action === "suspended")
   ) {
-    return closeActiveMerchantTradeTopics(db, {
+    const closeRes = await closeActiveMerchantTradeTopics(db, {
       merchantId: payload.merchantId,
       reason: `商家经营状态变更（${String(payload.action)}），系统自动关闭名下活跃 Trade Topic`,
       now: overrides.clock?.now(),
     });
+    if (payload.action === "suspended") {
+      const warnRes = await notifyCounterpartiesOfSuspendedMerchant(
+        {
+          db,
+          clock: overrides.clock,
+          appUrl: overrides.appUrl,
+        },
+        { merchantId: payload.merchantId }
+      );
+      return { ...closeRes, ...warnRes };
+    }
+    return closeRes;
   }
 
   if (

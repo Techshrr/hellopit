@@ -21,6 +21,8 @@ import { MarketplaceError } from "./errors";
 import type { TradeTransactionStatus } from "./intent-service";
 import {
   tradeCompletionClaims,
+  tradeContactDisclosures,
+  tradeProgressUpdates,
   tradeTransactionEvents,
   tradeTransactions,
 } from "./schema";
@@ -101,21 +103,78 @@ export interface TradeTransactionSummaryView {
   createdAt: string;
 }
 
+export const TRADE_CONTACT_CHANNELS = [
+  "email",
+  "telegram",
+  "whatsapp",
+  "phone",
+  "other",
+] as const;
+
+export type TradeContactChannel = (typeof TRADE_CONTACT_CHANNELS)[number];
+
+export interface TradeContactDisclosureView {
+  publicId: string;
+  discloserParty: TradePartyDisplay;
+  recipientParty: TradePartyDisplay;
+  channelType: TradeContactChannel;
+  channelTypeLabel: string;
+  contactValue: string | null;
+  note: string;
+  revoked: boolean;
+  revokedAt: string | null;
+  hiddenByTerminalStatus: boolean;
+  createdAt: string;
+}
+
+export interface TradeProgressUpdateView {
+  publicId: string;
+  authorParty: TradePartyDisplay;
+  authorUsername: string | null;
+  body: string;
+  selfReportedDisclaimer: string;
+  createdAt: string;
+}
+
+export interface MerchantSuspensionNoticeView {
+  suspendedSides: Array<"buyer" | "seller">;
+  message: string;
+}
+
 export interface TradeTransactionDetailView extends TradeTransactionSummaryView {
   disclaimerText: string;
   activePendingClaim: TradeCompletionClaimView | null;
   claims: TradeCompletionClaimView[];
   events: TradeTransactionEventView[];
+  contactsHiddenByTerminalStatus: boolean;
+  contactDisclosures: TradeContactDisclosureView[];
+  progressUpdates: TradeProgressUpdateView[];
+  merchantSuspensionNotice: MerchantSuspensionNoticeView | null;
 }
+
+const CONTACT_CHANNEL_LABELS: Record<TradeContactChannel, string> = {
+  email: "Email 邮箱",
+  telegram: "Telegram",
+  whatsapp: "WhatsApp",
+  phone: "电话",
+  other: "其他约定渠道",
+};
+
+const PROGRESS_SELF_REPORTED_DISCLAIMER =
+  "参与方自述进度备注，未经 HelloPit 平台核验，不代表付款或履约证明。";
 
 const TRANSACTION_DISCLAIMER_TEXT =
   "HelloPit 仅提供信息撮合与轻量交易记录工具；Completed 仅表示参与双方各自确认交易完成，平台不核验付款、交付或履约情况，亦不提供资金托管、交易担保或赔付。";
 
-function getAppUrl(deps: Pick<TransactionDeps, "appUrl">): string {
+export function getTxAppUrl(deps: Pick<TransactionDeps, "appUrl">): string {
   return (deps.appUrl ?? process.env.APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
 }
 
-function rethrowTxError(error: unknown): never {
+function getAppUrl(deps: Pick<TransactionDeps, "appUrl">): string {
+  return getTxAppUrl(deps);
+}
+
+export function rethrowTxError(error: unknown): never {
   if (error instanceof MarketplaceError) throw error;
   if (error instanceof MerchantError) {
     throw new MarketplaceError(error.code, error.status, error.message);
@@ -146,7 +205,7 @@ function extractPgCodeAndConstraint(error: unknown): { code?: string; constraint
   };
 }
 
-async function resolveActorSideInTransaction(
+export async function resolveActorSideInTransaction(
   db: Database,
   txRow: typeof tradeTransactions.$inferSelect,
   actorAccountId: number,
@@ -221,7 +280,7 @@ async function resolveActorSideInTransaction(
   };
 }
 
-async function enqueueTransactionEmails(
+export async function enqueueTransactionEmails(
   tx: DbOrTx,
   db: Database,
   clock: Clock,
@@ -428,7 +487,10 @@ export async function getTradeTransactionDetail(
   });
   const merchantIds = await listTradeAuthorizedMerchantIdsForAccount(db, actorAccountId);
 
-  const [summaries, claimRows, eventRows] = await Promise.all([
+  const isTerminal =
+    row.status === "Completed" || row.status === "Cancelled" || row.status === "Expired";
+
+  const [summaries, claimRows, eventRows, contactRows, progressRows] = await Promise.all([
     assembleSummaryViews(db, [row], {
       personalAccountId: actorAccountId,
       merchantIds,
@@ -443,6 +505,16 @@ export async function getTradeTransactionDetail(
       .from(tradeTransactionEvents)
       .where(eq(tradeTransactionEvents.transactionId, row.id))
       .orderBy(asc(tradeTransactionEvents.createdAt), asc(tradeTransactionEvents.id)),
+    db
+      .select()
+      .from(tradeContactDisclosures)
+      .where(eq(tradeContactDisclosures.transactionId, row.id))
+      .orderBy(desc(tradeContactDisclosures.createdAt), desc(tradeContactDisclosures.id)),
+    db
+      .select()
+      .from(tradeProgressUpdates)
+      .where(eq(tradeProgressUpdates.transactionId, row.id))
+      .orderBy(asc(tradeProgressUpdates.createdAt), asc(tradeProgressUpdates.id)),
   ]);
 
   const actorIds = new Set<number>();
@@ -464,11 +536,42 @@ export async function getTradeTransactionDetail(
   for (const e of eventRows) {
     if (e.actorAccountId) actorIds.add(e.actorAccountId);
   }
+  for (const d of contactRows) {
+    extraParties.push(
+      { partyType: d.discloserPartyType as "member" | "merchant", partyId: d.discloserPartyId },
+      { partyType: d.recipientPartyType as "member" | "merchant", partyId: d.recipientPartyId }
+    );
+  }
+  for (const p of progressRows) {
+    actorIds.add(p.authorActorAccountId);
+    extraParties.push({
+      partyType: p.authorPartyType as "member" | "merchant",
+      partyId: p.authorPartyId,
+    });
+  }
 
-  const [authorsMap, partyMap] = await Promise.all([
+  const [authorsMap, partyMap, buyerCtx, sellerCtx] = await Promise.all([
     actorIds.size > 0 ? getPublicAuthorsByIds(db, Array.from(actorIds)) : Promise.resolve(new Map()),
     resolveTradePartyDisplayMap(db, extraParties),
+    row.buyerPartyType === "merchant"
+      ? getMerchantSelfTradeCheckContext(db, row.buyerPartyId)
+      : Promise.resolve(null),
+    row.sellerPartyType === "merchant"
+      ? getMerchantSelfTradeCheckContext(db, row.sellerPartyId)
+      : Promise.resolve(null),
   ]);
+
+  const suspendedSides: Array<"buyer" | "seller"> = [];
+  if (buyerCtx?.operatingStatus === "suspended") suspendedSides.push("buyer");
+  if (sellerCtx?.operatingStatus === "suspended") suspendedSides.push("seller");
+  const merchantSuspensionNotice: MerchantSuspensionNoticeView | null =
+    suspendedSides.length > 0
+      ? {
+          suspendedSides,
+          message:
+            "风险警示：本笔交易中有商家主体当前处于平台暂停（Suspended）状态。商家侧新增操作已冻结；未受处罚方仍可查阅历史记录、回应待决完成声明或在 InProgress 状态单方终止本笔记录。",
+        }
+      : null;
 
   const fallbackParty = (pt: "member" | "merchant", id: number): TradePartyDisplay => ({
     partyType: pt,
@@ -514,6 +617,56 @@ export async function getTradeTransactionDetail(
 
   const activePendingClaim = claims.find((c) => c.status === "Pending") ?? null;
 
+  const contactDisclosures: TradeContactDisclosureView[] = contactRows.map((d) => {
+    const discloserParty: TradePartyRef = {
+      partyType: d.discloserPartyType as "member" | "merchant",
+      partyId: d.discloserPartyId,
+    };
+    const recipientParty: TradePartyRef = {
+      partyType: d.recipientPartyType as "member" | "merchant",
+      partyId: d.recipientPartyId,
+    };
+    const ch = d.channelType as TradeContactChannel;
+    const isRevoked = d.revokedAt !== null;
+    // 铁律：交易终态或已撤回后严禁向任何前端/API 返回联系方式明文！
+    const hidePlaintext = isTerminal || isRevoked;
+    return {
+      publicId: d.publicId,
+      discloserParty:
+        partyMap.get(partyKey(discloserParty)) ??
+        fallbackParty(discloserParty.partyType, discloserParty.partyId),
+      recipientParty:
+        partyMap.get(partyKey(recipientParty)) ??
+        fallbackParty(recipientParty.partyType, recipientParty.partyId),
+      channelType: ch,
+      channelTypeLabel: CONTACT_CHANNEL_LABELS[ch] ?? ch,
+      contactValue: hidePlaintext ? null : d.contactValue,
+      note: hidePlaintext ? "" : d.note,
+      revoked: isRevoked,
+      revokedAt: d.revokedAt ? d.revokedAt.toISOString() : null,
+      hiddenByTerminalStatus: isTerminal,
+      createdAt: d.createdAt.toISOString(),
+    };
+  });
+
+  const progressUpdates: TradeProgressUpdateView[] = progressRows.map((p) => {
+    const authorParty: TradePartyRef = {
+      partyType: p.authorPartyType as "member" | "merchant",
+      partyId: p.authorPartyId,
+    };
+    const a = authorsMap.get(p.authorActorAccountId);
+    return {
+      publicId: p.publicId,
+      authorParty:
+        partyMap.get(partyKey(authorParty)) ??
+        fallbackParty(authorParty.partyType, authorParty.partyId),
+      authorUsername: a?.username ?? null,
+      body: p.body,
+      selfReportedDisclaimer: PROGRESS_SELF_REPORTED_DISCLAIMER,
+      createdAt: p.createdAt.toISOString(),
+    };
+  });
+
   return {
     ...summaries[0]!,
     viewerRole: actorSide.side,
@@ -534,6 +687,10 @@ export async function getTradeTransactionDetail(
         createdAt: e.createdAt.toISOString(),
       };
     }),
+    contactsHiddenByTerminalStatus: isTerminal,
+    contactDisclosures,
+    progressUpdates,
+    merchantSuspensionNotice,
   };
 }
 

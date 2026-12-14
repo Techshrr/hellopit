@@ -218,6 +218,13 @@
       "when": 1797252947544,
       "tag": "0030_v2_t13_trade_transactions_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797254451608,
+      "tag": "0031_v2_t14_contacts_progress",
+      "breakpoints": true
     }
   ]
 }

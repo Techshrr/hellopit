@@ -254,3 +254,66 @@ export const tradeCompletionClaims = pgTable(
 
 export type TradeTransactionEventRow = typeof tradeTransactionEvents.$inferSelect;
 export type TradeCompletionClaimRow = typeof tradeCompletionClaims.$inferSelect;
+
+/**
+ * 单笔交易受控联系方式交换表（V2-T14）：
+ * - 仅交易成立后 InProgress 状态下由交易参与主体主动授权披露；
+ * - 支持后续撤回；
+ * - 交易进入 Completed / Cancelled / Expired 终态后严禁在任何正常详情 API 或 SSR 页面继续展示明文；
+ * - 严禁进入公开搜索索引、公开 Topic API、公共缓存或邮件正文。
+ */
+export const tradeContactDisclosures = pgTable(
+  "trade_contact_disclosures",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    transactionId: integer("transaction_id")
+      .notNull()
+      .references(() => tradeTransactions.id, { onDelete: "restrict" }),
+    discloserPartyType: varchar("discloser_party_type", { length: 16 }).notNull(),
+    discloserPartyId: integer("discloser_party_id").notNull(),
+    discloserActorAccountId: integer("discloser_actor_account_id").notNull(),
+    recipientPartyType: varchar("recipient_party_type", { length: 16 }).notNull(),
+    recipientPartyId: integer("recipient_party_id").notNull(),
+    channelType: varchar("channel_type", { length: 24 }).notNull(),
+    contactValue: text("contact_value").notNull(),
+    note: text("note").notNull().default(""),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokedByAccountId: integer("revoked_by_account_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("trade_contact_disclosures_tx_idx").on(table.transactionId, table.createdAt),
+    check(
+      "trade_contact_disclosures_channel_chk",
+      sql`${table.channelType} IN ('email', 'telegram', 'whatsapp', 'phone', 'other')`
+    ),
+  ]
+);
+
+/**
+ * 交易参与方追加式进度备注表（V2-T14）：
+ * - 属于参与方自述（不代表平台核验），限频防刷并刷新 last_meaningful_activity_at；
+ * - 由数据库 BEFORE UPDATE OR DELETE 触发器保护，永久追加不可篡改。
+ */
+export const tradeProgressUpdates = pgTable(
+  "trade_progress_updates",
+  {
+    id: serial("id").primaryKey(),
+    publicId: varchar("public_id", { length: 12 }).notNull().unique(),
+    transactionId: integer("transaction_id")
+      .notNull()
+      .references(() => tradeTransactions.id, { onDelete: "restrict" }),
+    authorPartyType: varchar("author_party_type", { length: 16 }).notNull(),
+    authorPartyId: integer("author_party_id").notNull(),
+    authorActorAccountId: integer("author_actor_account_id").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("trade_progress_updates_tx_idx").on(table.transactionId, table.createdAt),
+  ]
+);
+
+export type TradeContactDisclosureRow = typeof tradeContactDisclosures.$inferSelect;
+export type TradeProgressUpdateRow = typeof tradeProgressUpdates.$inferSelect;

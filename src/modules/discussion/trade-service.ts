@@ -23,6 +23,7 @@ import {
 } from "./trade-state-machine";
 
 export const TRADE_TOPIC_LEFT_ACTIVE_EVENT = "discussion.trade_topic.left_active.v1" as const;
+export const TRADE_TOPIC_DISPUTED_EVENT = "discussion.trade_topic.disputed_notice.v1" as const;
 
 export interface MarketplaceTradeTopicMeta {
   topicId: number;
@@ -284,6 +285,22 @@ async function performTradeTransition(
           toStatus: input.targetStatus,
           reason: input.reason.trim(),
           closedAt: input.now.toISOString(),
+        },
+        clock: { now: () => input.now, nowMs: () => input.now.getTime() },
+      });
+    }
+
+    if (input.targetStatus === "Disputed" && fromStatus !== "Disputed") {
+      await enqueueOutboxEvent(tx, {
+        eventType: TRADE_TOPIC_DISPUTED_EVENT,
+        idempotencyKey: `trade_topic_disputed:${topic.id}:${input.now.getTime()}`,
+        payload: {
+          topicId: topic.id,
+          topicPublicId: topic.publicId,
+          topicTitle: topic.title,
+          fromStatus,
+          reason: input.reason.trim(),
+          disputedAt: input.now.toISOString(),
         },
         clock: { now: () => input.now, nowMs: () => input.now.getTime() },
       });

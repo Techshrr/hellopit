@@ -25,6 +25,10 @@ export function TransactionDetailClient({
   const [claimNote, setClaimNote] = useState("");
   const [rejectReason, setRejectReason] = useState("");
   const [cancelReason, setCancelReason] = useState("");
+  const [contactChannel, setContactChannel] = useState<"email" | "telegram" | "whatsapp" | "phone" | "other">("telegram");
+  const [contactValue, setContactValue] = useState("");
+  const [contactNote, setContactNote] = useState("");
+  const [progressBody, setProgressBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +68,9 @@ export function TransactionDetailClient({
       setClaimNote("");
       setRejectReason("");
       setCancelReason("");
+      setContactValue("");
+      setContactNote("");
+      setProgressBody("");
     } catch {
       setError("网络请求失败");
     } finally {
@@ -117,6 +124,15 @@ export function TransactionDetailClient({
           </div>
           <div>{`最近有效活动：${tx.lastMeaningfulActivityAt.slice(0, 16).replace("T", " ")} UTC`}</div>
         </div>
+
+        {tx.merchantSuspensionNotice ? (
+          <div
+            role="alert"
+            className="rounded border border-red-300 bg-red-50 px-3 py-2 text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
+          >
+            {tx.merchantSuspensionNotice.message}
+          </div>
+        ) : null}
 
         {tx.status === "Cancelled" && tx.cancelledByRoleLabel ? (
           <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200">
@@ -285,6 +301,183 @@ export function TransactionDetailClient({
           )}
         </div>
       ) : null}
+
+      <div className="rounded border border-neutral-200 bg-white p-4 space-y-3 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">
+            {`受控联系方式交换（${tx.contactDisclosures.length}）`}
+          </h2>
+          {tx.contactsHiddenByTerminalStatus ? (
+            <span className="rounded bg-neutral-200 px-2 py-0.5 text-[11px] text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+              终态已默认隐藏联系方式明文
+            </span>
+          ) : null}
+        </div>
+        <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+          按单笔交易授权交换，绝不进入公开搜索或邮件正文；撤回后或交易进入 Completed / Cancelled / Expired 终态后自动停止展示明文。
+        </p>
+
+        {tx.status === "InProgress" ? (
+          <div className="grid gap-2 sm:grid-cols-3">
+            <select
+              value={contactChannel}
+              onChange={(e) =>
+                setContactChannel(
+                  e.target.value as "email" | "telegram" | "whatsapp" | "phone" | "other"
+                )
+              }
+              className="rounded border border-neutral-300 bg-white px-2 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+            >
+              <option value="telegram">Telegram</option>
+              <option value="email">Email 邮箱</option>
+              <option value="whatsapp">WhatsApp</option>
+              <option value="phone">电话</option>
+              <option value="other">其他约定渠道</option>
+            </select>
+            <input
+              type="text"
+              maxLength={300}
+              value={contactValue}
+              onChange={(e) => setContactValue(e.target.value)}
+              placeholder="联系方式内容（如 @handle）"
+              className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+            />
+            <div className="flex gap-2">
+              <input
+                type="text"
+                maxLength={300}
+                value={contactNote}
+                onChange={(e) => setContactNote(e.target.value)}
+                placeholder="备注（可选）"
+                className="flex-1 rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+              />
+              <button
+                type="button"
+                disabled={busy || contactValue.trim().length < 2}
+                onClick={() =>
+                  void postAction(
+                    `/api/v1/transactions/${encodeURIComponent(tx.publicId)}/contacts`,
+                    {
+                      channelType: contactChannel,
+                      contactValue: contactValue.trim(),
+                      note: contactNote.trim() || undefined,
+                    },
+                    "已授权披露本笔交易联系方式。"
+                  )
+                }
+                className="rounded bg-neutral-900 px-2.5 py-1 font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+              >
+                授权披露
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {tx.contactDisclosures.length === 0 ? (
+          <p className="text-neutral-500">暂无单笔联系方式披露记录。</p>
+        ) : (
+          <ul className="space-y-2">
+            {tx.contactDisclosures.map((c) => {
+              const isOwn =
+                c.discloserParty.partyType === viewerParty.partyType &&
+                c.discloserParty.partyId === viewerParty.partyId;
+              return (
+                <li
+                  key={c.publicId}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-100 p-2.5 dark:border-neutral-800"
+                >
+                  <div>
+                    <span className="font-medium">{c.discloserParty.displayName}</span> ·{" "}
+                    <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] dark:bg-neutral-800">
+                      {c.channelTypeLabel}
+                    </span>{" "}
+                    {c.revoked ? (
+                      <span className="text-neutral-500">（已撤回授权，明文已停止展示）</span>
+                    ) : c.hiddenByTerminalStatus || c.contactValue === null ? (
+                      <span className="text-neutral-500">（交易已进入终态，明文已自动隐藏）</span>
+                    ) : (
+                      <span className="font-mono text-neutral-900 dark:text-neutral-100">
+                        {c.contactValue}
+                      </span>
+                    )}
+                  </div>
+                  {isOwn && !c.revoked && !c.hiddenByTerminalStatus ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void postAction(
+                          `/api/v1/transactions/${encodeURIComponent(tx.publicId)}/contacts/${encodeURIComponent(c.publicId)}/revoke`,
+                          {},
+                          "已撤回该条联系方式后续访问授权。"
+                        )
+                      }
+                      className="rounded border border-neutral-300 px-2 py-0.5 text-[11px] text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300"
+                    >
+                      撤回授权
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      <div className="rounded border border-neutral-200 bg-white p-4 space-y-3 dark:border-neutral-800 dark:bg-neutral-900">
+        <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">
+          {`追加式交易进度备注（${tx.progressUpdates.length}）`}
+        </h2>
+        <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+          参与方自主填写的自述记录（不代表平台核验），限频防刷并不可删改，绝不自动改变交易主状态或顶帖。
+        </p>
+
+        {tx.status === "InProgress" || tx.status === "CompletionPending" ? (
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="text"
+              maxLength={1000}
+              value={progressBody}
+              onChange={(e) => setProgressBody(e.target.value)}
+              placeholder="补充当前交付、沟通或对接进度（2–1000 字）"
+              className="flex-1 rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+            />
+            <button
+              type="button"
+              disabled={busy || progressBody.trim().length < 2}
+              onClick={() =>
+                void postAction(
+                  `/api/v1/transactions/${encodeURIComponent(tx.publicId)}/progress`,
+                  { body: progressBody.trim() },
+                  "已追加交易进度备注。"
+                )
+              }
+              className="rounded bg-neutral-900 px-3 py-1 font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+            >
+              追加进度
+            </button>
+          </div>
+        ) : null}
+
+        {tx.progressUpdates.length === 0 ? (
+          <p className="text-neutral-500">暂无进度备注记录。</p>
+        ) : (
+          <ul className="space-y-2">
+            {tx.progressUpdates.map((p) => (
+              <li
+                key={p.publicId}
+                className="rounded border border-neutral-100 p-2.5 dark:border-neutral-800"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
+                  <span>{`${p.authorParty.displayName}${p.authorUsername ? ` (${p.authorUsername})` : ""}`}</span>
+                  <span>{`${p.createdAt.slice(0, 16).replace("T", " ")} UTC`}</span>
+                </div>
+                <p className="mt-1 text-neutral-900 dark:text-neutral-100">{p.body}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <div className="rounded border border-neutral-200 bg-white p-4 space-y-2 dark:border-neutral-800 dark:bg-neutral-900">
         <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">

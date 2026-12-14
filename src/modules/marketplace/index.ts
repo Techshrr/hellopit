@@ -19,6 +19,16 @@ export {
   type TradeTransactionStatus,
 } from "./intent-service";
 export {
+  addTransactionProgressUpdate,
+  discloseTransactionContact,
+  expireInactiveTradeTransactions,
+  notifyCounterpartiesOfSuspendedMerchant,
+  notifyOpenTransactionsOfDisputedTopic,
+  revokeTransactionContact,
+  TRADE_INACTIVITY_EXPIRE_JOB_NAME,
+  type CollaborationDeps,
+} from "./collaboration-service";
+export {
   cancelTradeTransaction,
   claimTransactionCompletion,
   COMPLETION_CLAIM_STATUSES,
@@ -28,9 +38,14 @@ export {
   rejectCompletionClaim,
   timeoutCompletionClaims,
   TRADE_COMPLETION_TIMEOUT_JOB_NAME,
+  TRADE_CONTACT_CHANNELS,
   withdrawCompletionClaim,
   type CompletionClaimStatus,
+  type MerchantSuspensionNoticeView,
   type TradeCompletionClaimView,
+  type TradeContactChannel,
+  type TradeContactDisclosureView,
+  type TradeProgressUpdateView,
   type TradeTransactionDetailView,
   type TradeTransactionEventView,
   type TradeTransactionSummaryView,
