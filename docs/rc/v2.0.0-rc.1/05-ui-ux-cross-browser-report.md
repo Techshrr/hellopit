@@ -39,15 +39,24 @@
 
 ---
 
-## 三、9 张实机屏幕截图清单与视觉核验说明
+## 三、9 张实机屏幕截图清单、相对路径与视觉核验说明
 
-以下截图均在 `https://staging.hellopit.com` 实机捕获并逐一审阅确认无遮挡、无破版、无硬编码敏感信息：
-1. [01-home-desktop-light.png](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/screenshots/01-home-desktop-light.png) — 桌面亮色首页（紧凑两栏、节点导航、热议榜）
-2. [02-home-desktop-dark.png](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/screenshots/02-home-desktop-dark.png) — 桌面暗黑模式首页
-3. [03-home-mobile-390.png](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/screenshots/03-home-mobile-390.png) — 移动端 `390x844` 自适应首页（零横向滚动条）
-4. [04-topic-detail-desktop.png](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/screenshots/04-topic-detail-desktop.png) — 讨论与交易主题详情页（线性楼层 `#1`、TradeMeta、RustFS WebP 图片渲染正常）
-5. [05-merchant-profile-desktop.png](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/screenshots/05-merchant-profile-desktop.png) — 企业商家公开主页（核验事实徽章、口碑评价聚合与免责声明）
-6. [06-trade-transaction-detail.png](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/screenshots/06-trade-transaction-detail.png) — 交易详情工作台（`Completed` 终态、双方评价、隐藏联系方式审计提示）
-7. [07-admin-email-allowlist.png](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/screenshots/07-admin-email-allowlist.png) — Admin 后台及中央邮箱域名白名单控制台
-8. [08-admin-updates-center.png](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/screenshots/08-admin-updates-center.png) — 系统在线更新中心（修复后重抓：`2.0.0-rc.1` + 公网 HTTPS 标签 + 完整升级/篡改拦截/503 自动回滚审计流水）
-9. [09-home-en-locale.png](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/screenshots/09-home-en-locale.png) — `en` 英语视图与未译词条回退简体中文表现
+所有原始截图均统一保存于仓库相对路径 `docs/rc/v2.0.0-rc.1/screenshots/`（并已打包至 `docs/rc/v2.0.0-rc.1/HelloPit-v2.0.0-rc.1-UI-Screenshots.zip`），逐张核验确认文件大小、PNG 分辨率、视觉内容完整无遮挡、无破版且无敏感信息：
+
+| 序号 | 仓库相对路径 | 分辨率 | 文件大小 (Bytes) | SHA-256 | 实机核验页面内容 |
+| :-: | :--- | :---: | :---: | :--- | :--- |
+| `01` | [`docs/rc/v2.0.0-rc.1/screenshots/01-home-desktop-light.png`](./screenshots/01-home-desktop-light.png) | `1440x900` | `91,611` | `af09501c5220c950372fe5d9ae5d70fef976891ea901932bbd38c6466e8df093` | 桌面亮色首页（紧凑两栏、节点导航、热议榜） |
+| `02` | [`docs/rc/v2.0.0-rc.1/screenshots/02-home-desktop-dark.png`](./screenshots/02-home-desktop-dark.png) | `1440x900` | `90,762` | `addc2c34a538d88f5b59c8ea8b51f09344077c45d90ac190ef85cd3b6df6f404` | 桌面暗黑模式首页（主题持久化切换） |
+| `03` | [`docs/rc/v2.0.0-rc.1/screenshots/03-home-mobile-390.png`](./screenshots/03-home-mobile-390.png) | `390x844` | `58,363` | `c320a842723e71912d11b19dfed6d487cf25f8f0c91d2738dedbcd15530c1200` | 移动端 `390x844` 自适应首页（零横向溢出） |
+| `04` | [`docs/rc/v2.0.0-rc.1/screenshots/04-topic-detail-desktop.png`](./screenshots/04-topic-detail-desktop.png) | `1440x900` | `57,250` | `c6defac244f074932769ab42d8b1c374769934b90e38e8d212a7ca19f69b2863` | 讨论与交易主题详情页（线性楼层 `#1`、TradeMeta、RustFS WebP 图） |
+| `05` | [`docs/rc/v2.0.0-rc.1/screenshots/05-merchant-profile-desktop.png`](./screenshots/05-merchant-profile-desktop.png) | `1440x900` | `73,938` | `17096a20731fab8cf3a18fd9725c2291b1b8195bf0cf8b0fa6713a1dd70ef489` | 企业商家公开主页（核验事实徽章、口碑评价聚合与免责声明） |
+| `06` | [`docs/rc/v2.0.0-rc.1/screenshots/06-trade-transaction-detail.png`](./screenshots/06-trade-transaction-detail.png) | `1440x900` | `98,629` | `018b299b9dd3a2e6b90cafa73f91725fcb7f633864b51a9d3fec72cd2949b4ba` | 交易详情工作台（`Completed` 终态、双方互评、隐藏联系方式提示） |
+| `07` | [`docs/rc/v2.0.0-rc.1/screenshots/07-admin-email-allowlist.png`](./screenshots/07-admin-email-allowlist.png) | `1440x900` | `101,172` | `f67f3d213f5d7818169dc7366657b9b39cbbd8e5123d13752661ae535adc44e1` | Admin 后台及中央邮箱域名白名单控制台 |
+| `08` | [`docs/rc/v2.0.0-rc.1/screenshots/08-admin-updates-center.png`](./screenshots/08-admin-updates-center.png) | `1440x3374` | `563,988` | `1f16fb9bbdf3b45ed5d95cbd92c88348efc61d8a50e62cc3225a0d6a471daffe` | 系统在线更新中心（修复后重抓：`2.0.0-rc.1` + 公网 HTTPS 标签 + 全量升级/篡改拦截/503 自动回滚审计流水） |
+| `09` | [`docs/rc/v2.0.0-rc.1/screenshots/09-home-en-locale.png`](./screenshots/09-home-en-locale.png) | `1440x900` | `90,607` | `18df59b58d419add7229b002a055316554ee54ed70493c9a1305e92c72f9ca25` | `en` 英语视图与未译词条回退简体中文表现 |
+
+### 3.1 截图汇总压缩包（UI Screenshots Archive）
+
+- **压缩包相对路径**：[`docs/rc/v2.0.0-rc.1/HelloPit-v2.0.0-rc.1-UI-Screenshots.zip`](./HelloPit-v2.0.0-rc.1-UI-Screenshots.zip)
+- **文件大小**：`1,164,979` bytes（包含上述全部 `9` 张 PNG，无目录嵌套）
+- **SHA-256 校验和**：`7d77866a5ead13f92c30593621cb0ae7fc3f394df727ec35943f940983ce373d`（已纳入全量发布目录 `SHA256SUMS`）

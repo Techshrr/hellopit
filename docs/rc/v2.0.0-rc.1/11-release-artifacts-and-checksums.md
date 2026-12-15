@@ -11,6 +11,7 @@
 | :--- | :---: | :--- | :--- |
 | `.env.example` | `3,665` | `c8e6307c34acae3900e737730ab3fc2f353d9a51d37e41f7f782fc393554369e` | V2 + RC 完整生产环境变量模板（无真实密钥） |
 | `CHANGELOG.md` | `5,663` | `309471bfcbc6980e90d4c82373392c3477efd8f0c03a06da6c30eda119f3bf62` | `v2.0.0-rc.1` 变更记录与 RC 缺陷闭环说明 |
+| `HelloPit-v2.0.0-rc.1-UI-Screenshots.zip` | `1,164,979` | `7d77866a5ead13f92c30593621cb0ae7fc3f394df727ec35943f940983ce373d` | `9` 张 Staging 实机 UI 验收 PNG 截图合集（同仓保存于 `docs/rc/v2.0.0-rc.1/HelloPit-v2.0.0-rc.1-UI-Screenshots.zip`，原始 PNG 位于 `docs/rc/v2.0.0-rc.1/screenshots/`） |
 | `RELEASE-NOTES-v2.0.0-rc.1.md` | `4,084` | `cdcc7dbafca64fee75801aba45c52984c33d01144ac5c369d21827358bc09f1a` | RC 发布说明与配置门禁指引 |
 | `docker-compose.yml` | `2,378` | `e7618def35ac595ea7564e76e7b3c1f55556a69183d339975dff2de02fb9a165` | 双进程（Web + Worker）与 PostgreSQL 17 / Redis 7 标准编排 |
 | `drizzle-v2.0.0-rc.1.tar.gz` | `207,299` | `5cbb6aa9522dfbe88960ec85d25c5a5e0a393aec560815c8408233b0fc69492c` | 全量 `0000`–`0034` PostgreSQL 迁移文件包 |
@@ -18,7 +19,7 @@
 | `hellopit-v2.0.0-rc.1-sbom.cdx.json` | `309,553` | `fd0a2a36fa9daba3180753d6ff23d365b39980655a8bb914ac3805d1e5b9647b` | CycloneDX `1.5` JSON 软件物料清单（解析自 `package.json` + `pnpm-lock.yaml`，共 **`672` 个组件**且 **`672/672` 均带 SHA-512 完整性哈希**） |
 | `hellopit-v2.0.0-rc.1-src.tar.gz` | `2,325,570` | `5ddfd9a4de08dc848567d8e22f4ca56f993edd47815afba2971c9ca78d37381e` | 含全量修复代码的干净源码归档（`885` 项；已检查不含 `.env` / `node_modules` / `.git` / `.next`） |
 
-全目录执行 `sha256sum -c SHA256SUMS` **8/8 全部返回 `OK`**。
+全目录执行 `sha256sum -c SHA256SUMS` **9/9 全部返回 `OK`**。
 
 ---
 
