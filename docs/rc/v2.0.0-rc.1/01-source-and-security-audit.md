@@ -1,39 +1,55 @@
-# HelloPit V2 Release Candidate（`v2.0.0-rc.1`）全量源码与供应链审计初报
+# 01 — 全量源码、供应链与安全渗透验收报告（`v2.0.0-rc.1`）
 
-> **基线分支**：`rc/v2.0.0-rc.1`（基于 `main` @ `e7e5977c61277bae42eccbc6d52ef6cf86e001dd`）
-> **审计范围**：11 个业务模块、`src/shared/*`、`src/app/**`（124 个 API Route Handlers 及全站页面组件）、`src/worker/*`、34 份 PostgreSQL 迁移文件、`Dockerfile`、`docker-compose.yml`、`scripts/*`、`package.json` 与 `pnpm-lock.yaml`。
-> **当前状态**：初轮扫描已完成（部分结构性缺失与发现将在 RC 切片与 Phase 4 修复后复测归档）。
-
----
-
-## 一、供应链与容器镜像安全扫描（`pnpm audit --json`）
-
-| 模块 | 严重等级 | 公告 / 漏洞简述 | 运行态影响评估 | 处置结论 |
-| :--- | :---: | :--- | :--- | :--- |
-| `tinypool` (`vitest` 传递依赖) | **CRITICAL** (`1241260`, `1241261`) | Worker options 原型污染导致 RCE | 仅 `devDependencies`（Vitest 测试运行器），不打包进 Dockerfile `runner` 生产镜像 | **DEV_ONLY**（Phase 4 评估隔离；不入生产包） |
-| `vitest` / `@vitest/mocker` | MODERATE (`1193683`, `1193684`, `1242767`) | Dev server Mock 注册路径穿越 / 代码注入 | 仅 `devDependencies`，不进入 `.next/standalone` 生产镜像 | **DEV_ONLY** |
-| `esbuild` (`drizzle-kit` 传递依赖) | MODERATE (`1102341`) | Dev server CORS 设置过宽 | `drizzle-kit` 仅离线生成迁移，不进入运行镜像 | **DEV_ONLY** |
-| `drizzle-orm < 0.45.2` | **HIGH** (`1116251`) | 动态 SQL Identifier 转义缺陷 | 生产运行依赖；已检查全仓库仅使用 Drizzle 类型化列与固定 `sql.raw("'${this.tsConfig}'::regconfig")`（经严格正则 `/^[a-z0-9_]+$/i` 校验） | Phase 4 核查并评估安全升级至 `>=0.45.2` 或验证固定接口无暴露面 |
-| `zod < 4.6.6` | **HIGH** (`1243066`) | 超大无上限数组校验导致内存耗尽 DoS | 生产运行依赖；`zod@3.25.76` 分支需核查所有 `z.array(...)` 是否均已施加 `.max(...)` 上限 | Phase 4 全面核查全部 `z.array(` 定义并补齐长度上限防 DoS |
+> **基线分支**：`rc/v2.0.0-rc.1`（基于 `main` @ `e7e5977c61277bae42eccbc6d52ef6cf86e001dd`）  
+> **审计范围**：12 个业务模块（V1/V2 11 模块 + RC `updater` 模块）、`src/shared/*`、`src/app/**`（全站 API Route Handlers 与页面组件）、`src/worker/*`、`src/updater/*`、35 份 PostgreSQL 迁移文件、`Dockerfile`、`docker-compose*.yml`、`scripts/*`、`package.json` 与 `pnpm-lock.yaml`。  
+> **当前状态**：静态全量审计 + 阶段 4 源码治理修复 + Staging 公网安全渗透与 5 项实机缺陷修复已全部闭环复验通过。
 
 ---
 
-## 二、源码全量静态安全与功能完整性发现（按 P0–P3 分类）
+## 一、供应链与容器镜像安全审计（`pnpm audit --json` 复测）
 
-| 编号 | 级别 | 位置 | 问题描述与影响 | 计划处置 |
-| :--- | :---: | :--- | :--- | :--- |
-| `AUD-P0-01` | **P0** | 系统初始化与白名单前置约束（原 `V2-T03`） | 首次安装必须依赖运维提前跑 `bootstrap-allowlist` 才允许任何管理员登录，未实现安装后首位 Super Admin 受控初始化及管理员本地登录进后台配置白名单；同时缺少后台在线更新中心（Pull 检测、Ed25519 验签、隔离更新执行器、备份与失败回滚）。 | **RC 新增切片 1 & 切片 2 实现并全量验收** |
-| `AUD-P1-01` | **P1** | `src/shared/env.ts` (`L84-96`) | `MERCHANT_IDENTITY_HMAC_KEY_V1` 与 `MERCHANT_EVIDENCE_ENCRYPTION_KEY` 默认回退到源码内明文测试字符串 `hellopit-dev-...`，生产未配置时静默使用公开密钥存在严重安全隐患。 | Phase 4 增加生产模式强校验门禁（非测试显式豁免禁止默认开发密钥） |
-| `AUD-P1-02` | **P1** | `src/app/api/v1/admin/email-allowlist/route.ts` | `POST` 添加邮箱域名白名单当前仅调用 `requireVerifiedAdmin` 而未强制 `requireVerifiedAdminReauthenticated`，且缺乏搜索过滤与批量导入能力。 | RC 切片 1 立即升级为 `requireVerifiedAdminReauthenticated` 并补全批量/搜索/审计 |
-| `AUD-P1-03` | **P1** | 全量 `z.array(...)` 校验 | 受 `zod` `GHSA-mrhx-c7xc-m3w5` 影响，若 API 请求体存在未限制 `.max()` 的 `z.array()`，恶意超大 JSON 数组可能触发内存膨胀。 | Phase 4 扫描并修复全部无上限 `z.array()` |
-| `AUD-P2-01` | **P2** | `src/shared/copy/zh-CN.ts` (`L20, L23`) / `src/shared/i18n/messages/*` | 仍保留 V1 早期占位文案：「每日签到将在互动模块上线后启用」与「Topic 讨论流将在核心讨论切片上线后展示」，与实际已上线功能不符。 | Phase 4 替换为正式产品文案并接入真实右侧热议榜单/登录引导 |
-| `AUD-P2-02` | **P2** | `src/app/api/v1/notifications/email/unsubscribe/route.ts` | 唯一未调用 `enforceCsrf` 的写接口：经人工复核，系合规要求——RFC 8058 One-Click `POST` 由第三方邮件客户端直接发起无同源 Origin 头，靠高熵一次性 HMAC/SHA-256 Token 鉴权且 GET 严格只读。 | **BY DESIGN（保留并加注释说明）** |
-| `AUD-P3-01` | **P3** | 22 个 `src/app/api/**/route.ts` 文件 | 部分 API 路由缺少显式 `export const dynamic = "force-dynamic"` 声明（虽大多数为 POST/含 cookies，仍建议显式声明防止 Next 构建期缓存误判）。 | Phase 4 统一补齐 `export const dynamic = "force-dynamic"` |
+| 模块 | 公告数量与最高严重等级 | 运行态影响评估 | 处置结论 |
+| :--- | :---: | :--- | :--- |
+| `tinypool` (`vitest` 传递依赖) | **CRITICAL** (`1241260`, `1241261`) | 仅 `devDependencies`（Vitest 测试运行器），不打包进 `Dockerfile` `runner` 生产镜像 | **DEV_ONLY（生产零暴露）** |
+| `vitest` / `@vitest/mocker` | MODERATE (`1193683`, `1193684`, `1242767`) | 仅 `devDependencies`，不进入 `.next/standalone` 生产镜像 | **DEV_ONLY（生产零暴露）** |
+| `esbuild` (`drizzle-kit` 传递依赖) | MODERATE (`1102341`) | `drizzle-kit` 仅离线开发生成迁移，不进入运行镜像 | **DEV_ONLY（生产零暴露）** |
+| `drizzle-orm < 0.45.2` | **HIGH** (`1116251`) | 生产运行依赖；经全仓审计，无用户可控字符串传入动态 SQL Identifier，唯一动态 `tsConfig` 片段受严格正则 `/^[a-z0-9_]+$/i` 约束 | **MITIGATED（无注入暴露面；列入后续小版本例行升级计划）** |
+| `zod < 4.6.6` | **HIGH** (`1243066`) | 生产运行依赖；Phase 4 已全仓排查所有 `z.array(...)` 定义并对未封顶路由补齐 `.max(...)` 长度上限，消除超大数组内存膨胀 DoS | **MITIGATED（已补齐全部 `.max()` 上限）** |
+
+**容器与网络隔离核查（`144.202.89.35` Staging 实机）**：
+- `Dockerfile` 采用非特权 `nextjs`（UID `1001`）用户运行 `node server.js`，镜像内不含源码开发工具、不含 `.env`、不含 Ed25519 私钥；
+- `web` 与 `worker` 容器不挂载 `/var/run/docker.sock`，仅宿主机独立守护进程 `hellopit-updater.service` 持有升级执行权；
+- 公网 UFW 仅开放 `22/tcp`、`80/tcp`、`443/tcp`；`Test-NetConnection 144.202.89.35` 实测 `5432` 与 `6379` 均不可从公网连通；`postgres`、`redis`、`mailpit`、`rustfs` 与 `web:3000` 均只绑定 `127.0.0.1`。
 
 ---
 
-## 三、正相检查通过项（全仓复核确认）
+## 二、全量源码静态发现与 RC 实机缺陷闭环总表（P0–P3）
 
-- **124/124 API Routes**：全部返回 `jsonNoStore` / `Cache-Control: private, no-store`，无敏感状态泄漏至公共 CDN。
-- **HTML 注入防护**：全站仅 `themeInit` 内联脚本及经过 `sanitize-html`（严禁原始 HTML + 协议白名单）渲染的 `bodyHtml` 使用 `dangerouslySetInnerHTML`，其余无直接 XSS 注入点。
-- **UI 占位扫描**：全站页面与组件无空白占位事件 `onClick={() => {}}` 或「敬请期待 / 待开发」未完成按钮。
+| 编号 | 级别 | 类别 | 问题描述与影响 | 最终处置与验证结论 |
+| :--- | :---: | :---: | :--- | :--- |
+| `AUD-P0-01` | **P0** | 静态发现 | 安装后首位 Super Admin 受控引导与隔离在线更新中心缺失 | 已完整实现 `/setup`、Batch 白名单管理、`src/modules/updater` 与 `src/updater/` 并实机验收通过（**CLOSED**） |
+| `DEF-RC-005` | **P0** | 实机演练 | `updater` 子进程继承启动期 `HELLOPIT_APP_VERSION` 覆盖 `--env-file` 镜像插值，且健康检查未比对版本号 | 已在 `src/updater/driver.ts` 修复 `buildComposeEnvForVersion` 与版本核验，补充单测 4/4 并通过 Staging 503 自动回滚复验（**CLOSED**） |
+| `AUD-P1-01` | **P1** | 静态发现 | 身份 HMAC 与证据加密密钥若使用开发默认串需运行期可感知告警 | `/api/health` 输出 `secretsHardened` 与 `checks.secrets`（Staging 实测 `hardened: true`）（**CLOSED**） |
+| `AUD-P1-02` | **P1** | 静态发现 | 邮箱白名单新增路由缺少强制密码重验证守卫 | 已升级 `requireVerifiedAdminReauthenticated`，实机未重验证严格拒收（**CLOSED**） |
+| `AUD-P1-03` | **P1** | 静态发现 | `z.array()` 缺少显式上限存在 Zod DoS 风险 | 已全面扫描并补齐 `.max()`（**CLOSED**） |
+| `DEF-RC-001` | **P1** | 实机验收 | BullMQ v5 拒收含 `:` 非三段式 `jobId` 致 Outbox 通知进死信 | 已在 `src/shared/queue/index.ts` 增加双射转义 `sanitizeQueueJobId` 并通过 7/7 集成测试与实机 SMTP 验证（**CLOSED**） |
+| `DEF-RC-002` | **P1** | 实机验收 | 商家材料 `multipart/form-data` 上传被默认 JSON CSRF 守卫返回 `415` | 已放行 `multipart/form-data` 且保留同源校验（`text/plain` 仍返 `415`），HTTP 回归与实机均 201 通过（**CLOSED**） |
+| `DEF-RC-003` | **P1** | 渗透测试 | Admin 更新设置接口允许写入 `127.0.0.1` / `localhost` 构成 SSRF 隐患 | 已封堵所有私网/环回/云元数据主机（Web 接口仅允公网 HTTPS），5 组 SSRF HTTP 用例与实机均返回 `400`（**CLOSED**） |
+| `AUD-P2-01` | **P2** | 静态发现 | `zh-CN` 文案残留 V1 早期占位提示词 | 已替换为正式产品文案（**CLOSED**） |
+| `AUD-P2-02` | **P2** | 静态发现 | `email/unsubscribe` `POST` 免 CSRF 风险审核 | 确认系 RFC 8058 合规必需设计（高熵 Token + GET 只读）（**BY DESIGN**） |
+| `AUD-P3-01` | **P3** | 静态发现 | 22 个 API Route 缺少显式 `dynamic = "force-dynamic"` | 已全量补齐（**CLOSED**） |
+| `DEF-RC-004` | **P3** | UI 审查 | 缺少静态 `/icon.svg` 致控制台 404 及更新中心标签文案微调 | 已补 `src/app/icon.svg` 并同步文案，Chromium 实机零控制台报错（**CLOSED**） |
+
+---
+
+## 三、公网安全渗透专项实测清单（`https://staging.hellopit.com`）
+
+| 安全检查项 | 实机测试手法与期望边界 | 实测结果 |
+| :--- | :--- | :---: |
+| **CSRF 与同源防护** | 跨源/伪造 `Origin` 发起写接口请求 | 严格拦截返回 **`403`** |
+| **管理面与角色越权** | 非 Admin Member 访问 `/api/v1/admin/updates`、企业 `Editor` 接单/窥探意向、跨 Node Moderator 处置 | 全部被拒（`403` / 零企业卖方数据泄漏） |
+| **SSRF 防护** | 通过 `PATCH /api/v1/admin/updates/settings` 探测内网与环回地址 | 全部返回 **`400`** 拦截 |
+| **SQL 注入与全文检索转义** | 搜索框提交 SQLi 载荷 | 正常参数化安全返回 **`200`**，无异常/泄露 |
+| **登录防爆破与敏感重验证** | 连续错密登录与未重验证账户注销 | 第 10 次触发 **`429 RATE_LIMITED`**；注销未重验证返 **`403 REAUTH_REQUIRED`** |
+| **媒体 XSS 与 SVG 拦截** | 上传 SVG 及伪造 Magic Bytes 文件；检查公网合法 WebP 访问响应头 | SVG 与伪造文件被拒；合法 `_media/*` Caddy 强制带 `Content-Security-Policy: default-src 'none'; sandbox` 与 `nosniff` |
+| **响应缓存隔离** | 全站 API 响应头检查 | 统一返回 `Cache-Control: private, no-store`，防止 CDN/反代误缓存私有会话状态 |

@@ -100,7 +100,43 @@ export interface UpdatePreflightReport {
   };
 }
 
-function isAllowedManifestUrl(rawUrl: string): boolean {
+function isPrivateOrLoopbackHost(host: string): boolean {
+  const clean = host.replace(/^\[|\]$/g, "").toLowerCase();
+  if (
+    clean === "localhost" ||
+    clean.endsWith(".localhost") ||
+    clean.endsWith(".local") ||
+    clean === "0.0.0.0" ||
+    clean === "metadata.google.internal" ||
+    clean === "::1" ||
+    clean === "::" ||
+    clean.startsWith("127.") ||
+    clean.startsWith("10.") ||
+    clean.startsWith("192.168.") ||
+    clean.startsWith("169.254.") ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(clean)
+  ) {
+    return true;
+  }
+  if (net.isIPv6(clean)) {
+    return (
+      clean === "::1" ||
+      clean.startsWith("fe80:") ||
+      clean.startsWith("fc") ||
+      clean.startsWith("fd") ||
+      clean.startsWith("::ffff:127.") ||
+      clean.startsWith("::ffff:10.") ||
+      clean.startsWith("::ffff:169.254.") ||
+      clean.startsWith("::ffff:192.168.")
+    );
+  }
+  return false;
+}
+
+function isAllowedManifestUrl(
+  rawUrl: string,
+  options: { allowTrustedLoopbackHttp?: boolean } = {}
+): boolean {
   if (!rawUrl) return true;
   let parsed: URL;
   try {
@@ -110,20 +146,14 @@ function isAllowedManifestUrl(rawUrl: string): boolean {
   }
   const host = parsed.hostname.toLowerCase();
   if (parsed.protocol === "https:") {
-    // 禁止明显内网/link-local 探测地址
-    if (
-      host === "169.254.169.254" ||
-      host === "metadata.google.internal" ||
-      host.startsWith("10.") ||
-      host.startsWith("192.168.") ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
-    ) {
-      return false;
-    }
-    return net.isIPv6(host) ? !host.startsWith("fe80:") && !host.startsWith("fc") && !host.startsWith("fd") : true;
+    return !isPrivateOrLoopbackHost(host);
   }
-  // 仅本地环回允许 HTTP（用于测试与本地镜像演练）
-  if (parsed.protocol === "http:" && (host === "127.0.0.1" || host === "localhost")) {
+  // 仅允许运维通过只读服务器环境变量 UPDATE_MANIFEST_URL 显式指定的本地环回 HTTP（禁止通过 Web/Admin API 注入任何环回/内网地址，防止 SSRF）
+  if (
+    options.allowTrustedLoopbackHttp &&
+    parsed.protocol === "http:" &&
+    (host === "127.0.0.1" || host === "localhost")
+  ) {
     return true;
   }
   return false;
@@ -337,7 +367,7 @@ export async function updateChannelSettings(
       throw new UpdaterError(
         "INVALID_MANIFEST_URL",
         400,
-        "更新清单地址仅支持 HTTPS 协议（测试环回允许 localhost/127.0.0.1），且禁止指向内网元数据地址"
+        "更新清单地址仅支持公网 HTTPS 协议，且禁止指向 localhost、环回地址及任何内网/元数据 IP"
       );
     }
   }
@@ -428,7 +458,10 @@ export async function checkForUpdates(
     }
   }
 
-  if (!isAllowedManifestUrl(manifestUrl)) {
+  const envManifestUrl = (getEnv().UPDATE_MANIFEST_URL ?? "").trim();
+  const matchesTrustedEnv = Boolean(deps.manifestUrl) || (Boolean(envManifestUrl) && manifestUrl === envManifestUrl);
+
+  if (!isAllowedManifestUrl(manifestUrl, { allowTrustedLoopbackHttp: matchesTrustedEnv })) {
     const errMsg = "更新清单地址不符合安全协议校验规则";
     await deps.db
       .update(systemUpdateSettings)

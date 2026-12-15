@@ -334,5 +334,21 @@ describe("RC 真实 Next.js HTTP 全链路：/setup 初始化、Admin 用户名�
     const updatesHtml = await updatesPageRes.text();
     expect(updatesHtml).toContain("HelloPit 在线更新与维护中心");
     expect(updatesHtml).toContain("2.0.1");
+
+    // 7. Admin PATCH /api/v1/admin/updates/settings 必须拒绝所有环回/内网/非 HTTPS SSRF 地址
+    for (const ssrfUrl of [
+      "http://127.0.0.1:8025/api/v1/messages",
+      "http://localhost:5432/",
+      "https://127.0.0.1/manifest.json",
+      "http://169.254.169.254/latest/meta-data/",
+      "https://10.0.0.1/manifest.json",
+    ]) {
+      const badSettings = await fetch(`${server.baseUrl}/api/v1/admin/updates/settings`, {
+        method: "PATCH",
+        headers: { Origin: server.baseUrl, Cookie: adminCookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ manifestUrl: ssrfUrl }),
+      });
+      expect(badSettings.status, `Expected SSRF reject for ${ssrfUrl}`).toBe(400);
+    }
   });
 });

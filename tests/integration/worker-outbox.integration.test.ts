@@ -288,4 +288,41 @@ describe("T02 Worker 队列、Outbox 可靠投递与 Pub/Sub 真实集成测试"
       await pubsub.close();
     }
   });
+
+  it("BullMQ enqueue 应对包含冒号的 Outbox 幂等键执行无损转义且真实消费成功", async () => {
+    const queueName = "t02-colon-jobid";
+    const queue = createQueueClient<{ key: string }>(queueName, {
+      redisUrl,
+      prefix: testPrefix,
+    });
+    const processed: string[] = [];
+
+    const worker = createWorkerRuntime<{ key: string }>(
+      queueName,
+      async (job) => {
+        processed.push(job.data.key);
+        return { jobId: job.id };
+      },
+      { redisUrl, prefix: testPrefix }
+    );
+
+    const sampleKeys = [
+      "outbox-reply_notify:e2o2z22c63ho",
+      "outbox-upvote_notify:2",
+      "outbox-trade_topic:a:b:c",
+      "outbox-reply_notify_e2o2z22c63ho",
+    ];
+
+    try {
+      for (const key of sampleKeys) {
+        await queue.enqueue("notification.test", { key }, { jobId: key });
+      }
+      await waitForCondition(() => processed.length === sampleKeys.length);
+      expect(processed.sort()).toEqual([...sampleKeys].sort());
+    } finally {
+      await worker.close();
+      await queue.obliterate();
+      await queue.close();
+    }
+  });
 });

@@ -52,6 +52,15 @@ export interface QueueClient<TData = Record<string, unknown>> {
   close(): Promise<void>;
 }
 
+/**
+ * 将 Outbox/业务幂等键规范化为 BullMQ 允许的自定义 Job ID：
+ * BullMQ 禁止 custom jobId 含有 `:`（除非恰巧匹配三段式老式 repeat 格式），
+ * 采用无碰撞双射转义（`_` -> `_u`, `:` -> `_c`），确保既不抛错又保留严格幂等性。
+ */
+export function sanitizeQueueJobId(rawJobId: string): string {
+  return rawJobId.replace(/_/g, "_u").replace(/:/g, "_c");
+}
+
 export function createQueueClient<TData = Record<string, unknown>>(
   queueName: string = DEFAULT_QUEUE_NAME,
   options: { redisUrl?: string; prefix?: string } = {}
@@ -66,7 +75,7 @@ export function createQueueClient<TData = Record<string, unknown>>(
     queueName,
     async enqueue(jobName, data, jobOpts = {}) {
       const bullOpts: JobsOptions = {
-        jobId: jobOpts.jobId,
+        jobId: jobOpts.jobId ? sanitizeQueueJobId(jobOpts.jobId) : undefined,
         attempts: jobOpts.attempts ?? 3,
         backoff: {
           type: "exponential",

@@ -22,14 +22,14 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ publicId: string }> }
 ) {
-  const csrfError = enforceCsrf(request);
+  const csrfError = enforceCsrf(request, { requireJsonContentType: false });
   if (csrfError) return csrfError;
 
   const authRes = await requireVerifiedMember(request);
   if ("response" in authRes) return authRes.response;
 
   const { publicId } = await context.params;
-  const contentType = request.headers.get("content-type") ?? "";
+  const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
 
   try {
     let evidenceType = "other";
@@ -47,7 +47,7 @@ export async function POST(
         );
       }
       bytes = new Uint8Array(await file.arrayBuffer());
-    } else {
+    } else if (contentType.startsWith("application/json")) {
       const json = (await request.json().catch(() => null)) as {
         evidenceType?: string;
         contentBase64?: string;
@@ -61,6 +61,16 @@ export async function POST(
       const rawType = (json.evidenceType ?? "other").trim();
       evidenceType = ALLOWED_TYPES.has(rawType) ? rawType : "other";
       bytes = new Uint8Array(Buffer.from(json.contentBase64, "base64"));
+    } else {
+      return jsonNoStore(
+        {
+          error: {
+            code: "INVALID_CONTENT_TYPE",
+            message: "请求必须使用 multipart/form-data 或 application/json 格式",
+          },
+        },
+        { status: 415 }
+      );
     }
 
     const meta = await uploadMerchantEvidence(getMerchantVerificationDeps(), {

@@ -283,7 +283,7 @@ export function AdminUpdatesClient({
           className="grid grid-cols-1 gap-2 border-t border-neutral-100 pt-3 sm:grid-cols-2 dark:border-neutral-800"
         >
           <label className="block">
-            <span className="font-medium">官方更新清单地址（仅支持 HTTPS 或本地测试环回）</span>
+            <span className="font-medium">官方更新清单地址（仅支持公网 HTTPS）</span>
             <input
               type="url"
               placeholder="https://releases.hellopit.invalid/manifest.json"

@@ -36,6 +36,25 @@ export interface DockerComposeDriverOptions {
   healthCheckUrl: string;
   databaseUrl: string;
   versionEnvKey?: string;
+  healthCheckTimeoutMs?: number;
+}
+
+/**
+ * 构造传递给 `docker compose` 的环境映射，避免守护进程启动时加载的旧 `HELLOPIT_APP_VERSION`
+ * 覆盖 `--env-file` 或目标版本号，从而保证镜像标签与迁移容器版本真实切换。
+ */
+export function buildComposeEnvForVersion(
+  baseEnv: NodeJS.ProcessEnv,
+  versionKey: string,
+  targetVersion?: string
+): NodeJS.ProcessEnv {
+  const nextEnv: NodeJS.ProcessEnv = { ...baseEnv };
+  if (targetVersion) {
+    nextEnv[versionKey] = targetVersion;
+  } else {
+    delete nextEnv[versionKey];
+  }
+  return nextEnv;
 }
 
 /**
@@ -54,7 +73,10 @@ export class DockerComposeUpdateDriver implements UpdateExecutionDriver {
     return this.opts.versionEnvKey ?? "HELLOPIT_APP_VERSION";
   }
 
-  private async runCompose(args: string[]): Promise<{ stdout: string; stderr: string }> {
+  private async runCompose(
+    args: string[],
+    targetVersion?: string
+  ): Promise<{ stdout: string; stderr: string }> {
     return execFileAsync(
       "docker",
       [
@@ -67,7 +89,11 @@ export class DockerComposeUpdateDriver implements UpdateExecutionDriver {
         this.opts.envFilePath,
         ...args,
       ],
-      { timeout: 180_000, maxBuffer: 10 * 1024 * 1024 }
+      {
+        timeout: 180_000,
+        maxBuffer: 10 * 1024 * 1024,
+        env: buildComposeEnvForVersion(process.env, this.versionKey, targetVersion),
+      }
     );
   }
 
@@ -180,26 +206,45 @@ export class DockerComposeUpdateDriver implements UpdateExecutionDriver {
     await this.writeVersionEnv(params.targetVersion);
   }
 
-  async runDatabaseMigrations(): Promise<void> {
-    await this.runCompose(["run", "--rm", "--no-deps", "web", "node", "dist/migrate.cjs"]);
+  async runDatabaseMigrations(targetVersion: string): Promise<void> {
+    await this.runCompose(
+      ["run", "--rm", "--no-deps", "web", "node", "dist/migrate.cjs"],
+      targetVersion
+    );
   }
 
-  async restartServices(): Promise<void> {
-    await this.runCompose(["up", "-d", "--no-deps", "--force-recreate", "web", "worker"]);
+  async restartServices(targetVersion: string): Promise<void> {
+    await this.runCompose(
+      ["up", "-d", "--no-deps", "--force-recreate", "web", "worker"],
+      targetVersion
+    );
   }
 
-  async verifyHealthAndCoreEndpoints(): Promise<void> {
-    const deadline = Date.now() + 60_000;
+  async verifyHealthAndCoreEndpoints(targetVersion: string): Promise<void> {
+    const timeoutMs =
+      this.opts.healthCheckTimeoutMs ??
+      (Number(process.env.UPDATER_HEALTH_TIMEOUT_MS) || 60_000);
+    const deadline = Date.now() + timeoutMs;
     let lastError = "timeout";
     while (Date.now() < deadline) {
       try {
         const res = await fetch(this.opts.healthCheckUrl, { cache: "no-store" });
         if (res.status === 200) {
-          const json = (await res.json().catch(() => ({}))) as { status?: string };
-          if (json.status === "ok") {
+          const json = (await res.json().catch(() => ({}))) as {
+            status?: string;
+            version?: string;
+          };
+          if (
+            json.status === "ok" &&
+            (!targetVersion || json.version === targetVersion)
+          ) {
             return;
           }
-          lastError = `status=${json.status ?? "unknown"}`;
+          if (json.status !== "ok") {
+            lastError = `status=${json.status ?? "unknown"}`;
+          } else {
+            lastError = `version=${json.version ?? "missing"}!=expected:${targetVersion}`;
+          }
         } else {
           lastError = `http=${res.status}`;
         }
@@ -213,6 +258,9 @@ export class DockerComposeUpdateDriver implements UpdateExecutionDriver {
 
   async rollbackToPreviousVersion(previousVersion: string): Promise<void> {
     await this.writeVersionEnv(previousVersion);
-    await this.runCompose(["up", "-d", "--no-deps", "--force-recreate", "web", "worker"]);
+    await this.runCompose(
+      ["up", "-d", "--no-deps", "--force-recreate", "web", "worker"],
+      previousVersion
+    );
   }
 }

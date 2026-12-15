@@ -170,7 +170,39 @@ describe("V2-T10 真实 Next.js HTTP 认证材料上传、Admin 审核查阅、�
     const meJson = (await meRes.json()) as { user: { trustLevel: number } };
     expect(meJson.user.trustLevel).toBe(0);
 
-    // 5. Owner 主动退出 -> Withdrawn
+    // 5. 支持浏览器 multipart/form-data 上传（同源 CSRF 校验且拒绝 text/plain）
+    const formData = new FormData();
+    formData.append("evidenceType", "tax_registration");
+    formData.append(
+      "file",
+      new Blob([Buffer.from(PNG_BASE64, "base64")], { type: "image/png" }),
+      "tax.png"
+    );
+    const multipartRes = await fetch(
+      `${server.baseUrl}/api/v1/merchants/${merchant.publicId}/evidence`,
+      {
+        method: "POST",
+        headers: { Origin: server.baseUrl, Cookie: owner.cookie },
+        body: formData,
+      }
+    );
+    expect(multipartRes.status).toBe(201);
+
+    const badCtRes = await fetch(
+      `${server.baseUrl}/api/v1/merchants/${merchant.publicId}/evidence`,
+      {
+        method: "POST",
+        headers: {
+          Origin: server.baseUrl,
+          Cookie: owner.cookie,
+          "Content-Type": "text/plain",
+        },
+        body: "not-allowed",
+      }
+    );
+    expect(badCtRes.status).toBe(415);
+
+    // 6. Owner 主动退出 -> Withdrawn
     const wdRes = await fetch(`${server.baseUrl}/api/v1/merchants/${merchant.publicId}/withdraw`, {
       method: "POST",
       headers: { Origin: server.baseUrl, Cookie: owner.cookie, "Content-Type": "application/json" },

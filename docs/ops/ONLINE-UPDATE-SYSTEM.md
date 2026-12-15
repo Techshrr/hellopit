@@ -26,7 +26,7 @@ HelloPit 严格禁止 Web HTTP 进程拥有 Shell 执行权限、挂载 `/var/ru
 
 ## 2. 官方更新清单与 Ed25519 数字签名规范
 
-官方更新服务发布的清单 JSON（仅通过受控 `https://` 或本地测试环回地址拉取）必须满足以下完整字段契约（`signedUpdateManifestSchema`）：
+官方更新服务发布的清单 JSON（通过受控公网 `https://` 拉取；仅运维只读环境变量 `UPDATE_MANIFEST_URL` 可显式配置本地测试环回地址）必须满足以下完整字段契约（`signedUpdateManifestSchema`）：
 
 - `version`（语义化版本）、`channel`（`stable` | `preview`，Preview 默认关闭）、`releaseDate`、`releaseNotes`、`securitySeverity`；
 - `minimumSupportedVersion`、`supportedUpgradePaths`（显式升级路径白名单）；
@@ -76,3 +76,11 @@ HelloPit 严格禁止 Web HTTP 进程拥有 Shell 执行权限、挂载 `/var/ru
    - **下载失败 / 签名无效 / SHA-256 不匹配 / 磁盘不足**：尚未切换运行镜像，直接标记 `failed`、解除维护模式并保持原系统无中断运行。
    - **迁移失败 / Web 启动失败 / Worker 启动失败 / 健康检查失败**：已切换过版本，自动转入 `rolling_back` 调用 `rollbackToPreviousVersion(previousVersion)` 重启上一可用版本容器、关闭维护模式并标记 `rolled_back`（数据库与 Redis 数据完整保留，若触发迁移失败可通过预留备份或向前修复）。
    - **进程中断或服务器意外重启**：`hellopit-updater` 启动时自动调用 `recoverInterruptedUpdateRuns`，清理遗留的中间态卡死记录并关闭维护模式，防止站点长期锁死。
+
+---
+
+## 5. 宿主机 `systemd` 部署注意事项（PEM 公钥换行转义）
+
+若 `hellopit-updater` 通过 Linux `systemd` 服务以 `EnvironmentFile=` 加载多行 PEM 公钥环境变量 `UPDATE_TRUSTED_PUBLIC_KEY_PEM`：
+- systemd 默认会对未经引号包裹的 `\n` 执行反斜杠转义（导致 `\n` 变成字母 `n` 从而验签失败）；
+- 务必在独立 `updater.env` 中使用双引号并对换行符做双反斜杠转义：`UPDATE_TRUSTED_PUBLIC_KEY_PEM="-----BEGIN PUBLIC KEY-----\\n...\\n-----END PUBLIC KEY-----"`（或使用多行兼容引号格式），启动后可通过读取进程环境核验换行转义是否完整保留。
