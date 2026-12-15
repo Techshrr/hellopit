@@ -1,5 +1,10 @@
 import Link from "next/link";
 import type { TopicListItem, TopicSortMode } from "@/modules/discussion";
+import {
+  formatDateTimeCn,
+  formatTradeKind,
+  formatTradeTopicStatus,
+} from "@/shared/copy/labels";
 
 const SORT_LABELS: Array<{ key: TopicSortMode; label: string }> = [
   { key: "active", label: "最新活跃" },
@@ -17,7 +22,7 @@ export function TopicSortBar({
   const separator = baseHref.includes("?") ? "&" : "?";
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-1">
       {SORT_LABELS.map((item) => {
         const isSelected = item.key === activeSort;
         const href =
@@ -28,10 +33,10 @@ export function TopicSortBar({
           <Link
             key={item.key}
             href={href}
-            className={`rounded px-2 py-0.5 text-xs font-medium transition ${
+            className={`rounded-md px-2.5 py-1 text-xs font-medium no-underline transition-colors ${
               isSelected
-                ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                : "text-[var(--hp-text-secondary)] hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text)]"
             }`}
           >
             {item.label}
@@ -54,97 +59,111 @@ export function TopicListRows({
       <div
         data-topic-row
         tabIndex={-1}
-        className="px-3 py-6 text-center text-xs text-neutral-500 outline-none dark:text-neutral-400"
+        className="px-4 py-10 text-center text-xs text-[var(--hp-text-muted)] outline-none"
       >
-        当前条件下暂无 Topic，欢迎发布第一条讨论。
+        当前频道暂无讨论主题，欢迎发表第一篇内容。
       </div>
     );
   }
 
   return (
-    <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
-      {items.map((item) => (
-        <article
-          key={item.publicId}
-          data-topic-row
-          tabIndex={-1}
-          className="flex items-center justify-between gap-3 px-3 py-2.5 outline-none transition hover:bg-neutral-50 focus:bg-neutral-50 dark:hover:bg-neutral-800/40 dark:focus:bg-neutral-800/50"
-        >
-          <div className="min-w-0 flex-1 space-y-1">
-            <h2 className="flex flex-wrap items-center gap-1.5 truncate text-sm font-medium text-neutral-900 dark:text-neutral-100">
-              {item.isPinned ? (
-                <span className="shrink-0 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium text-sky-800 dark:bg-sky-900/60 dark:text-sky-200">
-                  置顶
-                </span>
-              ) : null}
-              {item.trade ? (
-                <span
-                  className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                    item.trade.tradeStatus === "Expired"
-                      ? "bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400"
-                      : item.trade.tradeStatus === "Disputed"
-                        ? "bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-200"
-                        : "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200"
-                  }`}
-                >
-                  {`${
-                    item.trade.tradeKind === "sell"
-                      ? "出售"
-                      : item.trade.tradeKind === "buy"
-                        ? "求购"
-                        : item.trade.tradeKind === "service"
-                          ? "服务"
-                          : "优惠"
-                  } · ${item.trade.tradeStatus}`}
-                </span>
-              ) : null}
-              <Link
-                href={`/t/${encodeURIComponent(item.publicId)}`}
-                className="hover:underline"
-              >
-                {item.title}
-              </Link>
-            </h2>
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
-              {showNodeBadge ? (
-                <Link
-                  href={`/n/${encodeURIComponent(item.node.slug)}`}
-                  className="rounded bg-neutral-100 px-1.5 py-0.5 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300"
-                >
-                  {item.node.name}
-                </Link>
-              ) : null}
-              {item.author.deleted || !item.author.username ? (
-                <span>{item.author.displayName}</span>
-              ) : (
-                <Link
-                  href={`/u/${encodeURIComponent(item.author.username)}`}
-                  className="font-medium text-neutral-700 hover:underline dark:text-neutral-300"
-                >
-                  {item.author.username}
-                </Link>
-              )}
-              {item.author.banned ? (
-                <span className="rounded bg-red-100 px-1 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
-                  已封禁
-                </span>
-              ) : null}
-              <span>·</span>
-              <time dateTime={item.lastActiveAt}>
-                活跃于 {item.lastActiveAt.slice(0, 16).replace("T", " ")}
-              </time>
-            </div>
-          </div>
+    <div className="divide-y divide-[var(--hp-border)]">
+      {items.map((item) => {
+        const authorName =
+          item.author.deleted || !item.author.username
+            ? item.author.displayName
+            : item.author.username;
+        const avatarLetter = authorName.slice(0, 1).toUpperCase() || "H";
 
-          <Link
-            href={`/t/${encodeURIComponent(item.publicId)}`}
-            aria-label={`回复数 ${item.replyCount}`}
-            className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300"
+        return (
+          <article
+            key={item.publicId}
+            data-topic-row
+            tabIndex={-1}
+            className="flex items-center justify-between gap-3 px-4 py-3 outline-none transition-colors hover:bg-[var(--hp-surface-hover)]/70 focus:bg-[var(--hp-surface-hover)]"
           >
-            {item.replyCount}
-          </Link>
-        </article>
-      ))}
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <div
+                aria-hidden="true"
+                className="mt-0.5 hidden h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--hp-surface-subtle)] text-xs font-semibold text-[var(--hp-text-secondary)] ring-1 ring-[var(--hp-border)] sm:flex"
+              >
+                {avatarLetter}
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-1">
+                <h2 className="flex flex-wrap items-center gap-1.5 text-[14px] leading-snug font-medium text-[var(--hp-text)]">
+                  {item.isPinned ? (
+                    <span className="shrink-0 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:bg-sky-900/60 dark:text-sky-200">
+                      置顶
+                    </span>
+                  ) : null}
+                  {item.trade ? (
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                        item.trade.tradeStatus === "Expired" || item.trade.tradeStatus === "Closed"
+                          ? "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          : item.trade.tradeStatus === "Disputed"
+                            ? "bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-200"
+                            : item.trade.tradeStatus === "Completed"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200"
+                              : "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200"
+                      }`}
+                    >
+                      {`${formatTradeKind(item.trade.tradeKind)} · ${formatTradeTopicStatus(
+                        item.trade.tradeStatus
+                      )}`}
+                    </span>
+                  ) : null}
+                  <Link
+                    href={`/t/${encodeURIComponent(item.publicId)}`}
+                    className="min-w-0 break-words text-[var(--hp-text)] hover:text-[var(--hp-accent)] hover:underline"
+                  >
+                    {item.title}
+                  </Link>
+                </h2>
+
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--hp-text-muted)]">
+                  {showNodeBadge ? (
+                    <Link
+                      href={`/n/${encodeURIComponent(item.node.slug)}`}
+                      className="rounded bg-[var(--hp-surface-subtle)] px-1.5 py-0.5 font-medium text-[var(--hp-text-secondary)] ring-1 ring-[var(--hp-border)] hover:text-[var(--hp-text)]"
+                    >
+                      {item.node.name}
+                    </Link>
+                  ) : null}
+                  {item.author.deleted || !item.author.username ? (
+                    <span>{item.author.displayName}</span>
+                  ) : (
+                    <Link
+                      href={`/u/${encodeURIComponent(item.author.username)}`}
+                      className="font-medium text-[var(--hp-text-secondary)] hover:underline"
+                    >
+                      {item.author.username}
+                    </Link>
+                  )}
+                  {item.author.banned ? (
+                    <span className="rounded bg-red-100 px-1 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-950/70 dark:text-red-300">
+                      已封禁
+                    </span>
+                  ) : null}
+                  <span>·</span>
+                  <time dateTime={item.lastActiveAt}>
+                    活跃于 {formatDateTimeCn(item.lastActiveAt)}
+                  </time>
+                </div>
+              </div>
+            </div>
+
+            <Link
+              href={`/t/${encodeURIComponent(item.publicId)}`}
+              aria-label={`回复数 ${item.replyCount}`}
+              className="hp-tabular shrink-0 rounded-full bg-[var(--hp-surface-subtle)] px-2.5 py-0.5 text-xs font-medium text-[var(--hp-text-secondary)] ring-1 ring-[var(--hp-border)] hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text)]"
+            >
+              {item.replyCount}
+            </Link>
+          </article>
+        );
+      })}
     </div>
   );
 }

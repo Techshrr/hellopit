@@ -3,27 +3,26 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { PublicAppendItem } from "@/modules/discussion";
+import { formatDateTimeCn } from "@/shared/copy/labels";
+import { MarkdownContent } from "./MarkdownContent";
 
 export function AppendTimeline({ appends }: { appends: PublicAppendItem[] }) {
   if (appends.length === 0) return null;
 
   return (
-    <div className="mt-3 space-y-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+    <div className="mt-3 space-y-2 border-t border-[var(--hp-border)] pt-3">
       {appends.map((item) => (
         <div
           key={item.publicId}
-          className="rounded border border-neutral-200 bg-neutral-50/70 px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-800/40"
+          className="rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface-subtle)] px-3.5 py-2.5 text-xs"
         >
-          <div className="mb-1 flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400">
-            <span className="font-medium">{`附言 #${item.seq}`}</span>
-            <time dateTime={item.createdAt}>
-              {item.createdAt.slice(0, 16).replace("T", " ")}
-            </time>
+          <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--hp-text-muted)]">
+            <span className="font-semibold text-[var(--hp-text-secondary)]">
+              {`附言 #${item.seq}`}
+            </span>
+            <time dateTime={item.createdAt}>{formatDateTimeCn(item.createdAt)}</time>
           </div>
-          <div
-            className="hp-markdown text-neutral-800 dark:text-neutral-200"
-            dangerouslySetInnerHTML={{ __html: item.bodyHtml }}
-          />
+          <MarkdownContent html={item.bodyHtml} className="text-xs" />
         </div>
       ))}
     </div>
@@ -111,7 +110,7 @@ export function TopicAuthorControls({
       });
       const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
       if (!res.ok) {
-        setError(data.error?.message ?? "追加 Append 失败");
+        setError(data.error?.message ?? "添加补充说明失败");
         return;
       }
       setAppendMarkdown("");
@@ -123,9 +122,12 @@ export function TopicAuthorControls({
   }
 
   return (
-    <div className="mt-3 border-t border-neutral-100 pt-2.5 text-xs dark:border-neutral-800">
+    <div className="mt-3 border-t border-[var(--hp-border)] pt-3 text-xs">
       {error ? (
-        <div role="alert" className="mb-2 rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-red-700">
+        <div
+          role="alert"
+          className="mb-2 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300"
+        >
           {error}
         </div>
       ) : null}
@@ -134,70 +136,62 @@ export function TopicAuthorControls({
         <button
           type="button"
           onClick={() => setMode(mode === "edit" ? "idle" : "edit")}
-          className="rounded border border-neutral-200 px-2 py-0.5 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300"
+          className="hp-btn hp-btn-secondary hp-btn-sm"
         >
           限时编辑
         </button>
         <button
           type="button"
           onClick={() => setMode(mode === "append" ? "idle" : "append")}
-          className="rounded border border-neutral-200 px-2 py-0.5 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300"
+          className="hp-btn hp-btn-secondary hp-btn-sm"
         >
-          追加 Append
+          补充说明
         </button>
         <button
           type="button"
           disabled={busy}
           onClick={() => void handleWithdraw()}
-          className="rounded border border-red-200 px-2 py-0.5 text-red-700 hover:bg-red-50 dark:border-red-900/50 dark:text-red-300"
+          className="hp-btn hp-btn-sm border border-red-300 bg-transparent text-red-700 hover:bg-red-50 dark:border-red-800/70 dark:text-red-300 dark:hover:bg-red-950/40"
         >
-          撤回 Topic
+          撤回主题
         </button>
       </div>
 
       {mode === "edit" ? (
-        <form onSubmit={handleEditSubmit} className="mt-2 space-y-2">
+        <form onSubmit={handleEditSubmit} className="mt-3 space-y-2.5">
           <input
             type="text"
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full rounded border border-neutral-300 bg-white px-2.5 py-1.5 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+            className="hp-input h-9 px-3 text-xs"
           />
           <textarea
             rows={5}
             required
             value={bodyMarkdown}
             onChange={(e) => setBodyMarkdown(e.target.value)}
-            className="w-full rounded border border-neutral-300 bg-white p-2 font-mono text-xs dark:border-neutral-700 dark:bg-neutral-800"
+            className="hp-input p-2.5 font-mono text-xs"
           />
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded bg-neutral-900 px-3 py-1 text-white dark:bg-neutral-100 dark:text-neutral-900"
-          >
-            保存修改
+          <button type="submit" disabled={busy} className="hp-btn hp-btn-primary hp-btn-sm">
+            {busy ? "保存中..." : "保存修改"}
           </button>
         </form>
       ) : null}
 
       {mode === "append" ? (
-        <form onSubmit={handleAppendSubmit} className="mt-2 space-y-2">
+        <form onSubmit={handleAppendSubmit} className="mt-3 space-y-2.5">
           <textarea
             rows={3}
             required
             maxLength={2000}
-            placeholder="追加不可变补充说明（最多 2,000 字符，不触发顶帖）"
             value={appendMarkdown}
             onChange={(e) => setAppendMarkdown(e.target.value)}
-            className="w-full rounded border border-neutral-300 bg-white p-2 font-mono text-xs dark:border-neutral-700 dark:bg-neutral-800"
+            placeholder="发布不可修改的补充说明（最多 2,000 字符，不改变主题原有排序）"
+            className="hp-input p-2.5 font-mono text-xs"
           />
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded bg-neutral-900 px-3 py-1 text-white dark:bg-neutral-100 dark:text-neutral-900"
-          >
-            提交 Append
+          <button type="submit" disabled={busy} className="hp-btn hp-btn-primary hp-btn-sm">
+            {busy ? "提交中..." : "发布补充说明"}
           </button>
         </form>
       ) : null}

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import type Redis from "ioredis";
 import type { MailAdapter, TurnstileAdapter } from "@/shared/adapters";
@@ -71,8 +72,79 @@ export interface RegisterInput {
   password: string;
   turnstileToken: string;
   inviteCode?: string;
+  emailVerificationCode?: string;
   remoteIp?: string;
   userAgent?: string | null;
+}
+
+const REG_CODE_TTL_SECONDS = 600;
+const REG_CODE_MAX_ATTEMPTS = 5;
+
+export async function requestRegistrationEmailCode(
+  deps: IdentityDeps,
+  input: {
+    email: string;
+    remoteIp?: string;
+  }
+): Promise<{ ok: true; cooldownSeconds: number; expiresInMinutes: number }> {
+  const ipKey = input.remoteIp?.trim() || "unknown";
+  const ipLimit = await consumeRateLimit(deps.redis, `auth:regcode:ip:${ipKey}`, {
+    limit: 15,
+    windowSeconds: 600,
+  });
+  if (!ipLimit.allowed) {
+    throw new IdentityError("RATE_LIMITED", 429, "请求过于频繁，请稍后再试");
+  }
+
+  const { email, emailLower } = normalizeAndValidateEmail(input.email);
+  await assertEmailDomainAllowed(deps, emailLower, { expectEmailAddress: true });
+
+  const cooldown = await acquireCooldown(deps.redis, `auth:regcode:email:${emailLower}`, 60);
+  if (!cooldown.acquired) {
+    throw new IdentityError("MAIL_COOLDOWN", 429, "验证码发送过于频繁，请 60 秒后再试");
+  }
+
+  const existing = await deps.db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(and(eq(accounts.emailLower, emailLower), isNull(accounts.deletedAt)))
+    .limit(1);
+
+  // 为防邮箱存在性枚举，已存在账号静默返回成功但不下发验证码
+  if (existing.length > 0) {
+    return {
+      ok: true,
+      cooldownSeconds: 60,
+      expiresInMinutes: Math.floor(REG_CODE_TTL_SECONDS / 60),
+    };
+  }
+
+  const code = String(crypto.randomInt(100000, 1000000));
+  const codeHash = hashSecretToken(`${emailLower}:${code}`);
+  await deps.redis.set(`auth:regcode:hash:${emailLower}`, codeHash, "EX", REG_CODE_TTL_SECONDS);
+  await deps.redis.set(`auth:regcode:tries:${emailLower}`, "0", "EX", REG_CODE_TTL_SECONDS);
+
+  const expiresInMinutes = Math.floor(REG_CODE_TTL_SECONDS / 60);
+  try {
+    await deps.mailAdapter.send({
+      to: email,
+      subject: "HelloPit 注册邮箱验证码",
+      text: [
+        "您好，",
+        `您正在注册 HelloPit 账户，本次邮箱验证码为：${code}`,
+        `验证码 ${expiresInMinutes} 分钟内有效，请勿泄露给他人。`,
+        "如非本人操作，请直接忽略此邮件。",
+      ].join("\n\n"),
+      html: `<div style="font-family:sans-serif;line-height:1.7;color:#111827"><p>您好，</p><p>您正在注册 HelloPit 账户，本次邮箱验证码为：</p><p style="font-size:24px;font-weight:700;letter-spacing:4px;color:#0f172a">${code}</p><p>验证码 ${expiresInMinutes} 分钟内有效，请勿泄露给他人。如非本人操作，请忽略此邮件。</p></div>`,
+    });
+  } catch (error) {
+    logger.warn("Failed to deliver registration verification code email", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw new IdentityError("MAIL_DELIVERY_FAILED", 502, "验证码邮件发送失败，请稍后重试");
+  }
+
+  return { ok: true, cooldownSeconds: 60, expiresInMinutes };
 }
 
 export interface LoginInput {
@@ -154,9 +226,46 @@ export async function registerWithEmail(
     );
   }
 
-  const emailCooldown = await acquireCooldown(deps.redis, `auth:register:email:${emailLower}`, 60);
-  if (!emailCooldown.acquired) {
-    throw new IdentityError("MAIL_COOLDOWN", 429, "请求过于频繁，请稍后再试");
+  const providedCode = input.emailVerificationCode?.trim();
+  if (providedCode) {
+    const hashKey = `auth:regcode:hash:${emailLower}`;
+    const triesKey = `auth:regcode:tries:${emailLower}`;
+    const storedHash = await deps.redis.get(hashKey);
+    if (!storedHash) {
+      throw new IdentityError(
+        "INVALID_VERIFICATION_CODE",
+        400,
+        "邮箱验证码无效或已过期，请重新发送"
+      );
+    }
+
+    const attempts = await deps.redis.incr(triesKey);
+    if (attempts > REG_CODE_MAX_ATTEMPTS) {
+      await deps.redis.del(hashKey, triesKey);
+      throw new IdentityError(
+        "INVALID_VERIFICATION_CODE",
+        429,
+        "验证码错误次数过多，请重新获取验证码"
+      );
+    }
+
+    const actualHash = hashSecretToken(`${emailLower}:${providedCode}`);
+    const aBuf = Buffer.from(storedHash, "utf8");
+    const bBuf = Buffer.from(actualHash, "utf8");
+    const matched =
+      aBuf.length === bBuf.length && crypto.timingSafeEqual(aBuf, bBuf);
+    if (!matched) {
+      throw new IdentityError(
+        "INVALID_VERIFICATION_CODE",
+        400,
+        "邮箱验证码错误，请检查后重试"
+      );
+    }
+  } else {
+    const emailCooldown = await acquireCooldown(deps.redis, `auth:register:email:${emailLower}`, 60);
+    if (!emailCooldown.acquired) {
+      throw new IdentityError("MAIL_COOLDOWN", 429, "请求过于频繁，请稍后再试");
+    }
   }
 
   const passwordHash = await hashPassword(password);
@@ -164,6 +273,7 @@ export async function registerWithEmail(
   const verifyExpiresAt = new Date(now.getTime() + verifyTtlMin * 60 * 1000);
   const rawVerifyToken = generateOpaqueToken(32);
   const verifyTokenHash = hashSecretToken(rawVerifyToken);
+  const verifiedByCode = Boolean(providedCode);
 
   let createdAccount: {
     id: number;
@@ -204,7 +314,7 @@ export async function registerWithEmail(
             email,
             emailLower,
             passwordHash,
-            emailVerifiedAt: null,
+            emailVerifiedAt: verifiedByCode ? now : null,
             role: "member",
             trustLevel: 0,
             status: "active",
@@ -230,14 +340,16 @@ export async function registerWithEmail(
           });
         }
 
-        await tx.insert(authTokens).values({
-          accountId: account.id,
-          purpose: "email_verification",
-          tokenHash: verifyTokenHash,
-          targetEmail: emailLower,
-          expiresAt: verifyExpiresAt,
-          createdAt: now,
-        });
+        if (!verifiedByCode) {
+          await tx.insert(authTokens).values({
+            accountId: account.id,
+            purpose: "email_verification",
+            tokenHash: verifyTokenHash,
+            targetEmail: emailLower,
+            expiresAt: verifyExpiresAt,
+            createdAt: now,
+          });
+        }
 
         return account;
       });
@@ -253,25 +365,29 @@ export async function registerWithEmail(
     throw error;
   }
 
-  const verifyUrl = `${getAppUrl(deps)}/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
-  try {
-    await dispatchIdentityTemplatedEmail(deps, {
-      eventType: "identity.email_verification.requested.v1",
-      to: email,
-      recipientAccountId: createdAccount.id,
-      accountPublicId: createdAccount.publicId,
-      idempotencyKey: `verify-${createdAccount.publicId}-${verifyTokenHash.slice(0, 12)}`,
-      variables: {
-        username: createdAccount.username,
-        verifyUrl,
-        expiresInMinutes: verifyTtlMin,
-      },
-    });
-  } catch (error) {
-    logger.warn("Failed to deliver initial verification email during registration", {
-      accountPublicId: createdAccount.publicId,
-      error: error instanceof Error ? error.message : String(error),
-    });
+  if (verifiedByCode) {
+    await deps.redis.del(`auth:regcode:hash:${emailLower}`, `auth:regcode:tries:${emailLower}`);
+  } else {
+    const verifyUrl = `${getAppUrl(deps)}/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
+    try {
+      await dispatchIdentityTemplatedEmail(deps, {
+        eventType: "identity.email_verification.requested.v1",
+        to: email,
+        recipientAccountId: createdAccount.id,
+        accountPublicId: createdAccount.publicId,
+        idempotencyKey: `verify-${createdAccount.publicId}-${verifyTokenHash.slice(0, 12)}`,
+        variables: {
+          username: createdAccount.username,
+          verifyUrl,
+          expiresInMinutes: verifyTtlMin,
+        },
+      });
+    } catch (error) {
+      logger.warn("Failed to deliver initial verification email during registration", {
+        accountPublicId: createdAccount.publicId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   const session = await createStatefulSession(deps, {
@@ -286,7 +402,7 @@ export async function registerWithEmail(
       username: createdAccount.username,
       role: createdAccount.role,
       trustLevel: createdAccount.trustLevel,
-      emailVerified: false,
+      emailVerified: verifiedByCode,
       status: createdAccount.status,
     },
     sessionPublicId: session.sessionPublicId,

@@ -2,6 +2,7 @@ import { Marked, type Tokens } from "marked";
 import sanitizeHtml from "sanitize-html";
 import { resolveMentions } from "@/modules/identity";
 import type { Database } from "@/shared/db";
+import { highlightCodeToSafeHtml } from "@/shared/markdown/highlight";
 
 export interface SafeMarkdownOptions {
   appOrigin?: string;
@@ -115,7 +116,8 @@ export function renderSafeMarkdown(
           .toLowerCase()
           .replace(/[^a-z0-9_-]/g, "");
         const classAttr = safeLang ? ` class="language-${safeLang}"` : "";
-        return `<pre class="hp-code"><code${classAttr}>${escapeHtml(text)}</code></pre>\n`;
+        const highlighted = highlightCodeToSafeHtml(text, safeLang);
+        return `<pre class="hp-code"><code${classAttr}>${highlighted}</code></pre>\n`;
       },
       link({ href, title, tokens }: Tokens.Link): string {
         const inner = this.parser.parseInline(tokens);

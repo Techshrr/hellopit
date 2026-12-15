@@ -28,19 +28,19 @@ export default async function MyReportsPage() {
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
-      <section className="space-y-4 rounded border border-neutral-200 bg-white p-5 text-xs dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3 dark:border-neutral-800">
+      <section className="space-y-4 rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)] p-5 text-xs">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hp-border-soft)] pb-3">
           <div>
-            <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+            <h1 className="text-base font-semibold text-[var(--hp-text)]">
               我的举报记录与受理进度
             </h1>
-            <p className="mt-1 text-neutral-500 dark:text-neutral-400">
+            <p className="mt-1 text-[var(--hp-text-muted)]">
               仅展示您本人发起举报的公开受理状态与对外处置摘要；平台治理审核不构成现实合同裁判，亦不展示内部审核笔记或他人隐私资料。
             </p>
           </div>
           <Link
             href="/transactions"
-            className="rounded border border-neutral-300 px-2.5 py-1 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300"
+            className="hp-btn hp-btn-secondary hp-btn-sm"
           >
             返回交易列表
           </Link>

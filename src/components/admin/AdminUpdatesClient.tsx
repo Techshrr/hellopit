@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { UpdateOverview, UpdatePreflightReport } from "@/modules/updater";
+import { formatDateTimeCn, formatUpdateRunStatus } from "@/shared/copy/labels";
 
 interface AdminUpdatesClientProps {
   initialOverview: UpdateOverview;
@@ -516,14 +517,14 @@ export function AdminUpdatesClient({
                     </span>
                     <span
                       className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                        STATUS_BADGE[run.status] ?? "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        STATUS_BADGE[run.status] ?? "bg-[var(--hp-surface-muted)] text-[var(--hp-text-muted)]"
                       }`}
                     >
-                      {run.status}
+                      {formatUpdateRunStatus(run.status)}
                     </span>
                   </div>
-                  <span className="text-[11px] text-neutral-500">
-                    {run.createdAt.slice(0, 16).replace("T", " ")} UTC
+                  <span className="text-[11px] text-[var(--hp-text-muted)]">
+                    {formatDateTimeCn(run.createdAt)} UTC
                   </span>
                 </div>
                 {run.backupPath ? (

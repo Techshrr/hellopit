@@ -243,7 +243,11 @@ test.describe("T22 HelloPit V1 关键路径真实浏览器 Playwright E2E 验收
 
   test("1. SSR 首屏、SPA 导航、亮暗主题持久化与键盘快捷键 (/, j)", async ({ page }) => {
     await page.goto(`${server.baseUrl}/`);
-    await expect(page.getByRole("link", { name: multiPageTopicId ? "[E2E] 跨页楼层引用与锚点跳转验证贴" : "" })).toBeVisible();
+    await expect(
+      page
+        .getByRole("main")
+        .getByRole("link", { name: multiPageTopicId ? "[E2E] 跨页楼层引用与锚点跳转验证贴" : "" })
+    ).toBeVisible();
 
     // SPA 软导航进入 Node 视图
     await page.getByRole("link", { name: "E2E技术讨论" }).first().click();
@@ -293,7 +297,7 @@ test.describe("T22 HelloPit V1 关键路径真实浏览器 Playwright E2E 验收
 
     await expect(page.locator("#topic-body")).toHaveValue(/!\[图片\]\(https:\/\/cdn\.hellopit\.invalid\//);
     await page.fill("#topic-title", "[E2E] 浏览器真实上传图片发布话题");
-    await page.getByRole("button", { name: "发布 Topic" }).click();
+    await page.getByRole("button", { name: "发布主题" }).click();
     await expect(page).toHaveURL(/\/t\/[a-z0-9]{12}/);
     await expect(page.getByRole("heading", { name: "[E2E] 浏览器真实上传图片发布话题" })).toBeVisible();
 
@@ -419,7 +423,7 @@ test.describe("T22 HelloPit V1 关键路径真实浏览器 Playwright E2E 验收
       await expect(buyerPage.getByRole("button", { name: "忽略此主题" })).toBeVisible();
 
       await buyerPage.goto(`${server.baseUrl}/`);
-      await expect(buyerPage.getByText("[E2E] 出售一台闲置测试机器")).toBeVisible();
+      await expect(buyerPage.getByRole("main").getByText("[E2E] 出售一台闲置测试机器")).toBeVisible();
     } finally {
       await buyerContext.close();
     }
@@ -433,7 +437,7 @@ test.describe("T22 HelloPit V1 关键路径真实浏览器 Playwright E2E 验收
       () => document.documentElement.scrollWidth > window.innerWidth + 2
     );
     expect(overflowHome).toBe(false);
-    await expect(page.getByRole("link", { name: "HelloPit" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: /HelloPit/ })).toBeVisible();
 
     await page.goto(`${server.baseUrl}/t/${encodeURIComponent(multiPageTopicId)}`);
     const overflowTopic = await page.evaluate(

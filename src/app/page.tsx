@@ -86,13 +86,13 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} activeTabSlug={effectiveTabSlug} viewer={viewer}>
-      <section className="rounded border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-3 py-2.5 dark:border-neutral-800">
+      <section className="rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)]">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hp-border-soft)] px-4 py-3">
           <div>
-            <h1 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+            <h1 className="text-sm font-semibold text-[var(--hp-text)]">
               {activeTab ? activeTab.name : zhCN.taxonomy.topicListPlaceholderTitle}
             </h1>
-            <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+            <p className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
               {activeTab?.description || zhCN.taxonomy.topicListPlaceholderDesc}
             </p>
           </div>
@@ -101,7 +101,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             {activeTab ? (
               <Link
                 href="/"
-                className="rounded border border-neutral-200 px-2 py-0.5 text-xs text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                className="hp-btn hp-btn-secondary hp-btn-sm"
               >
                 {zhCN.taxonomy.backHome}
               </Link>
@@ -110,13 +110,13 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         </header>
 
         {/* 紧凑节点子栏 */}
-        <div className="border-b border-neutral-100 bg-neutral-50/70 px-3 py-2 dark:border-neutral-800 dark:bg-neutral-900/60">
+        <div className="border-b border-[var(--hp-border-soft)] bg-[var(--hp-surface-subtle)] px-4 py-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+            <span className="text-xs font-medium text-[var(--hp-text-muted)]">
               {zhCN.taxonomy.allNodesInTab}:
             </span>
             {nodes.length === 0 ? (
-              <span className="text-xs text-neutral-400 dark:text-neutral-500">
+              <span className="text-xs text-[var(--hp-text-subtle)]">
                 {zhCN.taxonomy.emptyTabs}
               </span>
             ) : (
@@ -124,11 +124,11 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                 <Link
                   key={node.slug}
                   href={`/n/${encodeURIComponent(node.slug)}`}
-                  className="inline-flex items-center gap-1 rounded border border-neutral-200 bg-white px-2 py-0.5 text-xs text-neutral-700 transition hover:border-neutral-400 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                  className="inline-flex items-center gap-1 rounded border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2 py-0.5 text-xs text-[var(--hp-text)] transition-colors hover:border-[var(--hp-accent)] hover:text-[var(--hp-accent)]"
                 >
                   <span>{node.name}</span>
                   {node.isTradeEnabled ? (
-                    <span className="rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+                    <span className="rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
                       {zhCN.taxonomy.tradeEnabledBadge}
                     </span>
                   ) : null}

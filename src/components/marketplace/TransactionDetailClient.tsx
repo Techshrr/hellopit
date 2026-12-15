@@ -6,6 +6,12 @@ import type {
   TradeTransactionDetailView,
   TransactionReviewPanelView,
 } from "@/modules/marketplace";
+import {
+  formatDateTimeCn,
+  formatReviewSentiment,
+  formatTradeKind,
+  formatTransactionStatus,
+} from "@/shared/copy/labels";
 
 const STATUS_BADGE: Record<string, string> = {
   InProgress: "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200",
@@ -111,37 +117,41 @@ export function TransactionDetailClient({
         {tx.disclaimerText}
       </div>
 
-      <div className="rounded border border-neutral-200 bg-white p-4 space-y-3 dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface)] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-neutral-500">交易 #{tx.publicId}</span>
-              <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] dark:bg-neutral-800">
-                {tx.tradeKind}
+              <span className="font-mono text-[var(--hp-text-muted)]">交易 #{tx.publicId}</span>
+              <span className="rounded bg-[var(--hp-surface-muted)] px-1.5 py-0.5 text-[11px] text-[var(--hp-text)]">
+                {formatTradeKind(tx.tradeKind)}
               </span>
-              <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] dark:bg-neutral-800">
+              <span className="rounded bg-[var(--hp-surface-muted)] px-1.5 py-0.5 text-[11px] text-[var(--hp-text)]">
                 我的身份：{tx.viewerRole === "buyer" ? "买方" : "卖方"}
               </span>
             </div>
             <Link
               href={`/t/${encodeURIComponent(tx.topicPublicId)}`}
-              className="block text-sm font-semibold text-neutral-900 hover:underline dark:text-neutral-100"
+              className="block text-sm font-semibold text-[var(--hp-text)] hover:text-[var(--hp-accent)]"
             >
               {tx.topicTitle}
             </Link>
           </div>
           <span
             className={`rounded px-2.5 py-1 font-semibold ${
-              STATUS_BADGE[tx.status] ?? "bg-neutral-100 text-neutral-700"
+              STATUS_BADGE[tx.status] ?? "bg-[var(--hp-surface-muted)] text-[var(--hp-text-muted)]"
             }`}
           >
-            {tx.status}
+            {formatTransactionStatus(tx.status)}
           </span>
         </div>
 
-        <div className="grid gap-2 border-t border-neutral-100 pt-3 text-neutral-600 dark:border-neutral-800 dark:text-neutral-300 sm:grid-cols-2">
-          <div>{`买方主体：${tx.buyer.displayName}（${tx.buyer.partyType}）`}</div>
-          <div>{`卖方主体：${tx.seller.displayName}（${tx.seller.partyType}）`}</div>
+        <div className="grid gap-2 border-t border-[var(--hp-border-soft)] pt-3 text-[var(--hp-text-muted)] sm:grid-cols-2">
+          <div>{`买方主体：${tx.buyer.displayName}（${
+            tx.buyer.partyType === "merchant" ? "商家主体" : "个人会员"
+          }）`}</div>
+          <div>{`卖方主体：${tx.seller.displayName}（${
+            tx.seller.partyType === "merchant" ? "商家主体" : "个人会员"
+          }）`}</div>
           <div>
             {`参考价格快照：${
               tx.priceAmountSnapshot && tx.currencySnapshot
@@ -149,7 +159,7 @@ export function TransactionDetailClient({
                 : "未固定金额"
             }${tx.isNegotiableSnapshot ? "（可议价）" : ""}`}
           </div>
-          <div>{`最近有效活动：${tx.lastMeaningfulActivityAt.slice(0, 16).replace("T", " ")} UTC`}</div>
+          <div>{`最近有效活动：${formatDateTimeCn(tx.lastMeaningfulActivityAt)} UTC`}</div>
         </div>
 
         {tx.merchantSuspensionNotice ? (
@@ -190,8 +200,8 @@ export function TransactionDetailClient({
             <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">
               发起完成确认声明
             </h2>
-            <p className="text-neutral-500 dark:text-neutral-400">
-              声明后需另一方在有效期内显式确认才可进入 Completed；超时自动退回 InProgress，绝不推定成交。
+            <p className="text-[var(--hp-text-muted)]">
+              声明后需另一方在有效期内明确确认才可进入已完成；超时将自动退回进行中，绝不推定成交。
             </p>
             <textarea
               rows={2}
@@ -218,11 +228,11 @@ export function TransactionDetailClient({
           </div>
 
           <div className="space-y-2 rounded border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
-            <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">
-              单方终止记录（仅 InProgress 可操作）
+            <h2 className="font-semibold text-[var(--hp-text)]">
+              单方终止记录（仅进行中可操作）
             </h2>
-            <p className="text-neutral-500 dark:text-neutral-400">
-              进入不可逆 Cancelled 终态；仅表示单方面结束平台交易记录。
+            <p className="text-[var(--hp-text-muted)]">
+              进入不可逆的已取消终态；仅表示单方面结束平台交易记录。
             </p>
             <input
               type="text"
@@ -270,10 +280,10 @@ export function TransactionDetailClient({
                 void postAction(
                   `/api/v1/transactions/${encodeURIComponent(tx.publicId)}/completion-claims/${encodeURIComponent(pendingClaim.publicId)}/withdraw`,
                   {},
-                  "已撤回完成声明，交易返回 InProgress。"
+                  "已撤回完成声明，交易返回进行中。"
                 )
               }
-              className="rounded border border-neutral-400 bg-white px-3 py-1.5 font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-50 dark:bg-neutral-900 dark:text-neutral-200"
+              className="hp-btn hp-btn-secondary hp-btn-md disabled:opacity-50"
             >
               撤回我的完成声明
             </button>
@@ -292,7 +302,7 @@ export function TransactionDetailClient({
                     void postAction(
                       `/api/v1/transactions/${encodeURIComponent(tx.publicId)}/completion-claims/${encodeURIComponent(pendingClaim.publicId)}/confirm`,
                       {},
-                      "已确认交易完成（Completed）。"
+                      "已确认交易完成。"
                     )
                   }
                   className="rounded bg-emerald-700 px-3 py-1.5 font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
@@ -307,7 +317,7 @@ export function TransactionDetailClient({
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
                   placeholder="退回继续交易原因（必填）"
-                  className="flex-1 rounded border border-neutral-300 bg-white px-2 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+                  className="hp-input flex-1 px-2 py-1"
                 />
                 <button
                   type="button"
@@ -316,7 +326,7 @@ export function TransactionDetailClient({
                     void postAction(
                       `/api/v1/transactions/${encodeURIComponent(tx.publicId)}/completion-claims/${encodeURIComponent(pendingClaim.publicId)}/reject`,
                       { reason: rejectReason.trim() },
-                      "已退回继续交易（InProgress）。"
+                      "已退回继续交易（进行中）。"
                     )
                   }
                   className="rounded border border-red-300 bg-red-50 px-3 py-1 font-medium text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
@@ -340,8 +350,8 @@ export function TransactionDetailClient({
             </span>
           ) : null}
         </div>
-        <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-          按单笔交易授权交换，绝不进入公开搜索或邮件正文；撤回后或交易进入 Completed / Cancelled / Expired 终态后自动停止展示明文。
+        <p className="text-[11px] text-[var(--hp-text-muted)]">
+          按单笔交易授权交换，绝不进入公开搜索或邮件正文；撤回后或交易进入已完成、已取消、已过期终态后自动停止展示明文。
         </p>
 
         {tx.status === "InProgress" ? (
@@ -524,30 +534,30 @@ export function TransactionDetailClient({
         )}
       </div>
 
-      <div className="rounded border border-neutral-200 bg-white p-4 space-y-3 dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface)] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">
-            双盲双向交易评价（仅 Completed 交易）
+          <h2 className="font-semibold text-[var(--hp-text)]">
+            双盲双向交易评价（仅已完成交易）
           </h2>
           {reviewsPanel?.reviewDeadline ? (
-            <span className="text-[11px] text-neutral-500">
-              {`评价/公开截止：${reviewsPanel.reviewDeadline.slice(0, 16).replace("T", " ")} UTC`}
+            <span className="text-[11px] text-[var(--hp-text-muted)]">
+              {`评价/公开截止：${formatDateTimeCn(reviewsPanel.reviewDeadline)} UTC`}
             </span>
           ) : null}
         </div>
-        <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+        <p className="text-[11px] text-[var(--hp-text-muted)]">
           {reviewsPanel?.disclaimerText ??
-            "评价与 Merchant Reputation 均源于个人体验，不代表 HelloPit 核验或担保，且与 Trust Level / Credit / Merchant Verification 完全独立。"}
+            "评价与商家信誉均源于参与方个人体验，不代表 HelloPit 核验或担保，且与账户信任等级、社区积分及商家认证完全独立。"}
         </p>
 
         {tx.status !== "Completed" ? (
-          <p className="text-neutral-500">
-            当前交易尚未进入 Completed 状态，暂不支持提交双盲评价。
+          <p className="text-[var(--hp-text-muted)]">
+            当前交易尚未进入已完成状态，暂不支持提交双盲评价。
           </p>
         ) : (
           <div className="space-y-3">
             {reviewsPanel?.canSubmitReview ? (
-              <div className="space-y-2 rounded border border-neutral-100 p-3 dark:border-neutral-800">
+              <div className="space-y-2 rounded border border-[var(--hp-border-soft)] p-3">
                 <div className="flex flex-wrap gap-2">
                   <select
                     aria-label="交易评价倾向"
@@ -555,11 +565,11 @@ export function TransactionDetailClient({
                     onChange={(e) =>
                       setReviewSentiment(e.target.value as "positive" | "neutral" | "negative")
                     }
-                    className="rounded border border-neutral-300 bg-white px-2 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+                    className="hp-input px-2 py-1"
                   >
-                    <option value="positive">好评 (Positive)</option>
-                    <option value="neutral">中评 (Neutral)</option>
-                    <option value="negative">差评 (Negative)</option>
+                    <option value="positive">好评</option>
+                    <option value="neutral">中评</option>
+                    <option value="negative">差评</option>
                   </select>
                   <input
                     type="text"
@@ -619,18 +629,19 @@ export function TransactionDetailClient({
             ) : null}
 
             {reviewsPanel?.myReview ? (
-              <div className="rounded border border-neutral-100 p-2.5 dark:border-neutral-800">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
+              <div className="rounded border border-[var(--hp-border-soft)] p-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--hp-text-muted)]">
                   <span>
-                    我的评价：{reviewsPanel.myReview.sentiment}（{reviewsPanel.myReview.visibilityStatus}）
+                    我的评价：{formatReviewSentiment(reviewsPanel.myReview.sentiment)}（
+                    {reviewsPanel.myReview.visibilityStatus === "published" ? "已公开" : "双盲等待中"}）
                   </span>
                   <span>权重：{reviewsPanel.myReview.weightFactor}</span>
                 </div>
-                <p className="mt-1 break-all sm:break-words text-neutral-900 dark:text-neutral-100">
+                <p className="mt-1 break-all sm:break-words text-[var(--hp-text)]">
                   {reviewsPanel.myReview.comment}
                 </p>
                 {reviewsPanel.myReview.replyBody ? (
-                  <p className="mt-1.5 rounded bg-neutral-50 px-2 py-1 text-[11px] text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                  <p className="mt-1.5 rounded bg-[var(--hp-surface-subtle)] px-2 py-1 text-[11px] text-[var(--hp-text-muted)]">
                     {`对方公开回复：${reviewsPanel.myReview.replyBody}`}
                   </p>
                 ) : null}
@@ -638,11 +649,11 @@ export function TransactionDetailClient({
             ) : null}
 
             {reviewsPanel?.counterpartyReview ? (
-              <div className="space-y-2 rounded border border-neutral-100 p-2.5 dark:border-neutral-800">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
+              <div className="space-y-2 rounded border border-[var(--hp-border-soft)] p-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--hp-text-muted)]">
                   <span>
                     对方评价（{reviewsPanel.counterpartyReview.reviewerParty.displayName}）：
-                    {reviewsPanel.counterpartyReview.sentiment}
+                    {formatReviewSentiment(reviewsPanel.counterpartyReview.sentiment)}
                   </span>
                   <span>权重：{reviewsPanel.counterpartyReview.weightFactor}</span>
                 </div>
@@ -728,8 +739,8 @@ export function TransactionDetailClient({
             查看我的举报进度 →
           </Link>
         </div>
-        <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-          无论交易处于进行中、已完成、已取消或已过期，参与方均可举报涉嫌欺诈、虚假信息或冒充行为。社区治理审核不会修改本笔交易状态、不会重开 Completed，也不构成现实合同或资金仲裁。
+        <p className="text-[11px] text-[var(--hp-text-muted)]">
+          无论交易处于进行中、已完成、已取消或已过期，参与方均可举报涉嫌欺诈、虚假信息或冒充行为。社区治理审核不会修改本笔交易状态、不会重开已完成的交易，也不构成现实合同或资金仲裁。
         </p>
         <div className="flex flex-wrap gap-2">
           <select
@@ -807,14 +818,16 @@ export function TransactionDetailClient({
         ) : null}
       </div>
 
-      <div className="rounded border border-neutral-200 bg-white p-4 space-y-2 dark:border-neutral-800 dark:bg-neutral-900">
-        <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">
+      <div className="rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface)] p-4 space-y-2">
+        <h2 className="font-semibold text-[var(--hp-text)]">
           {`不可篡改交易事件时间线（${tx.events.length}）`}
         </h2>
-        <ul className="space-y-1 text-neutral-600 dark:text-neutral-300">
+        <ul className="space-y-1 text-[var(--hp-text-muted)]">
           {tx.events.map((ev) => (
             <li key={ev.id}>
-              {`${ev.createdAt.slice(0, 16).replace("T", " ")} UTC · ${ev.eventType} (${ev.fromStatus ?? "新建"} -> ${ev.toStatus}) · ${ev.reason}`}
+              {`${formatDateTimeCn(ev.createdAt)} UTC · ${ev.eventType} (${
+                ev.fromStatus ? formatTransactionStatus(ev.fromStatus) : "新建"
+              } -> ${formatTransactionStatus(ev.toStatus)}) · ${ev.reason}`}
             </li>
           ))}
         </ul>

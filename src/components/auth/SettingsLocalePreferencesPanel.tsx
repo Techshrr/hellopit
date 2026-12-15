@@ -22,12 +22,11 @@ export interface SettingsLocalePreferencesPanelProps {
 }
 
 export function SettingsLocalePreferencesPanel({
-  initialLocale,
   initialTimeZone,
   initialCountryCode,
 }: SettingsLocalePreferencesPanelProps) {
   const router = useRouter();
-  const [locale, setLocale] = useState<LanguageCode>(initialLocale);
+  const locale: LanguageCode = "zh-CN";
   const [timeZone, setTimeZone] = useState(initialTimeZone);
   const [countryCode, setCountryCode] = useState(initialCountryCode ?? "");
   const [saving, setSaving] = useState(false);
@@ -71,35 +70,20 @@ export function SettingsLocalePreferencesPanel({
   return (
     <section
       id="locale-preferences"
-      className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800"
+      className="space-y-3 rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface)] p-4"
     >
       <div>
-        <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-          {t(locale, "preferences.title")}
+        <h2 className="text-sm font-semibold text-[var(--hp-text)]">
+          时区与地区偏好
         </h2>
-        <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-          {t(locale, "preferences.desc")}
+        <p className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
+          管理您的常用时区与居住国家/地区声明；当前版本界面统一采用简体中文展示。
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-xs">
-          <span className="font-medium text-neutral-700 dark:text-neutral-300">
-            {t(locale, "preferences.localeLabel")}
-          </span>
-          <select
-            value={locale}
-            onChange={(e) => setLocale(e.target.value === "en" ? "en" : "zh-CN")}
-            data-testid="preferences-locale-select"
-            className="mt-1 h-9 w-full rounded border border-neutral-300 bg-white px-2.5 text-xs text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
-          >
-            <option value="zh-CN">{t(locale, "preferences.localeZhOption")}</option>
-            <option value="en">{t(locale, "preferences.localeEnOption")}</option>
-          </select>
-        </label>
-
-        <label className="block text-xs">
-          <span className="font-medium text-neutral-700 dark:text-neutral-300">
+          <span className="font-medium text-[var(--hp-text)]">
             {t(locale, "preferences.timeZoneLabel")}
           </span>
           <input
@@ -108,7 +92,7 @@ export function SettingsLocalePreferencesPanel({
             value={timeZone}
             onChange={(e) => setTimeZone(e.target.value)}
             data-testid="preferences-timezone-input"
-            className="mt-1 h-9 w-full rounded border border-neutral-300 bg-white px-2.5 text-xs text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+            className="hp-input mt-1 h-9 w-full px-2.5 text-xs"
           />
           <datalist id="hellopit-iana-timezones">
             {COMMON_TIME_ZONES.map((tz) => (
@@ -118,7 +102,7 @@ export function SettingsLocalePreferencesPanel({
         </label>
 
         <label className="block text-xs">
-          <span className="font-medium text-neutral-700 dark:text-neutral-300">
+          <span className="font-medium text-[var(--hp-text)]">
             {t(locale, "preferences.countryLabel")}
           </span>
           <input
@@ -128,19 +112,19 @@ export function SettingsLocalePreferencesPanel({
             value={countryCode}
             onChange={(e) => setCountryCode(e.target.value.toUpperCase())}
             data-testid="preferences-country-input"
-            className="mt-1 h-9 w-full rounded border border-neutral-300 bg-white px-2.5 text-xs uppercase text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+            className="hp-input mt-1 h-9 w-full px-2.5 text-xs uppercase"
           />
-          <span className="mt-1 block text-[11px] text-neutral-500 dark:text-neutral-400">
+          <span className="mt-1 block text-[11px] text-[var(--hp-text-muted)]">
             申报居住国家/地区（ISO 3166-1 两位代码），与请求 IP 及商家注册地相互独立；未获开放地区默认拒绝商家入驻。
           </span>
         </label>
 
-        <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
+        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <button
             type="submit"
             disabled={saving}
             data-testid="preferences-save-button"
-            className="rounded bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
+            className="hp-btn hp-btn-primary hp-btn-md"
           >
             {saving ? t(locale, "preferences.saving") : t(locale, "preferences.saveButton")}
           </button>

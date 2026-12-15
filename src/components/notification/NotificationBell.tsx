@@ -45,12 +45,17 @@ export function NotificationBell() {
   return (
     <Link
       href="/notifications"
-      className="inline-flex items-center gap-1 rounded border border-neutral-200 px-2 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+      aria-label={unreadCount > 0 ? `通知（${unreadCount} 条未读）` : "通知"}
+      className="hp-btn hp-btn-secondary hp-btn-sm shrink-0 whitespace-nowrap"
     >
-      <span>通知</span>
+      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+      </svg>
+      <span className="hidden sm:inline">通知</span>
       {unreadCount > 0 ? (
-        <span className="rounded-full bg-red-600 px-1.5 py-0.2 text-[10px] font-semibold text-white">
-          {unreadCount}
+        <span className="hp-tabular rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] leading-none font-semibold text-white">
+          {unreadCount > 99 ? "99+" : unreadCount}
         </span>
       ) : null}
     </Link>

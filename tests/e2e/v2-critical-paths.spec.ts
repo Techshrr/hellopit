@@ -162,23 +162,20 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
     await clearLoginRateLimits();
   });
 
-  test("1. 默认 zh-CN 路由、双语切换持久化及缺失英文回退", async ({ page }) => {
+  test("1. 默认简体中文全站视图、移除语言切换器及页脚关于/帮助导航", async ({ page }) => {
     await page.goto(`${server.baseUrl}/`);
     await expect(page).toHaveURL(`${server.baseUrl}/`);
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+    await expect(page.getByTestId("locale-toggle")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "E2E V2交易区" }).first()).toBeVisible();
 
-    const localeToggle = page.getByTestId("locale-toggle");
-    await expect(localeToggle).toHaveText("EN");
-    await localeToggle.click();
+    await page.getByRole("link", { name: "关于 HelloPit" }).click();
+    await expect(page).toHaveURL(`${server.baseUrl}/about`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-    await expect(localeToggle).toHaveText("中文", { timeout: 10_000 });
-    await page.reload();
-    await expect(page.getByTestId("locale-toggle")).toHaveText("中文");
-    await expect(page).toHaveURL(`${server.baseUrl}/`);
-
-    // 切回简体中文默认
-    await page.getByTestId("locale-toggle").click();
-    await expect(page.getByTestId("locale-toggle")).toHaveText("EN", { timeout: 10_000 });
+    await page.getByRole("contentinfo").getByRole("link", { name: "帮助中心" }).click();
+    await expect(page).toHaveURL(`${server.baseUrl}/help`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 
   test("2. TL0 商家入驻创建、提交认证、Admin 后台审核通过后 TL0 双轨发布 Trade Topic", async ({
@@ -217,7 +214,7 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
       await expect(adminPage).toHaveURL(`${server.baseUrl}/`);
 
       await adminPage.goto(`${server.baseUrl}/admin`);
-      await expect(adminPage.getByRole("heading", { name: "商家认证审核队列（Merchant Verification）" })).toBeVisible();
+      await expect(adminPage.getByRole("heading", { name: "商家认证审核队列" })).toBeVisible();
       await adminPage.locator("#admin-merchant-applications").getByRole("button", { name: "选中审核" }).first().click();
       await adminPage
         .locator("#admin-merchant-applications")
@@ -237,12 +234,12 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
     const identitySelect = page.locator("select").filter({ hasText: "E2E 极客优选商号" });
     await expect(identitySelect).toBeVisible();
     await identitySelect.selectOption({ index: 1 });
-    await page.getByLabel("作为 Trade Topic（交易主题）发布").check();
+    await page.getByLabel("作为交易主题发布").check();
 
     await page.fill("#topic-title", "[V2-E2E] 认证商家 TL0 双轨交易标的");
     await page.fill("#topic-body", "支持轻量交易建单、受控联系方式交换及双盲评价测试。");
     await page.getByPlaceholder("如 199.00").fill("199.00");
-    await page.getByRole("button", { name: "发布 Topic" }).click();
+    await page.getByRole("button", { name: "发布主题" }).click();
 
     await expect(page).toHaveURL(/\/t\/[a-z0-9]{12}/, { timeout: 15_000 });
     tradeTopicUrl = page.url();
@@ -303,7 +300,7 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
       await expect(page.getByText("卖方已备货交付对接中")).toBeVisible({ timeout: 10_000 });
 
       await page.getByRole("button", { name: "声明交易已完成" }).click();
-      await expect(page.getByText("CompletionPending", { exact: true })).toBeVisible({
+      await expect(page.getByText("待对方确认完成", { exact: true })).toBeVisible({
         timeout: 10_000,
       });
 
@@ -333,9 +330,9 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
       await page.getByRole("button", { name: "提交评价" }).click();
       await expect(page.getByText("E2E_BUYER_BLIND_REVIEW_TEXT_77")).toBeVisible({ timeout: 10_000 });
 
-      // 访问公开商家主页 /merchants/[slug] 验证独立 Merchant Reputation 展示及免责声明
+      // 访问公开商家主页 /merchants/[slug] 验证独立商家信誉展示及免责声明
       await buyerPage.goto(`${server.baseUrl}/merchants/${encodeURIComponent(merchantSlug)}`);
-      await expect(buyerPage.getByText("Merchant Reputation（独立交易评价概览）")).toBeVisible();
+      await expect(buyerPage.getByText("商家信誉与交易评价概览")).toBeVisible();
       await expect(buyerPage.getByText("加权好评率 100.00%")).toBeVisible();
       await expect(buyerPage.getByText("E2E_BUYER_BLIND_REVIEW_TEXT_77")).toBeVisible();
       await expect(buyerPage.getByText(/不代表 HelloPit 对商品、服务、付款或实际履约作出核验或担保/)).toBeVisible();

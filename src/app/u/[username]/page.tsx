@@ -76,30 +76,33 @@ export default async function UserProfilePage({ params }: UserProfilePageProps) 
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} viewer={viewer}>
-      <section className="rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
+      <section className="rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)] p-5">
         {resolution.kind === "deleted" ? (
           <div className="space-y-2">
-            <h1 className="text-base font-semibold text-neutral-700 dark:text-neutral-300">
+            <h1 className="text-base font-semibold text-[var(--hp-text)]">
               {resolution.profile.displayName}
             </h1>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            <p className="text-xs text-[var(--hp-text-muted)]">
               该账号已完成注销并匿名化身份，公开资料不可查看，原用户名仍永久保留以防范冒用。
             </p>
           </div>
         ) : (
           <div className="space-y-4">
-            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3 dark:border-neutral-800">
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hp-border-soft)] pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--hp-surface-muted)] text-xs font-semibold text-[var(--hp-text)]">
+                  {resolution.profile.username.slice(0, 1).toUpperCase()}
+                </span>
+                <h1 className="text-lg font-semibold text-[var(--hp-text)]">
                   {resolution.profile.username}
                 </h1>
-                <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-xs font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                <span className="rounded bg-[var(--hp-surface-muted)] px-1.5 py-0.5 text-xs font-medium text-[var(--hp-text-muted)]">
                   TL{resolution.profile.trustLevel}
                 </span>
               </div>
               <Link
                 href="/"
-                className="text-xs text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
+                className="hp-btn hp-btn-secondary hp-btn-sm"
               >
                 {zhCN.taxonomy.backHome}
               </Link>
@@ -107,20 +110,20 @@ export default async function UserProfilePage({ params }: UserProfilePageProps) 
 
             <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
               <div>
-                <dt className="text-neutral-500 dark:text-neutral-400">公开 ID</dt>
-                <dd className="mt-0.5 font-mono text-neutral-900 dark:text-neutral-100">
+                <dt className="text-[var(--hp-text-muted)]">公开 ID</dt>
+                <dd className="mt-0.5 font-mono text-[var(--hp-text)]">
                   {resolution.profile.publicId}
                 </dd>
               </div>
               <div>
-                <dt className="text-neutral-500 dark:text-neutral-400">加入时间</dt>
-                <dd className="mt-0.5 text-neutral-900 dark:text-neutral-100">
+                <dt className="text-[var(--hp-text-muted)]">加入时间</dt>
+                <dd className="mt-0.5 text-[var(--hp-text)]">
                   {resolution.profile.createdAt.slice(0, 10)}
                 </dd>
               </div>
               <div>
-                <dt className="text-neutral-500 dark:text-neutral-400">账户状态</dt>
-                <dd className="mt-0.5 text-neutral-900 dark:text-neutral-100">
+                <dt className="text-[var(--hp-text-muted)]">账户状态</dt>
+                <dd className="mt-0.5 text-[var(--hp-text)]">
                   {resolution.profile.status === "active" ? (
                     "正常"
                   ) : resolution.profile.status === "banned" ? (

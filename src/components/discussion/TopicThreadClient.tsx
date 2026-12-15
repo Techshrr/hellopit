@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { UpvoteButton } from "@/components/engagement/UpvoteButton";
 import { ImageUploadZone, type UploadedImageInfo } from "@/components/media/ImageUploadZone";
 import type { PublicReplyItem } from "@/modules/discussion";
 import type { NotificationStreamSignal } from "@/modules/notification";
+import { formatDateTimeCn } from "@/shared/copy/labels";
+import { MarkdownContent } from "./MarkdownContent";
 import { AppendTimeline } from "./TopicAuthorControls";
 
 export interface TopicThreadClientProps {
@@ -42,18 +44,28 @@ export function TopicThreadClient({
   totalPages,
 }: TopicThreadClientProps) {
   const router = useRouter();
+  const replyInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [replies, setReplies] = useState(initialReplies);
   const [highlightFloor, setHighlightFloor] = useState<number | null>(null);
   const [popover, setPopover] = useState<PreviewPopoverState>(null);
 
   const upvotedSet = useMemo(() => new Set(upvotedReplyPublicIds), [upvotedReplyPublicIds]);
   const [bodyMarkdown, setBodyMarkdown] = useState("");
+  const [replyTarget, setReplyTarget] = useState<{ floor: number; username: string | null } | null>(null);
   const [uploadedAssetIds, setUploadedAssetIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [pendingNewReplyCount, setPendingNewReplyCount] = useState(0);
 
-  // 克制的 SSE 新回复提示：仅展示「有 N 条新回复，点击加载」，绝不自动插入打断阅读或抢占滚动
+  // 内联回复编辑/补充状态，取代原生 window.prompt
+  const [activeReplyAction, setActiveReplyAction] = useState<{
+    replyPublicId: string;
+    mode: "edit" | "append";
+    draft: string;
+    busy: boolean;
+    error: string | null;
+  } | null>(null);
+
   useEffect(() => {
     if (!canReply) return;
     const es = new EventSource(
@@ -90,7 +102,6 @@ export function TopicThreadClient({
     router.refresh();
   }
 
-  // 跨页楼层锚点精准解析（#reply-<floor>）
   useEffect(() => {
     const syncHashFloor = () => {
       const match = /^#reply-(\d+)$/.exec(window.location.hash);
@@ -116,7 +127,6 @@ export function TopicThreadClient({
     return () => window.removeEventListener("hashchange", syncHashFloor);
   }, [page, pageSize, totalPages, topicPublicId, router]);
 
-  // @成员 / #楼层 自动补全候选项
   const mentionSuggestions = useMemo(() => {
     const names = new Set<string>();
     if (topicAuthorUsername) names.add(topicAuthorUsername);
@@ -154,6 +164,17 @@ export function TopicThreadClient({
     } else if (autocompleteHint?.kind === "floor") {
       setBodyMarkdown((prev) => prev.replace(/#(\d*)$/, `#${tokenText} `));
     }
+  }
+
+  function handleQuoteReply(floor: number, username: string | null) {
+    setReplyTarget({ floor, username });
+    const quotePrefix = username ? `#${floor} @${username} ` : `#${floor} `;
+    setBodyMarkdown((prev) => {
+      if (prev.includes(quotePrefix.trim())) return prev;
+      return prev.trim().length > 0 ? `${prev}\n${quotePrefix}` : quotePrefix;
+    });
+    replyInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    replyInputRef.current?.focus();
   }
 
   async function handleContainerClick(event: MouseEvent<HTMLDivElement>) {
@@ -264,6 +285,7 @@ export function TopicThreadClient({
       }
 
       setBodyMarkdown("");
+      setReplyTarget(null);
       setUploadedAssetIds([]);
       const targetPage = Math.max(1, Math.ceil(data.reply.floor / pageSize));
       if (targetPage === page) {
@@ -281,38 +303,76 @@ export function TopicThreadClient({
     }
   }
 
+  async function submitInlineReplyAction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activeReplyAction || activeReplyAction.busy) return;
+    setActiveReplyAction({ ...activeReplyAction, busy: true, error: null });
+
+    try {
+      const url =
+        activeReplyAction.mode === "edit"
+          ? `/api/v1/replies/${encodeURIComponent(activeReplyAction.replyPublicId)}`
+          : `/api/v1/replies/${encodeURIComponent(activeReplyAction.replyPublicId)}/appends`;
+      const res = await fetch(url, {
+        method: activeReplyAction.mode === "edit" ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bodyMarkdown: activeReplyAction.draft }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      if (!res.ok) {
+        setActiveReplyAction({
+          ...activeReplyAction,
+          busy: false,
+          error: json.error?.message ?? "保存失败，请检查内容及权限窗口",
+        });
+        return;
+      }
+      setActiveReplyAction(null);
+      await handleLoadNewReplies();
+    } catch {
+      setActiveReplyAction({
+        ...activeReplyAction,
+        busy: false,
+        error: "网络请求失败",
+      });
+    }
+  }
+
   return (
     <div className="space-y-3" onClick={(e) => void handleContainerClick(e)}>
       {popover ? (
         <div
           role="dialog"
           aria-label="引用上下文浮层预览"
-          className="rounded border border-neutral-300 bg-white p-3 text-xs shadow-sm dark:border-neutral-700 dark:bg-neutral-900"
+          className="rounded-lg border border-[var(--hp-border-strong)] bg-[var(--hp-surface)] p-3.5 text-xs shadow-md"
         >
-          <div className="mb-1.5 flex items-center justify-between border-b border-neutral-100 pb-1 dark:border-neutral-800">
-            <span className="font-semibold">
+          <div className="mb-2 flex items-center justify-between border-b border-[var(--hp-border)] pb-1.5">
+            <span className="font-semibold text-[var(--hp-text)]">
               {popover.kind === "floor"
                 ? `引用预览 #${popover.floor}${popover.author ? ` · ${popover.author}` : ""}`
-                : `成员预览 @${popover.username}`}
+                : `用户卡片 @${popover.username}`}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
               {popover.kind === "floor" ? (
                 <button
                   type="button"
                   onClick={() => jumpToFloor(popover.floor)}
-                  className="text-neutral-700 underline dark:text-neutral-200"
+                  className="font-medium text-[var(--hp-accent)] hover:underline"
                 >
                   跳转至 #{popover.floor}
                 </button>
               ) : (
-                <Link href={`/u/${encodeURIComponent(popover.username)}`} className="underline">
+                <Link
+                  href={`/u/${encodeURIComponent(popover.username)}`}
+                  className="font-medium text-[var(--hp-accent)] hover:underline"
+                >
                   打开个人主页
                 </Link>
               )}
               <button
                 type="button"
                 onClick={() => setPopover(null)}
-                className="text-neutral-400 hover:text-neutral-700"
+                className="text-[var(--hp-text-muted)] hover:text-[var(--hp-text)]"
               >
                 关闭
               </button>
@@ -320,37 +380,36 @@ export function TopicThreadClient({
           </div>
 
           {popover.loading ? (
-            <p className="text-neutral-500">加载预览中...</p>
+            <p className="text-[var(--hp-text-muted)]">正在加载内容...</p>
           ) : popover.error ? (
-            <p className="text-red-600">{popover.error}</p>
+            <p className="text-red-600 dark:text-red-400">{popover.error}</p>
           ) : popover.kind === "floor" ? (
-            <div
-              className="hp-markdown text-neutral-800 dark:text-neutral-200"
-              dangerouslySetInnerHTML={{ __html: popover.html ?? "" }}
-            />
+            <MarkdownContent html={popover.html ?? ""} className="text-xs" />
           ) : popover.deleted ? (
-            <p className="text-neutral-500">该账号已完成注销。</p>
+            <p className="text-[var(--hp-text-muted)]">该账号已完成注销。</p>
           ) : (
-            <p className="text-neutral-700 dark:text-neutral-300">
+            <p className="text-[var(--hp-text-secondary)]">
               当前信任等级：TL{popover.trustLevel ?? 0}
             </p>
           )}
         </div>
       ) : null}
 
-      <section className="rounded border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-3 py-2 text-xs text-neutral-600 dark:border-neutral-800 dark:text-neutral-400">
-          <span>共 {totalFloors} 条线性楼层回复</span>
+      <section className="rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)]">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hp-border)] px-4 py-2.5 text-xs text-[var(--hp-text-muted)]">
+          <span className="hp-tabular font-medium text-[var(--hp-text-secondary)]">
+            共 {totalFloors} 条回复
+          </span>
           {totalPages > 1 ? (
             <div className="flex items-center gap-1">
               {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((p) => (
                 <Link
                   key={p}
                   href={`/t/${encodeURIComponent(topicPublicId)}?page=${p}&pageSize=${pageSize}`}
-                  className={`rounded px-2 py-0.5 ${
+                  className={`hp-tabular rounded-md px-2 py-0.5 font-medium no-underline transition-colors ${
                     p === page
-                      ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                      : "hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                      ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                      : "text-[var(--hp-text-secondary)] hover:bg-[var(--hp-surface-hover)]"
                   }`}
                 >
                   {p}
@@ -361,7 +420,7 @@ export function TopicThreadClient({
         </header>
 
         {pendingNewReplyCount > 0 ? (
-          <div className="border-b border-sky-200 bg-sky-50 px-4 py-2 text-xs text-sky-800 dark:border-sky-900/50 dark:bg-sky-950/40 dark:text-sky-200">
+          <div className="border-b border-sky-300 bg-sky-50 px-4 py-2 text-xs text-sky-900 dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-200">
             <button
               type="button"
               onClick={() => void handleLoadNewReplies()}
@@ -373,182 +432,287 @@ export function TopicThreadClient({
         ) : null}
 
         {replies.length === 0 ? (
-          <div className="px-3 py-6 text-center text-xs text-neutral-500 dark:text-neutral-400">
-            暂无回复，欢迎抢先发表第 #1 楼看法。
+          <div className="px-4 py-8 text-center text-xs text-[var(--hp-text-muted)]">
+            暂无回复，欢迎发表第 #1 条回复参与讨论。
           </div>
         ) : (
-          <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
-            {replies.map((reply) => (
-              <div
-                key={reply.publicId}
-                id={`reply-${reply.floor}`}
-                className={`px-4 py-3 transition ${
-                  highlightFloor === reply.floor
-                    ? "bg-amber-50/70 dark:bg-amber-950/20"
-                    : ""
-                }`}
-              >
-                <div className="mb-1.5 flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
-                  <div className="flex items-center gap-2">
-                    {reply.author.deleted || !reply.author.username ? (
-                      <span>{reply.author.displayName}</span>
-                    ) : (
-                      <Link
-                        href={`/u/${encodeURIComponent(reply.author.username)}`}
-                        className="font-medium text-neutral-800 hover:underline dark:text-neutral-200"
-                      >
-                        {reply.author.username}
-                      </Link>
-                    )}
-                    {reply.author.banned ? (
-                      <span className="rounded bg-red-100 px-1 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
-                        已封禁
-                      </span>
-                    ) : null}
-                    <span>·</span>
-                    <time dateTime={reply.createdAt}>
-                      {reply.createdAt.slice(0, 16).replace("T", " ")}
-                    </time>
-                  </div>
+          <div className="divide-y divide-[var(--hp-border)]">
+            {replies.map((reply) => {
+              const isTopicAuthor =
+                Boolean(topicAuthorUsername) && reply.author.username === topicAuthorUsername;
+              const isEditingThis = activeReplyAction?.replyPublicId === reply.publicId;
+              const authorLabel =
+                reply.author.deleted || !reply.author.username
+                  ? reply.author.displayName
+                  : reply.author.username;
 
-                  <a
-                    href={`#reply-${reply.floor}`}
-                    onClick={() => setHighlightFloor(reply.floor)}
-                    className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[11px] text-neutral-600 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300"
-                  >
-                    #{reply.floor}
-                  </a>
-                </div>
-
+              return (
                 <div
-                  className="hp-markdown text-sm text-neutral-800 dark:text-neutral-200"
-                  dangerouslySetInnerHTML={{ __html: reply.bodyHtml }}
-                />
+                  key={reply.publicId}
+                  id={`reply-${reply.floor}`}
+                  className={`px-4 py-3.5 transition-colors ${
+                    highlightFloor === reply.floor
+                      ? "bg-amber-50/80 dark:bg-amber-950/25"
+                      : ""
+                  }`}
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2 text-xs text-[var(--hp-text-muted)]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--hp-surface-subtle)] text-[11px] font-semibold text-[var(--hp-text-secondary)] ring-1 ring-[var(--hp-border)]"
+                      >
+                        {authorLabel.slice(0, 1).toUpperCase() || "H"}
+                      </span>
+                      {reply.author.deleted || !reply.author.username ? (
+                        <span className="font-medium text-[var(--hp-text-secondary)]">
+                          {reply.author.displayName}
+                        </span>
+                      ) : (
+                        <Link
+                          href={`/u/${encodeURIComponent(reply.author.username)}`}
+                          className="font-semibold text-[var(--hp-text)] hover:text-[var(--hp-accent)] hover:underline"
+                        >
+                          {reply.author.username}
+                        </Link>
+                      )}
+                      {isTopicAuthor ? (
+                        <span className="rounded bg-[var(--hp-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--hp-accent-text)]">
+                          楼主
+                        </span>
+                      ) : null}
+                      {reply.author.banned ? (
+                        <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-950/70 dark:text-red-300">
+                          已封禁
+                        </span>
+                      ) : null}
+                      <span>·</span>
+                      <time dateTime={reply.createdAt}>{formatDateTimeCn(reply.createdAt)}</time>
+                    </div>
 
-                <AppendTimeline appends={reply.appends} />
-
-                {reply.status === "active" ? (
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <UpvoteButton
-                      targetType="reply"
-                      targetPublicId={reply.publicId}
-                      initialCount={reply.upvoteCount}
-                      initialUpvoted={upvotedSet.has(reply.publicId)}
-                      canVote={canReply}
-                      isOwnContent={Boolean(viewerPublicId && viewerPublicId === reply.author.publicId)}
-                    />
+                    <a
+                      href={`#reply-${reply.floor}`}
+                      onClick={() => setHighlightFloor(reply.floor)}
+                      className="hp-tabular rounded-md bg-[var(--hp-surface-subtle)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--hp-text-secondary)] ring-1 ring-[var(--hp-border)] no-underline hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text)]"
+                    >
+                      #{reply.floor}
+                    </a>
                   </div>
-                ) : null}
 
-                {viewerPublicId &&
-                viewerPublicId === reply.author.publicId &&
-                reply.status === "active" &&
-                !topicIsLocked ? (
-                  <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = window.prompt("修改回复内容：", reply.bodyMarkdown);
-                        if (!next) return;
-                        void fetch(`/api/v1/replies/${encodeURIComponent(reply.publicId)}`, {
-                          method: "PATCH",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ bodyMarkdown: next }),
-                        }).then((res) => {
-                          if (res.ok) router.refresh();
-                        });
-                      }}
-                      className="text-neutral-500 underline hover:text-neutral-800"
-                    >
-                      限时编辑
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const extra = window.prompt("追加不可变 Append（最多 2,000 字）：");
-                        if (!extra) return;
-                        void fetch(`/api/v1/replies/${encodeURIComponent(reply.publicId)}/appends`, {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ bodyMarkdown: extra }),
-                        }).then((res) => {
-                          if (res.ok) router.refresh();
-                        });
-                      }}
-                      className="text-neutral-500 underline hover:text-neutral-800"
-                    >
-                      Append
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void fetch(`/api/v1/replies/${encodeURIComponent(reply.publicId)}/withdraw`, {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: "{}",
-                        }).then((res) => {
-                          if (res.ok) router.refresh();
-                        });
-                      }}
-                      className="text-red-600 underline hover:text-red-800"
-                    >
-                      撤回
-                    </button>
+                  <MarkdownContent html={reply.bodyHtml} className="pl-0 text-sm sm:pl-8" />
+
+                  <div className="pl-0 sm:pl-8">
+                    <AppendTimeline appends={reply.appends} />
+
+                    {reply.status === "active" ? (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                        <UpvoteButton
+                          targetType="reply"
+                          targetPublicId={reply.publicId}
+                          initialCount={reply.upvoteCount}
+                          initialUpvoted={upvotedSet.has(reply.publicId)}
+                          canVote={canReply}
+                          isOwnContent={Boolean(viewerPublicId && viewerPublicId === reply.author.publicId)}
+                        />
+
+                        {canReply && !topicIsLocked ? (
+                          <button
+                            type="button"
+                            onClick={() => handleQuoteReply(reply.floor, reply.author.username)}
+                            className="text-xs font-medium text-[var(--hp-text-muted)] hover:text-[var(--hp-accent)]"
+                          >
+                            回复此楼
+                          </button>
+                        ) : null}
+
+                        {viewerPublicId &&
+                        viewerPublicId === reply.author.publicId &&
+                        !topicIsLocked ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActiveReplyAction(
+                                  isEditingThis && activeReplyAction?.mode === "edit"
+                                    ? null
+                                    : {
+                                        replyPublicId: reply.publicId,
+                                        mode: "edit",
+                                        draft: reply.bodyMarkdown,
+                                        busy: false,
+                                        error: null,
+                                      }
+                                )
+                              }
+                              className="text-xs text-[var(--hp-text-muted)] hover:text-[var(--hp-text)] hover:underline"
+                            >
+                              编辑
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActiveReplyAction(
+                                  isEditingThis && activeReplyAction?.mode === "append"
+                                    ? null
+                                    : {
+                                        replyPublicId: reply.publicId,
+                                        mode: "append",
+                                        draft: "",
+                                        busy: false,
+                                        error: null,
+                                      }
+                                )
+                              }
+                              className="text-xs text-[var(--hp-text-muted)] hover:text-[var(--hp-text)] hover:underline"
+                            >
+                              补充说明
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void fetch(`/api/v1/replies/${encodeURIComponent(reply.publicId)}/withdraw`, {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: "{}",
+                                }).then((res) => {
+                                  if (res.ok) void handleLoadNewReplies();
+                                });
+                              }}
+                              className="text-xs text-red-600 hover:underline dark:text-red-400"
+                            >
+                              撤回
+                            </button>
+                          </>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {isEditingThis && activeReplyAction ? (
+                      <form
+                        onSubmit={submitInlineReplyAction}
+                        className="mt-2.5 space-y-2 rounded-md border border-[var(--hp-border-strong)] bg-[var(--hp-surface-subtle)] p-3 text-xs"
+                      >
+                        <div className="font-medium text-[var(--hp-text)]">
+                          {activeReplyAction.mode === "edit"
+                            ? "限时编辑回复正文"
+                            : "添加不可变补充说明（最多 2,000 字）"}
+                        </div>
+                        {activeReplyAction.error ? (
+                          <div className="rounded border border-red-300 bg-red-50 px-2.5 py-1.5 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
+                            {activeReplyAction.error}
+                          </div>
+                        ) : null}
+                        <textarea
+                          rows={3}
+                          required
+                          value={activeReplyAction.draft}
+                          onChange={(e) =>
+                            setActiveReplyAction({ ...activeReplyAction, draft: e.target.value })
+                          }
+                          className="hp-input p-2 font-mono text-xs"
+                        />
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setActiveReplyAction(null)}
+                            className="hp-btn hp-btn-secondary hp-btn-sm"
+                          >
+                            取消
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={activeReplyAction.busy}
+                            className="hp-btn hp-btn-primary hp-btn-sm"
+                          >
+                            {activeReplyAction.busy ? "提交中..." : "确认保存"}
+                          </button>
+                        </div>
+                      </form>
+                    ) : null}
                   </div>
-                ) : null}
-              </div>
-            ))}
+                </div>
+              );
+            })}
           </div>
         )}
       </section>
 
-      <section className="rounded border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+      <section className="rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)] p-4">
         {topicIsLocked ? (
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            该 Topic 已被锁定，暂停接收新回复。
+          <p className="text-xs text-[var(--hp-text-muted)]">
+            该主题已被锁定，暂停接收新回复。
           </p>
         ) : !canReply ? (
-          <p className="text-xs text-neutral-600 dark:text-neutral-400">
+          <p className="text-xs text-[var(--hp-text-secondary)]">
             请先{" "}
-            <Link href="/login" className="underline">
+            <Link href="/login" className="font-medium text-[var(--hp-accent)] underline">
               登录并完成邮箱验证
             </Link>{" "}
-            后再参与线性楼层讨论。
+            后再发表回复参与讨论。
           </p>
         ) : (
           <form onSubmit={handleReplySubmit} className="space-y-3">
-            <div className="flex items-center justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300">
-              <label htmlFor="reply-markdown">添加回复（按 r 快捷聚焦，支持 @成员 与 #楼层）</label>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <label htmlFor="reply-markdown" className="font-semibold text-[var(--hp-text)]">
+                {replyTarget ? "回复指定楼层" : "回复主题"}
+                <span className="ml-2 font-normal text-[var(--hp-text-muted)]">
+                  按 r 快速聚焦，支持 Markdown 代码块、@提及 与 #楼层引用
+                </span>
+              </label>
+
+              {replyTarget ? (
+                <div className="inline-flex items-center gap-2 rounded-md bg-[var(--hp-accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--hp-accent-text)]">
+                  <span>
+                    正在回复 #{replyTarget.floor}
+                    {replyTarget.username ? ` @${replyTarget.username}` : ""}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setReplyTarget(null)}
+                    className="underline hover:opacity-80"
+                  >
+                    改为回复主帖
+                  </button>
+                </div>
+              ) : null}
             </div>
 
             {error ? (
-              <div role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              <div
+                role="alert"
+                className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-300"
+              >
                 {error}
               </div>
             ) : null}
 
             <textarea
+              ref={replyInputRef}
               id="reply-markdown"
               data-shortcut-reply
               rows={4}
               required
               value={bodyMarkdown}
               onChange={(e) => setBodyMarkdown(e.target.value)}
-              placeholder="输入回复内容（支持 GFM Markdown、@用户名 与 #楼层引用）"
-              className="w-full rounded border border-neutral-300 bg-white p-2.5 font-mono text-xs text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+              placeholder={
+                replyTarget
+                  ? `回复 #${replyTarget.floor} 楼的观点...`
+                  : "针对本主题发表你的见解（支持 GFM Markdown 代码块与安全图片）"
+              }
+              className="hp-input p-3 font-mono text-xs"
             />
 
             {autocompleteHint ? (
-              <div className="flex flex-wrap items-center gap-1.5 rounded border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs dark:border-neutral-700 dark:bg-neutral-800">
-                <span className="text-neutral-500">
-                  {autocompleteHint.kind === "mention" ? "建议提及：" : "建议楼层："}
+              <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface-subtle)] px-2.5 py-1.5 text-xs">
+                <span className="text-[var(--hp-text-muted)]">
+                  {autocompleteHint.kind === "mention" ? "建议提及：" : "建议引用楼层："}
                 </span>
                 {autocompleteHint.items.map((item) => (
                   <button
                     key={item}
                     type="button"
                     onClick={() => applySuggestion(item)}
-                    className="rounded border border-neutral-300 bg-white px-2 py-0.5 text-[11px] hover:bg-neutral-100 dark:border-neutral-600 dark:bg-neutral-900"
+                    className="hp-btn hp-btn-secondary px-2 py-0.5 text-[11px]"
                   >
                     {autocompleteHint.kind === "mention" ? `@${item}` : `#${item}`}
                   </button>
@@ -562,7 +726,7 @@ export function TopicThreadClient({
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded bg-neutral-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900"
+                className="hp-btn hp-btn-primary hp-btn-md"
               >
                 {submitting ? "发送中..." : "发送回复"}
               </button>

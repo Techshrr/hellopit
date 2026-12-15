@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
-import { SiteShell } from "@/components/layout/SiteShell";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
-import { getDb } from "@/shared/db";
 
 export const dynamic = "force-dynamic";
 
@@ -21,22 +19,12 @@ export default async function ResetPasswordPage({
   const rawToken = Array.isArray(params.token) ? params.token[0] : params.token;
   const token = rawToken?.trim() || undefined;
 
-  const db = getDb();
-  const [tabs, nodes] = await Promise.all([listActiveTabs(db), listActiveNodes(db)]);
-
   return (
-    <SiteShell tabs={tabs} nodes={nodes}>
-      <section className="mx-auto max-w-md rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="mb-4 border-b border-neutral-100 pb-3 dark:border-neutral-800">
-          <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-            {zhCN.auth.resetTitle}
-          </h1>
-          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-            {token ? zhCN.auth.resetConfirmDesc : zhCN.auth.resetRequestDesc}
-          </p>
-        </header>
-        <ResetPasswordForm initialToken={token} />
-      </section>
-    </SiteShell>
+    <AuthShell
+      title={zhCN.auth.resetTitle}
+      description={token ? zhCN.auth.resetConfirmDesc : zhCN.auth.resetRequestDesc}
+    >
+      <ResetPasswordForm initialToken={token} />
+    </AuthShell>
   );
 }

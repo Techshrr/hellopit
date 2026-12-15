@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import type { PublishedLegalDocumentView } from "@/modules/legal";
 import type { TradeReviewPublicView } from "@/modules/marketplace";
 import type { PublicModerationLogItem, PublicReportItem } from "@/modules/moderation";
+import { formatDateTimeCn, formatReportStatus } from "@/shared/copy/labels";
 
 export interface AdminV2GovernancePanelsProps {
   initialReauthenticated: boolean;
@@ -93,11 +94,11 @@ export function AdminV2GovernancePanels({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-              高敏管理员操作重验证（Re-authentication Gate）
+            <h2 className="text-sm font-semibold text-[var(--hp-text)]">
+              高敏管理员操作重验证
             </h2>
-            <p className="mt-0.5 text-[11px] text-neutral-600 dark:text-neutral-400">
-              移出邮箱白名单域名、强行切换商家经营状态及失联 Owner 紧急恢复需先完成近期密码重验证（403 REAUTH_REQUIRED 保护）。
+            <p className="mt-0.5 text-[11px] text-[var(--hp-text-muted)]">
+              移除邮箱白名单域名、强行切换商家经营状态及失联所有者紧急恢复前需先完成近期密码重验证。
             </p>
           </div>
           <span
@@ -162,11 +163,11 @@ export function AdminV2GovernancePanels({
         className="space-y-4 rounded border border-neutral-200 p-4 dark:border-neutral-800"
       >
         <div>
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-            商家经营状态切换与失联 Owner 恢复（需密码重验证 + 强制理由）
+          <h2 className="text-sm font-semibold text-[var(--hp-text)]">
+            商家经营状态切换与失联 Owner 恢复（需密码重验证与操作理由）
           </h2>
-          <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-            切换至 Suspended 会实时冻结新业务并向未完结交易对手方发送警示（绝不篡改历史或已成交记录）；失联 Owner 恢复可重新指定唯一有效 Owner。
+          <p className="mt-0.5 text-[11px] text-[var(--hp-text-muted)]">
+            切换至暂停状态将实时冻结新业务并向未完结交易对手方发送风险警示（绝不篡改历史或已成交记录）；失联恢复可重新指定唯一有效所有者。
           </p>
         </div>
 
@@ -328,8 +329,8 @@ export function AdminV2GovernancePanels({
         className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800"
       >
         <div>
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-            不可变法律政策版本发布（Legal Document Versions）
+          <h2 className="text-sm font-semibold text-[var(--hp-text)]">
+            不可变法律政策版本发布
           </h2>
           <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
             每次发布均计算 SHA-256 摘要并固化不可变版本；勾选「重大修订」将触发已登录/敏感操作 409 重签门禁及 #50/#51 邮件通知。
@@ -484,11 +485,11 @@ export function AdminV2GovernancePanels({
         className="space-y-4 rounded border border-neutral-200 p-4 dark:border-neutral-800"
       >
         <div>
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+          <h2 className="text-sm font-semibold text-[var(--hp-text)]">
             交易异常举报联动治理与违规评价隐藏
           </h2>
-          <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-            处置交易异常举报与隐藏违规评价绝不改变既有交易状态，亦不重开 Completed 交易。
+          <p className="mt-0.5 text-[11px] text-[var(--hp-text-muted)]">
+            处置交易异常举报与隐藏违规评价绝不改变既有交易状态，亦不重开已完成交易。
           </p>
         </div>
 
@@ -507,7 +508,9 @@ export function AdminV2GovernancePanels({
                   className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-100 px-2.5 py-1.5 text-[11px] dark:border-neutral-800"
                 >
                   <div>
-                    <span className="font-mono font-semibold">{`[${r.status}] ${r.targetType}:${r.targetPublicId}`}</span>
+                    <span className="font-mono font-semibold">
+                      [{formatReportStatus(r.status)}] {r.targetType}:{r.targetPublicId}
+                    </span>
                     {r.category ? (
                       <span className="ml-1.5 rounded bg-amber-100 px-1 py-0.5 text-[10px] text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
                         {r.category}
@@ -762,8 +765,8 @@ export function AdminV2GovernancePanels({
         className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-            全站不可篡改治理审计日志（Moderation Logs）
+          <h2 className="text-sm font-semibold text-[var(--hp-text)]">
+            全站不可篡改治理审计日志
           </h2>
           <div className="flex items-center gap-2">
             <select
@@ -816,7 +819,7 @@ export function AdminV2GovernancePanels({
               <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
                 {logs.map((log) => (
                   <tr key={log.publicId}>
-                    <td className="py-1 pr-3 font-mono">{log.createdAt.slice(0, 19).replace("T", " ")}</td>
+                    <td className="py-1 pr-3 font-mono">{formatDateTimeCn(log.createdAt)}</td>
                     <td className="py-1 pr-3">{`${log.actorRole}:${log.actorDisplayName}`}</td>
                     <td className="py-1 pr-3 font-mono">{log.action}</td>
                     <td className="py-1 pr-3 font-mono">{`${log.targetType}:${log.targetPublicId}`}</td>

@@ -71,8 +71,8 @@ export function NewMerchantClient() {
             onChange={(e) => setMerchantType(e.target.value as MerchantType)}
             className="mt-1 w-full rounded border border-neutral-300 bg-white px-2.5 py-1.5 dark:border-neutral-700 dark:bg-neutral-950"
           >
-            <option value="business">企业商家（Business Merchant）</option>
-            <option value="individual">个人商家（Individual Merchant）</option>
+            <option value="business">企业商家</option>
+            <option value="individual">个人商家</option>
           </select>
         </label>
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
+import { MarkdownContent } from "@/components/discussion/MarkdownContent";
 import {
   AppendTimeline,
   TopicAuthorControls,
@@ -165,41 +166,41 @@ export default async function TopicDetailPage({
       activeNodeSlug={topic.node.slug}
       viewer={viewer}
     >
-      <article className="rounded border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="border-b border-neutral-200 px-4 py-3 dark:border-neutral-800">
-          <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+      <article className="rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)]">
+        <header className="border-b border-[var(--hp-border)] px-5 py-4">
+          <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs text-[var(--hp-text-muted)]">
             <Link
               href={`/?tab=${encodeURIComponent(topic.node.tabSlug)}`}
-              className="hover:underline"
+              className="hover:text-[var(--hp-text)] hover:underline"
             >
               {topic.node.tabName}
             </Link>
             <span>/</span>
             <Link
               href={`/n/${encodeURIComponent(topic.node.slug)}`}
-              className="rounded bg-neutral-100 px-1.5 py-0.5 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-200"
+              className="rounded bg-[var(--hp-surface-subtle)] px-2 py-0.5 text-[var(--hp-text-secondary)] ring-1 ring-[var(--hp-border)] hover:text-[var(--hp-text)]"
             >
               {topic.node.name}
             </Link>
           </div>
 
-          <h1 className="text-lg font-semibold leading-snug text-neutral-900 dark:text-neutral-100">
+          <h1 className="text-xl leading-snug font-semibold tracking-tight text-[var(--hp-text)]">
             {topic.title}
           </h1>
 
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-[var(--hp-text-muted)]">
             {topic.author.deleted || !topic.author.username ? (
               <span>{topic.author.displayName}</span>
             ) : (
               <Link
                 href={`/u/${encodeURIComponent(topic.author.username)}`}
-                className="font-medium text-neutral-700 hover:underline dark:text-neutral-300"
+                className="font-semibold text-[var(--hp-text-secondary)] hover:text-[var(--hp-accent)] hover:underline"
               >
                 {topic.author.username}
               </Link>
             )}
             {topic.author.banned ? (
-              <span className="rounded bg-red-100 px-1 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
+              <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-950/70 dark:text-red-300">
                 已封禁
               </span>
             ) : null}
@@ -208,14 +209,11 @@ export default async function TopicDetailPage({
               发布于 {topic.createdAt.slice(0, 16).replace("T", " ")}
             </time>
             <span>·</span>
-            <span>{topic.replyCount} 条回复</span>
+            <span className="hp-tabular">{topic.replyCount} 条回复</span>
           </div>
         </header>
 
-        <div
-          className="hp-markdown px-4 py-4 text-sm text-neutral-800 dark:text-neutral-200"
-          dangerouslySetInnerHTML={{ __html: topic.bodyHtml }}
-        />
+        <MarkdownContent html={topic.bodyHtml} className="px-5 py-5 text-[15px]" />
 
         {topic.trade ? (
           <TradeTopicCard

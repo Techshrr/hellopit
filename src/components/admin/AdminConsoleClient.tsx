@@ -26,6 +26,12 @@ import type {
   PublicReportItem,
 } from "@/modules/moderation";
 import type { AdminNodeRecord, AdminTabRecord } from "@/modules/taxonomy";
+import {
+  formatMerchantApplicationStatus,
+  formatMerchantOperatingStatus,
+  formatMerchantType,
+  formatPrivacyRequestStatus,
+} from "@/shared/copy/labels";
 import { AdminV2GovernancePanels } from "./AdminV2GovernancePanels";
 
 export interface AdminConsoleClientProps {
@@ -600,20 +606,6 @@ export function AdminConsoleClient({
 
   return (
     <div className="space-y-6 text-xs">
-      <nav
-        aria-label="Admin 治理模块导航"
-        className="flex flex-wrap gap-2 rounded border border-neutral-200 bg-neutral-50/70 p-2.5 text-[11px] dark:border-neutral-800 dark:bg-neutral-950/50"
-      >
-        <a href="#admin-reauth" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">密码重验证</a>
-        <a href="#admin-merchant-applications" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">商家认证审核</a>
-        <a href="#admin-merchant-governance" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">商家状态与失联恢复</a>
-        <a href="#admin-email-allowlist" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">邮箱域名白名单</a>
-        <a href="#admin-jurisdictions" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">地区准入开关</a>
-        <a href="#admin-legal-documents" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">法律政策版本</a>
-        <a href="#admin-privacy-requests" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">隐私权利请求</a>
-        <a href="#admin-trade-governance" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">交易举报与评价治理</a>
-        <a href="#admin-audit-logs" className="rounded border border-neutral-300 bg-white px-2 py-0.5 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900">不可篡改审计日志</a>
-      </nav>
       {error ? (
         <div
           role="alert"
@@ -632,9 +624,12 @@ export function AdminConsoleClient({
       ) : null}
 
       {/* 1. Tab 与 Node 编排 */}
-      <section className="space-y-3 border-b border-neutral-200 pb-5 dark:border-neutral-800">
-        <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-          1. Tab 与 Node 内容架构编排
+      <section
+        id="admin-taxonomy"
+        className="space-y-3 border-b border-[var(--hp-border)] pb-5"
+      >
+        <h2 className="text-sm font-semibold text-[var(--hp-text)]">
+          1. 版块分类与节点编排
         </h2>
         <div className="grid gap-4 md:grid-cols-2">
           <form onSubmit={handleCreateTab} className="space-y-2 rounded border border-neutral-200 p-3 dark:border-neutral-800">
@@ -784,9 +779,12 @@ export function AdminConsoleClient({
       </section>
 
       {/* 2. Moderator 授权管理 */}
-      <section className="space-y-3 border-b border-neutral-200 pb-5 dark:border-neutral-800">
-        <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-          2. 全站 / 指定 Node Moderator 委任与撤销
+      <section
+        id="admin-moderators"
+        className="space-y-3 border-b border-[var(--hp-border)] pb-5"
+      >
+        <h2 className="text-sm font-semibold text-[var(--hp-text)]">
+          2. 全站及节点版主委任与撤销
         </h2>
         <div className="grid gap-2 sm:grid-cols-4">
           <input
@@ -861,9 +859,12 @@ export function AdminConsoleClient({
       </section>
 
       {/* 3. Trust Level 手动赋权与解除 */}
-      <section className="space-y-3 border-b border-neutral-200 pb-5 dark:border-neutral-800">
-        <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-          3. Trust Level 手动调整（覆盖保护）与显式解除
+      <section
+        id="admin-trust-level"
+        className="space-y-3 border-b border-[var(--hp-border)] pb-5"
+      >
+        <h2 className="text-sm font-semibold text-[var(--hp-text)]">
+          3. 信任等级手动调整与覆盖解除
         </h2>
         <form onSubmit={handleSetTlOverride} className="space-y-2">
           <div className="grid gap-2 sm:grid-cols-4">
@@ -929,7 +930,10 @@ export function AdminConsoleClient({
       </section>
 
       {/* 4. 注册模式开关与一次性邀请码 */}
-      <section className="space-y-3 border-b border-neutral-200 pb-5 dark:border-neutral-800">
+      <section
+        id="admin-registration"
+        className="space-y-3 border-b border-[var(--hp-border)] pb-5"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
             4. 注册准入开关与一次性邀请码管理
@@ -1009,7 +1013,7 @@ export function AdminConsoleClient({
       </section>
 
       {/* 5. 永久封禁与系统配置 */}
-      <section className="grid gap-6 md:grid-cols-2">
+      <section id="admin-config" className="grid gap-6 md:grid-cols-2">
         <form onSubmit={handlePermanentBan} className="space-y-2 rounded border border-red-200 p-3 dark:border-red-900/60">
           <h2 className="text-sm font-semibold text-red-700 dark:text-red-300">
             5A. 永久封禁账号（即时吊销全部会话）
@@ -1090,11 +1094,11 @@ export function AdminConsoleClient({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-              6. 中央邮箱域名白名单管理（Default Deny）
+            <h2 className="text-sm font-semibold text-[var(--hp-text)]">
+              6. 中央邮箱域名白名单管理
             </h2>
-            <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-              EMPTY_ALLOWLIST → DENY；新增或删除域名均要求完成高敏密码重验证并即时生效，禁止删空全站最后一条启用域名。
+            <p className="mt-0.5 text-[11px] text-[var(--hp-text-muted)]">
+              遵循默认拒绝策略：空白名单期间禁止普通注册、登录与发信；新增或移除域名均要求完成管理员密码重验证并即时生效，禁止删空全站最后一条启用域名。
             </p>
           </div>
           <button
@@ -1531,11 +1535,11 @@ export function AdminConsoleClient({
         className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800"
       >
         <div>
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-            隐私权利请求处理队列（Privacy Requests）
+          <h2 className="text-sm font-semibold text-[var(--hp-text)]">
+            隐私权利请求处理队列
           </h2>
-          <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-            支持审批数据访问/删除请求及失白名单用户的 manual_compliance_delivery 人工交付留痕。
+          <p className="mt-0.5 text-[11px] text-[var(--hp-text-muted)]">
+            支持审批数据导出、更正与删除请求，并记录人工合规交付与审计依据。
           </p>
         </div>
 
@@ -1647,8 +1651,8 @@ export function AdminConsoleClient({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono font-semibold">{item.publicId}</span>
                   <span>{item.requestType}</span>
-                  <span className="rounded bg-neutral-100 px-1.5 py-0.5 dark:bg-neutral-800">
-                    {item.status}
+                  <span className="rounded bg-[var(--hp-surface-muted)] px-1.5 py-0.5 text-[var(--hp-text)]">
+                    {formatPrivacyRequestStatus(item.status)}
                   </span>
                   <span>{item.requesterEmailMasked}</span>
                   <span>{item.deliveryChannel}</span>
@@ -1672,11 +1676,11 @@ export function AdminConsoleClient({
         className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800"
       >
         <div>
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-            商家认证审核队列（Merchant Verification）
+          <h2 className="text-sm font-semibold text-[var(--hp-text)]">
+            商家认证审核队列
           </h2>
-          <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-            核验通过仅更新商家经营态至 Verified，绝不自动提高操作成员 Trust Level。
+          <p className="mt-0.5 text-[11px] text-[var(--hp-text-muted)]">
+            核验通过仅将商家经营态更新为已认证，绝不自动提升关联账号的社区信任等级。
           </p>
         </div>
 
@@ -1770,8 +1774,9 @@ export function AdminConsoleClient({
                 className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-100 px-2.5 py-1.5 text-[11px] dark:border-neutral-800"
               >
                 <span>
-                  {app.publicId} · {app.merchantDisplayName} ({app.merchantType}) · 申请状态：
-                  {app.status} · 经营态：{app.operatingStatus} · 敏件数：{app.evidenceCount}
+                  {app.publicId} · {app.merchantDisplayName}（{formatMerchantType(app.merchantType)}）· 申请状态：
+                  {formatMerchantApplicationStatus(app.status)} · 经营态：
+                  {formatMerchantOperatingStatus(app.operatingStatus)} · 证明件数：{app.evidenceCount}
                 </span>
                 <button
                   type="button"

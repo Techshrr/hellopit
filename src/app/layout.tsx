@@ -37,7 +37,7 @@ export default async function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-neutral-50 text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100">
+      <body className="min-h-screen bg-[var(--hp-bg)] text-[var(--hp-text)] antialiased">
         <ThemeProvider>
           <KeyboardShortcuts />
           {children}

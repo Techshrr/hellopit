@@ -35,7 +35,7 @@ export function DailyCheckinCard() {
       if (data.alreadyCheckedIn) {
         setStatusText("今日已签到");
       } else if (typeof data.creditAwarded === "number" && data.creditAwarded > 0) {
-        setStatusText(`签到成功 +${data.creditAwarded} Credit`);
+        setStatusText(`签到成功，获得 +${data.creditAwarded} 积分`);
       } else {
         setStatusText("今日已签到");
       }
@@ -53,13 +53,13 @@ export function DailyCheckinCard() {
           type="button"
           onClick={() => void handleCheckin()}
           disabled={loading || checkedIn}
-          className="rounded border border-neutral-300 bg-neutral-50 px-2.5 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+          className="hp-btn hp-btn-secondary hp-btn-sm disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? "签到中…" : checkedIn ? "今日已签到" : "每日签到"}
         </button>
         <Link
           href="/settings#credit-ledger"
-          className="text-[11px] text-neutral-500 underline hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+          className="text-[11px] text-[var(--hp-text-muted)] transition-colors hover:text-[var(--hp-accent)]"
         >
           积分流水
         </Link>

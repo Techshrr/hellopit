@@ -14,6 +14,13 @@ import {
   MerchantError,
 } from "@/modules/merchant";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
+import {
+  formatDateTimeCn,
+  formatMerchantType,
+  formatReviewSentiment,
+  formatTradeKind,
+  formatTradeTopicStatus,
+} from "@/shared/copy/labels";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -66,15 +73,15 @@ export default async function PublicMerchantProfilePage({
       nodes={nodes}
       viewer={access.state === "verified" ? access.auth.user : null}
     >
-      <section className="min-w-0 overflow-hidden space-y-4 rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="space-y-2 border-b border-neutral-100 pb-4 dark:border-neutral-800">
+      <section className="min-w-0 overflow-hidden space-y-4 rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)] p-5">
+        <header className="space-y-2 border-b border-[var(--hp-border-soft)] pb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+              <h1 className="text-base font-semibold text-[var(--hp-text)]">
                 {profile.displayName}
               </h1>
-              <p className="mt-0.5 text-xs text-neutral-500">
-                @{profile.slug} · {profile.publicId} · 类型：{profile.merchantType}
+              <p className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
+                @{profile.slug} · {profile.publicId} · 类型：{formatMerchantType(profile.merchantType)}
               </p>
             </div>
             <span
@@ -83,24 +90,24 @@ export default async function PublicMerchantProfilePage({
                   ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
                   : profile.operatingStatus === "suspended"
                     ? "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"
-                    : "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                    : "bg-[var(--hp-surface-muted)] text-[var(--hp-text-muted)]"
               }`}
             >
               {profile.verificationFactBadgeLabel}
             </span>
           </div>
 
-          <p className="rounded border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200">
+          <p className="rounded-md border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/20 dark:text-amber-200">
             {profile.disclaimerText}
           </p>
 
           {profile.bio ? (
-            <p className="text-xs leading-relaxed text-neutral-700 dark:text-neutral-300">
+            <p className="text-xs leading-relaxed text-[var(--hp-text)]">
               {profile.bio}
             </p>
           ) : null}
 
-          <div className="flex flex-wrap gap-3 text-[11px] text-neutral-500 dark:text-neutral-400">
+          <div className="flex flex-wrap gap-3 text-[11px] text-[var(--hp-text-muted)]">
             {profile.registrationCountryCode ? (
               <span>注册国家/地区：{profile.registrationCountryCode}</span>
             ) : null}
@@ -119,21 +126,21 @@ export default async function PublicMerchantProfilePage({
           </div>
         </header>
 
-        <div className="space-y-3 rounded border border-neutral-100 bg-neutral-50/60 p-4 text-xs dark:border-neutral-800 dark:bg-neutral-950/40">
+        <div className="space-y-3 rounded-md border border-[var(--hp-border-soft)] bg-[var(--hp-surface-subtle)] p-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-              Merchant Reputation（独立交易评价概览）
+            <h2 className="text-sm font-semibold text-[var(--hp-text)]">
+              商家信誉与交易评价概览
             </h2>
-            <span className="rounded bg-neutral-200/80 px-2 py-0.5 text-[11px] font-medium text-neutral-800 dark:bg-neutral-800 dark:text-neutral-200">
+            <span className="rounded bg-[var(--hp-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--hp-text)]">
               {reputationSummary.totalPublishedCount === 0
                 ? "暂无已公开评价"
                 : `加权好评率 ${reputationSummary.positiveRatePercent}% · 共 ${reputationSummary.totalPublishedCount} 条已公开`}
             </span>
           </div>
-          <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+          <p className="text-[11px] text-[var(--hp-text-muted)]">
             {reputationSummary.disclaimerText}
           </p>
-          <div className="flex flex-wrap gap-4 text-[11px] text-neutral-700 dark:text-neutral-300">
+          <div className="flex flex-wrap gap-4 text-[11px] text-[var(--hp-text)]">
             <span>好评：{reputationSummary.positiveCount}</span>
             <span>中评：{reputationSummary.neutralCount}</span>
             <span>差评：{reputationSummary.negativeCount}</span>
@@ -141,20 +148,20 @@ export default async function PublicMerchantProfilePage({
           </div>
 
           {publicReviews.length > 0 ? (
-            <ul className="space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+            <ul className="space-y-2 border-t border-[var(--hp-border)] pt-3">
               {publicReviews.map((rev) => (
-                <li key={rev.publicId} className="rounded border border-neutral-200 bg-white p-2.5 dark:border-neutral-800 dark:bg-neutral-900">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
+                <li key={rev.publicId} className="rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface)] p-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--hp-text-muted)]">
                     <span>
-                      {rev.reviewerParty.displayName} · 倾向：{rev.sentiment}（权重 {rev.weightFactor}）
+                      {rev.reviewerParty.displayName} · 评价：{formatReviewSentiment(rev.sentiment)}（权重 {rev.weightFactor}）
                     </span>
                     <span>
-                      {rev.publishedAt ? `${rev.publishedAt.slice(0, 16).replace("T", " ")} UTC` : ""}
+                      {rev.publishedAt ? `${formatDateTimeCn(rev.publishedAt)} UTC` : ""}
                     </span>
                   </div>
-                  <p className="mt-1 break-all sm:break-words text-neutral-800 dark:text-neutral-200">{rev.comment}</p>
+                  <p className="mt-1 break-all sm:break-words text-[var(--hp-text)]">{rev.comment}</p>
                   {rev.replyBody ? (
-                    <p className="mt-1.5 break-all sm:break-words rounded bg-neutral-50 px-2 py-1 text-[11px] text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                    <p className="mt-1.5 break-all sm:break-words rounded bg-[var(--hp-surface-subtle)] px-2 py-1 text-[11px] text-[var(--hp-text-muted)]">
                       {`商家公开回复：${rev.replyBody}`}
                     </p>
                   ) : null}
@@ -165,30 +172,30 @@ export default async function PublicMerchantProfilePage({
         </div>
 
         <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+          <h2 className="text-sm font-semibold text-[var(--hp-text)]">
             名下公开交易与讨论主题（{topics.items.length}）
           </h2>
           {topics.items.length === 0 ? (
-            <p className="text-xs text-neutral-500">该商家暂未发布公开主题。</p>
+            <p className="text-xs text-[var(--hp-text-muted)]">该商家暂未发布公开主题。</p>
           ) : (
-            <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
+            <div className="divide-y divide-[var(--hp-border-soft)]">
               {topics.items.map((item) => (
                 <div key={item.publicId} className="flex items-center justify-between gap-2 py-2.5 text-xs">
                   <div>
                     <Link
                       href={`/t/${item.publicId}`}
-                      className="font-medium text-neutral-900 hover:underline dark:text-neutral-100"
+                      className="font-medium text-[var(--hp-text)] hover:text-[var(--hp-accent)]"
                     >
                       {item.title}
                     </Link>
-                    <div className="mt-0.5 text-[11px] text-neutral-500">
+                    <div className="mt-0.5 text-[11px] text-[var(--hp-text-muted)]">
                       节点：{item.node.name} · 经办人：@{item.author.username ?? "匿名"}
                       {item.trade
-                        ? ` · ${item.trade.tradeKind} · ${item.trade.tradeStatus}`
+                        ? ` · ${formatTradeKind(item.trade.tradeKind)} · ${formatTradeTopicStatus(item.trade.tradeStatus)}`
                         : ""}
                     </div>
                   </div>
-                  <span className="text-[11px] text-neutral-400">
+                  <span className="text-[11px] text-[var(--hp-text-subtle)]">
                     回复 {item.replyCount}
                   </span>
                 </div>

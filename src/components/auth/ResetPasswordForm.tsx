@@ -7,6 +7,7 @@ import { zhCN } from "@/shared/copy/zh-CN";
 export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
   const [email, setEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -23,7 +24,7 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
       const response = await fetch("/api/v1/auth/password-reset/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: email.trim() }),
       });
 
       const payload = (await response.json().catch(() => ({}))) as {
@@ -32,11 +33,11 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
       };
 
       if (!response.ok) {
-        setError(payload.error?.message ?? "申请失败，请稍后重试");
+        setError(payload.error?.message ?? "发送失败，请稍后重试");
         return;
       }
 
-      setNotice(payload.message ?? "如果该邮箱符合条件，重置邮件已发送。");
+      setNotice(payload.message ?? "如果该邮箱已绑定且在平台允许域内，重置指引邮件已发送。");
     } catch {
       setError("网络请求失败，请稍后重试");
     } finally {
@@ -48,8 +49,13 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
     event.preventDefault();
     setError(null);
     setNotice(null);
-    setSubmitting(true);
 
+    if (newPassword !== confirmPassword) {
+      setError("两次输入的新密码不一致，请核对后重试");
+      return;
+    }
+
+    setSubmitting(true);
     try {
       const response = await fetch("/api/v1/auth/password-reset/confirm", {
         method: "POST",
@@ -62,12 +68,13 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
       };
 
       if (!response.ok) {
-        setError(payload.error?.message ?? "重置失败，请确认链接是否有效");
+        setError(payload.error?.message ?? "重置失败，请确认链接是否过期或已被使用");
         return;
       }
 
-      setNotice("密码已更新，所有历史会话均已失效，请使用新密码重新登录。");
+      setNotice("密码已成功更新，所有既有会话已自动注销，请使用新密码重新登录。");
       setNewPassword("");
+      setConfirmPassword("");
     } catch {
       setError("网络请求失败，请稍后重试");
     } finally {
@@ -80,7 +87,7 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
       {error ? (
         <div
           role="alert"
-          className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+          className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-300"
         >
           {error}
         </div>
@@ -89,7 +96,7 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
       {notice ? (
         <div
           role="status"
-          className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+          className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-200"
         >
           {notice}
         </div>
@@ -98,7 +105,10 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
       {isConfirmMode ? (
         <form onSubmit={handleConfirm} className="space-y-4">
           <div>
-            <label htmlFor="reset-new-password" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+            <label
+              htmlFor="reset-new-password"
+              className="block text-xs font-medium text-[var(--hp-text-secondary)]"
+            >
               {zhCN.auth.newPasswordLabel}
             </label>
             <input
@@ -109,16 +119,39 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
               minLength={8}
               maxLength={128}
               autoComplete="new-password"
+              placeholder="至少 8 位字符"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="mt-1 w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+              className="hp-input mt-1.5 h-10 px-3"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="reset-confirm-password"
+              className="block text-xs font-medium text-[var(--hp-text-secondary)]"
+            >
+              确认新密码
+            </label>
+            <input
+              id="reset-confirm-password"
+              name="confirmPassword"
+              type="password"
+              required
+              minLength={8}
+              maxLength={128}
+              autoComplete="new-password"
+              placeholder="请再次输入新密码"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="hp-input mt-1.5 h-10 px-3"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
+            className="hp-btn hp-btn-primary h-10 w-full text-sm"
           >
             {submitting ? "提交中..." : zhCN.auth.submitResetConfirm}
           </button>
@@ -126,7 +159,10 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
       ) : (
         <form onSubmit={handleRequest} className="space-y-4">
           <div>
-            <label htmlFor="reset-email" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+            <label
+              htmlFor="reset-email"
+              className="block text-xs font-medium text-[var(--hp-text-secondary)]"
+            >
               {zhCN.auth.emailLabel}
             </label>
             <input
@@ -135,25 +171,29 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
               type="email"
               required
               autoComplete="email"
+              placeholder="name@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+              className="hp-input mt-1.5 h-10 px-3"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
+            className="hp-btn hp-btn-primary h-10 w-full text-sm"
           >
             {submitting ? "发送中..." : zhCN.auth.submitResetRequest}
           </button>
         </form>
       )}
 
-      <div className="text-right text-xs text-neutral-600 dark:text-neutral-400">
-        <Link href="/login" className="hover:underline">
-          {zhCN.auth.goToLogin}
+      <div className="flex items-center justify-between pt-1 text-xs text-[var(--hp-text-muted)]">
+        <Link href="/login" className="text-[var(--hp-accent)] hover:underline">
+          返回登录
+        </Link>
+        <Link href="/register" className="hover:text-[var(--hp-text)] hover:underline">
+          注册新账号
         </Link>
       </div>
     </div>

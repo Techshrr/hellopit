@@ -13,6 +13,11 @@ import {
   type MerchantType,
 } from "@/modules/merchant";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
+import {
+  formatMerchantOperatingStatus,
+  formatMerchantRole,
+  formatMerchantType,
+} from "@/shared/copy/labels";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -53,14 +58,15 @@ export default async function MerchantManagePage({
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
-      <section className="space-y-4 rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="border-b border-neutral-100 pb-3 dark:border-neutral-800">
-          <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+      <section className="space-y-4 rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)] p-5">
+        <header className="border-b border-[var(--hp-border-soft)] pb-3">
+          <h1 className="text-base font-semibold text-[var(--hp-text)]">
             商家管理：{merchantRow.displayName}（{merchantRow.slug}）
           </h1>
-          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-            类型：{merchantRow.merchantType} · 经营态：{merchantRow.operatingStatus} · 我的角色：
-            {membership?.role ?? "受邀待加入"}
+          <p className="mt-1 text-xs text-[var(--hp-text-muted)]">
+            主体类型：{formatMerchantType(merchantRow.merchantType)} · 经营状态：
+            {formatMerchantOperatingStatus(merchantRow.operatingStatus)} · 我的角色：
+            {membership?.role ? formatMerchantRole(membership.role) : "受邀待加入"}
           </p>
         </header>
 

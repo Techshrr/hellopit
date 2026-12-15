@@ -70,32 +70,32 @@ export default async function SettingsPage() {
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
-      <section className="space-y-4 rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="border-b border-neutral-100 pb-3 dark:border-neutral-800">
-          <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+      <section className="space-y-4 rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)] p-5">
+        <header className="border-b border-[var(--hp-border-soft)] pb-3">
+          <h1 className="text-base font-semibold text-[var(--hp-text)]">
             {zhCN.auth.settingsTitle}
           </h1>
-          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+          <p className="mt-1 text-xs text-[var(--hp-text-muted)]">
             {zhCN.auth.settingsDesc}
           </p>
         </header>
 
-        <dl className="grid grid-cols-1 gap-2 rounded border border-neutral-100 bg-neutral-50 p-3 text-xs sm:grid-cols-3 dark:border-neutral-800 dark:bg-neutral-800/40">
+        <dl className="grid grid-cols-1 gap-3 rounded-md border border-[var(--hp-border-soft)] bg-[var(--hp-surface-subtle)] p-3.5 text-xs sm:grid-cols-3">
           <div>
-            <dt className="text-neutral-500 dark:text-neutral-400">用户名</dt>
-            <dd className="mt-0.5 font-medium text-neutral-900 dark:text-neutral-100">
+            <dt className="text-[var(--hp-text-muted)]">用户名</dt>
+            <dd className="mt-0.5 font-medium text-[var(--hp-text)]">
               {access.auth.user.username}
             </dd>
           </div>
           <div>
-            <dt className="text-neutral-500 dark:text-neutral-400">公开 ID</dt>
-            <dd className="mt-0.5 font-mono text-neutral-900 dark:text-neutral-100">
+            <dt className="text-[var(--hp-text-muted)]">公开 ID</dt>
+            <dd className="mt-0.5 font-mono text-[var(--hp-text)]">
               {access.auth.user.publicId}
             </dd>
           </div>
           <div>
-            <dt className="text-neutral-500 dark:text-neutral-400">信任等级 / 状态</dt>
-            <dd className="mt-0.5 font-medium text-neutral-900 dark:text-neutral-100">
+            <dt className="text-[var(--hp-text-muted)]">信任等级 / 状态</dt>
+            <dd className="mt-0.5 font-medium text-[var(--hp-text)]">
               {`TL${access.auth.user.trustLevel} · 已验证邮箱 · ${
                 tlOverview?.manualOverride ? "管理员手动设定" : "自动评估"
               }`}
@@ -109,18 +109,18 @@ export default async function SettingsPage() {
           initialCountryCode={accountPreferences.residenceCountryCode}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-200 p-4 text-xs dark:border-neutral-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface)] p-4 text-xs">
           <div>
-            <div className="font-semibold text-neutral-900 dark:text-neutral-100">
+            <div className="font-semibold text-[var(--hp-text)]">
               邮件通知偏好与退订管理
             </div>
-            <p className="mt-0.5 text-neutral-500 dark:text-neutral-400">
+            <p className="mt-0.5 text-[var(--hp-text-muted)]">
               分类控制社区互动、交易进展及产品动态邮件提醒。
             </p>
           </div>
           <Link
             href="/settings/notifications/email"
-            className="rounded border border-neutral-300 px-3 py-1.5 font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+            className="hp-btn hp-btn-secondary hp-btn-sm"
           >
             管理邮件偏好
           </Link>
@@ -135,44 +135,44 @@ export default async function SettingsPage() {
 
         <section
           id="credit-ledger"
-          className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800"
+          className="space-y-3 rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface)] p-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-                Credit 积分与流水
+              <h2 className="text-sm font-semibold text-[var(--hp-text)]">
+                社区积分（Credit）与流水明细
               </h2>
-              <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+              <p className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
                 追加式不可变账本记录 · {creditSummary.checkedInToday ? "今日已签到" : "今日尚未签到"}
               </p>
             </div>
-            <div className="rounded bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100">
+            <div className="rounded bg-[var(--hp-surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--hp-text)]">
               {`总 Credit：${creditSummary.totalCredit}`}
             </div>
           </div>
 
           {creditSummary.entries.length === 0 ? (
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            <p className="text-xs text-[var(--hp-text-muted)]">
               暂无积分流水记录。
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-neutral-200 text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
+                  <tr className="border-b border-[var(--hp-border)] text-[var(--hp-text-muted)]">
                     <th className="py-1.5 pr-3 font-medium">原因</th>
                     <th className="py-1.5 pr-3 font-medium">来源</th>
                     <th className="py-1.5 pr-3 font-medium">变动</th>
                     <th className="py-1.5 font-medium">时间</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
+                <tbody className="divide-y divide-[var(--hp-border-soft)]">
                   {creditSummary.entries.map((entry) => (
                     <tr key={entry.id}>
-                      <td className="py-1.5 pr-3 text-neutral-800 dark:text-neutral-200">
+                      <td className="py-1.5 pr-3 text-[var(--hp-text)]">
                         {entry.reason}
                       </td>
-                      <td className="py-1.5 pr-3 font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
+                      <td className="py-1.5 pr-3 font-mono text-[11px] text-[var(--hp-text-muted)]">
                         {`${entry.sourceType}:${entry.sourceId}`}
                       </td>
                       <td
@@ -184,7 +184,7 @@ export default async function SettingsPage() {
                       >
                         {entry.delta > 0 ? `+${entry.delta}` : `${entry.delta}`}
                       </td>
-                      <td className="py-1.5 text-neutral-500 dark:text-neutral-400">
+                      <td className="py-1.5 text-[var(--hp-text-muted)]">
                         {entry.createdAt.slice(0, 16).replace("T", " ")}
                       </td>
                     </tr>
@@ -200,19 +200,19 @@ export default async function SettingsPage() {
           initialIgnores={ignoredTopics}
         />
 
-        <div className="rounded border border-neutral-200 p-4 text-xs dark:border-neutral-800">
+        <div className="rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface)] p-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-semibold text-neutral-900 dark:text-neutral-100">
-                个人隐私权利与数据导出（V2-T06）
+              <h2 className="font-semibold text-[var(--hp-text)]">
+                个人隐私权利与数据导出
               </h2>
-              <p className="mt-0.5 text-neutral-500 dark:text-neutral-400">
+              <p className="mt-0.5 text-[var(--hp-text-muted)]">
                 可发起个人数据脱敏导出、访问、更正或合规删除请求。
               </p>
             </div>
             <Link
               href="/legal/privacy-requests"
-              className="rounded border border-neutral-300 px-3 py-1 font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+              className="hp-btn hp-btn-secondary hp-btn-sm"
             >
               前往隐私中心
             </Link>

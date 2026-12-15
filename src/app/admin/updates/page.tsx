@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminUpdatesClient } from "@/components/admin/AdminUpdatesClient";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { getIdentityDeps, isSessionReauthenticated } from "@/modules/identity";
@@ -19,20 +20,19 @@ export const metadata: Metadata = {
 export default async function AdminUpdatesPage() {
   const access = await getServerViewerAccess();
   if (access.state === "anonymous") {
-    redirect("/login");
+    redirect("/admin/login");
   }
   if (access.state === "unverified") {
     redirect("/verify-email");
   }
 
-  const db = getDb();
-  const [tabs, nodes] = await Promise.all([listActiveTabs(db), listActiveNodes(db)]);
-
   if (access.auth.user.role !== "admin") {
+    const db = getDb();
+    const [tabs, nodes] = await Promise.all([listActiveTabs(db), listActiveNodes(db)]);
     return (
       <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
-        <section className="rounded border border-red-200 bg-white p-5 text-xs text-red-700 dark:border-red-900 dark:bg-neutral-900 dark:text-red-300">
-          403 无权访问系统更新中心（仅授权 Admin 管理员可操作）。
+        <section className="rounded-lg border border-red-200 bg-[var(--hp-surface)] p-5 text-xs text-red-700 dark:border-red-900 dark:text-red-300">
+          403 无权访问系统更新中心（仅授权管理员可操作）。
         </section>
       </SiteShell>
     );
@@ -44,20 +44,20 @@ export default async function AdminUpdatesPage() {
   ]);
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
-      <section className="space-y-4 rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="flex flex-wrap items-start justify-between gap-2 border-b border-neutral-100 pb-3 dark:border-neutral-800">
+    <AdminShell viewer={access.auth.user} activePath="/admin/updates">
+      <section className="space-y-4 rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)] p-5">
+        <header className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--hp-border-soft)] pb-3">
           <div>
-            <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-              HelloPit 在线更新与维护中心（Update Center）
+            <h1 className="text-base font-semibold text-[var(--hp-text)]">
+              HelloPit 在线更新与维护中心
             </h1>
-            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-              Ed25519 签名清单验签 · SHA-256 制品校验 · 自动备份与 Expand-Contract 迁移 · 进程隔离原子切换与失败自动回滚。
+            <p className="mt-1 text-xs text-[var(--hp-text-muted)]">
+              Ed25519 签名清单验签 · SHA-256 制品校验 · 自动备份与两阶段迁移 · 进程隔离原子切换与失败自动回滚。
             </p>
           </div>
           <Link
             href="/admin"
-            className="rounded border border-neutral-300 px-3 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+            className="hp-btn hp-btn-secondary hp-btn-sm"
           >
             ← 返回管理后台总览
           </Link>
@@ -68,6 +68,6 @@ export default async function AdminUpdatesPage() {
           initialReauthenticated={reauthenticated}
         />
       </section>
-    </SiteShell>
+    </AdminShell>
   );
 }

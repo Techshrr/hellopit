@@ -3,20 +3,19 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { TradeIntentView } from "@/modules/marketplace";
+import {
+  formatDateTimeCn,
+  formatTradeIntentStatus,
+  formatTradeKind,
+} from "@/shared/copy/labels";
 
 const STATUS_BADGE: Record<string, string> = {
   Pending: "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200",
   Accepted: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200",
   Declined: "bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-200",
-  Withdrawn: "bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300",
-  Expired: "bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300",
-  ClosedByTopic: "bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300",
-};
-
-const KIND_LABELS: Record<string, string> = {
-  sell: "出售（求购意向）",
-  service: "服务（对接意向）",
-  buy: "求购（报价供货意向）",
+  Withdrawn: "bg-[var(--hp-surface-muted)] text-[var(--hp-text-muted)]",
+  Expired: "bg-[var(--hp-surface-muted)] text-[var(--hp-text-muted)]",
+  ClosedByTopic: "bg-[var(--hp-surface-muted)] text-[var(--hp-text-muted)]",
 };
 
 export interface TradeIntentsWorkspaceProps {
@@ -79,7 +78,7 @@ export function TradeIntentsWorkspace({
       }
       setConfirmDialog(null);
       setMessage(
-        `已接受意向并建立交易记录 ${data.transaction?.publicId ?? ""}（当前处于 InProgress）。`
+        `已接受意向并建立交易记录 ${data.transaction?.publicId ?? ""}（当前处于进行中）。`
       );
       await refreshList();
     } catch {
@@ -166,8 +165,8 @@ export function TradeIntentsWorkspace({
         ))}
       </div>
 
-      <div className="rounded border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-        平台定位声明：Trade Intent 仅表示交易意愿沟通，正式建单后进入轻量交易记录工具；HelloPit 不提供站内支付、资金托管、第三方担保或赔付服务。
+      <div className="rounded-md border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
+        平台定位声明：交易意向仅表示双方初步沟通意愿，接受建单后进入轻量交易记录工具；HelloPit 不提供站内支付、资金托管、第三方担保或赔付服务。
       </div>
 
       {message ? (
@@ -225,41 +224,45 @@ export function TradeIntentsWorkspace({
             return (
               <li
                 key={item.publicId}
-                className={`space-y-2 rounded border p-4 text-xs ${
+                className={`space-y-2 rounded-md border p-4 text-xs ${
                   isFocused
-                    ? "border-sky-500 bg-sky-50/40 dark:border-sky-600 dark:bg-sky-950/20"
-                    : "border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
+                    ? "border-[var(--hp-accent)] bg-[var(--hp-accent-soft)]"
+                    : "border-[var(--hp-border)] bg-[var(--hp-surface)]"
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[11px] text-neutral-500">
+                    <span className="font-mono text-[11px] text-[var(--hp-text-muted)]">
                       #{item.publicId}
                     </span>
                     <Link
                       href={`/t/${encodeURIComponent(item.topicPublicId)}`}
-                      className="font-semibold text-neutral-900 hover:underline dark:text-neutral-100"
+                      className="font-semibold text-[var(--hp-text)] hover:text-[var(--hp-accent)]"
                     >
                       {item.topicTitle}
                     </Link>
-                    <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
-                      {KIND_LABELS[item.tradeKind] ?? item.tradeKind}
+                    <span className="rounded bg-[var(--hp-surface-muted)] px-1.5 py-0.5 text-[11px] text-[var(--hp-text-muted)]">
+                      {formatTradeKind(item.tradeKind)}
                     </span>
                   </div>
                   <span
                     className={`rounded px-2 py-0.5 font-medium ${
-                      STATUS_BADGE[item.status] ?? "bg-neutral-100 text-neutral-700"
+                      STATUS_BADGE[item.status] ?? "bg-[var(--hp-surface-muted)] text-[var(--hp-text-muted)]"
                     }`}
                   >
-                    {item.status}
+                    {formatTradeIntentStatus(item.status)}
                   </span>
                 </div>
 
-                <div className="grid gap-1 text-neutral-600 dark:text-neutral-300 sm:grid-cols-2">
-                  <div>{`买方主体：${item.buyer.displayName}（${item.buyer.partyType}）`}</div>
-                  <div>{`卖方主体：${item.seller.displayName}（${item.seller.partyType}）`}</div>
-                  <div>{`发起时间：${item.createdAt.slice(0, 16).replace("T", " ")} UTC`}</div>
-                  <div>{`有效截止：${item.expiresAt.slice(0, 16).replace("T", " ")} UTC`}</div>
+                <div className="grid gap-1 text-[var(--hp-text-muted)] sm:grid-cols-2">
+                  <div>{`买方主体：${item.buyer.displayName}（${
+                    item.buyer.partyType === "merchant" ? "商家主体" : "个人会员"
+                  }）`}</div>
+                  <div>{`卖方主体：${item.seller.displayName}（${
+                    item.seller.partyType === "merchant" ? "商家主体" : "个人会员"
+                  }）`}</div>
+                  <div>{`发起时间：${formatDateTimeCn(item.createdAt)} UTC`}</div>
+                  <div>{`有效截止：${formatDateTimeCn(item.expiresAt)} UTC`}</div>
                 </div>
 
                 {item.note ? (

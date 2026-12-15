@@ -6,6 +6,7 @@ import type {
   MerchantMemberView,
   MerchantSummaryView,
 } from "@/modules/merchant";
+import { formatMerchantRole } from "@/shared/copy/labels";
 
 export interface MerchantManageClientProps {
   merchant: MerchantSummaryView;
@@ -62,8 +63,8 @@ export function MerchantManageClient({
       ) : null}
 
       {canEditProfile ? (
-        <section className="space-y-2 rounded border border-neutral-200 p-4 dark:border-neutral-800">
-          <h2 className="text-sm font-semibold">公开展示资料（Owner / Editor）</h2>
+        <section className="space-y-2 rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface)] p-4">
+          <h2 className="text-sm font-semibold text-[var(--hp-text)]">公开展示资料（所有者 / 资料编辑）</h2>
           <form
             onSubmit={async (e: FormEvent) => {
               e.preventDefault();
@@ -179,7 +180,7 @@ export function MerchantManageClient({
                   };
                   if (!res.ok || !data.ok) setError(data.error?.message ?? "退出失败");
                   else {
-                    setNotice("商家已主动退出认证（Withdrawn）");
+                    setNotice("商家已主动退出认证");
                     router.refresh();
                   }
                 } finally {
@@ -188,7 +189,7 @@ export function MerchantManageClient({
               }}
               className="rounded border border-red-300 px-3 py-1.5 text-red-700 disabled:opacity-50 dark:border-red-800 dark:text-red-300"
             >
-              主动退出商家资格（Withdrawn）
+              主动退出商家资格
             </button>
           </div>
           <input
@@ -235,8 +236,8 @@ export function MerchantManageClient({
       ) : null}
 
       {merchant.merchantType === "business" ? (
-        <section className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800">
-          <h2 className="text-sm font-semibold">企业团队成员与最小权限（Owner / Trade Manager / Editor）</h2>
+        <section className="space-y-3 rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface)] p-4">
+          <h2 className="text-sm font-semibold text-[var(--hp-text)]">企业团队成员与最小权限（所有者 / 交易管理员 / 资料编辑）</h2>
           {isOwner ? (
             <form
               onSubmit={async (e: FormEvent) => {
@@ -286,13 +287,13 @@ export function MerchantManageClient({
                 onChange={(e) => setInviteRole(e.target.value as "trade_manager" | "editor")}
                 className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
               >
-                <option value="trade_manager">Trade Manager（交易管理）</option>
-                <option value="editor">Editor（仅公开资料，零交易权）</option>
+                <option value="trade_manager">交易管理员（管理交易与意向）</option>
+                <option value="editor">资料编辑（仅公开资料，零交易权）</option>
               </select>
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded bg-neutral-900 px-3 py-1 font-medium text-white dark:bg-neutral-100 dark:text-neutral-900"
+                className="hp-btn hp-btn-primary hp-btn-sm"
               >
                 邀请成员
               </button>
@@ -303,10 +304,11 @@ export function MerchantManageClient({
             {members.map((m) => (
               <div
                 key={m.accountId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-100 px-2.5 py-1.5 dark:border-neutral-800"
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--hp-border-soft)] px-2.5 py-1.5"
               >
                 <span>
-                  @{m.username} ({m.accountPublicId}) · 角色：{m.role} · 状态：{m.status}
+                  @{m.username} ({m.accountPublicId}) · 角色：{formatMerchantRole(m.role)} · 状态：
+                  {m.status === "active" ? "有效" : m.status === "revoked" ? "已撤权" : m.status}
                 </span>
                 {isOwner && m.status === "active" && m.role !== "owner" ? (
                   <button

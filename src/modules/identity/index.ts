@@ -79,6 +79,7 @@ export {
   logoutSession,
   registerWithEmail,
   requestPasswordReset,
+  requestRegistrationEmailCode,
   resendVerificationEmail,
   resolveViewerAccess,
   revokeOtherSessions,

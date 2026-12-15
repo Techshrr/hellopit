@@ -120,22 +120,22 @@ export default async function NodePage({ params, searchParams }: NodePageProps) 
       activeNodeSlug={node.slug}
       viewer={viewer}
     >
-      <section className="rounded border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="border-b border-neutral-200 px-3 py-3 dark:border-neutral-800">
+      <section className="rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)]">
+        <header className="border-b border-[var(--hp-border-soft)] px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Link
                 href={`/?tab=${encodeURIComponent(node.tabSlug)}`}
-                className="text-xs text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
+                className="text-xs text-[var(--hp-text-muted)] transition-colors hover:text-[var(--hp-text)]"
               >
                 {node.tabName}
               </Link>
-              <span className="text-xs text-neutral-400">/</span>
-              <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+              <span className="text-xs text-[var(--hp-text-subtle)]">/</span>
+              <h1 className="text-base font-semibold text-[var(--hp-text)]">
                 {node.name}
               </h1>
               {node.isTradeEnabled ? (
-                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
                   {zhCN.taxonomy.tradeEnabledBadge}
                 </span>
               ) : null}
@@ -144,14 +144,14 @@ export default async function NodePage({ params, searchParams }: NodePageProps) 
               <TopicSortBar baseHref={baseHref} activeSort={sort} />
               <Link
                 href="/"
-                className="rounded border border-neutral-200 px-2 py-0.5 text-xs text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                className="hp-btn hp-btn-secondary hp-btn-sm"
               >
                 {zhCN.taxonomy.backHome}
               </Link>
             </div>
           </div>
           {node.description ? (
-            <p className="mt-1.5 text-xs text-neutral-600 dark:text-neutral-400">
+            <p className="mt-1.5 text-xs text-[var(--hp-text-muted)]">
               {node.description}
             </p>
           ) : null}
@@ -159,37 +159,37 @@ export default async function NodePage({ params, searchParams }: NodePageProps) 
             <form
               action={`/n/${encodeURIComponent(node.slug)}`}
               method="GET"
-              className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-neutral-100 pt-2 text-xs dark:border-neutral-800"
+              className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[var(--hp-border-soft)] pt-2.5 text-xs"
             >
               {sort !== "active" ? <input type="hidden" name="sort" value={sort} /> : null}
               <select
                 name="tradeKind"
                 defaultValue={tradeKind ?? ""}
                 aria-label="交易类型筛选"
-                className="h-7 rounded border border-neutral-300 bg-neutral-50 px-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+                className="hp-input h-8 px-2.5 text-xs"
               >
                 <option value="">全部交易类型</option>
                 <option value="sell">出售</option>
                 <option value="buy">求购</option>
                 <option value="service">服务</option>
-                <option value="deal">优惠</option>
+                <option value="deal">优惠情报</option>
               </select>
               <select
                 name="tradeStatus"
                 defaultValue={tradeStatus ?? ""}
                 aria-label="交易状态筛选"
-                className="h-7 rounded border border-neutral-300 bg-neutral-50 px-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+                className="hp-input h-8 px-2.5 text-xs"
               >
                 <option value="">全部状态</option>
-                <option value="Active">进行中 (Active)</option>
-                <option value="Completed">已成交 (Completed)</option>
-                <option value="Closed">已关闭 (Closed)</option>
-                <option value="Expired">已过期 (Expired)</option>
-                <option value="Disputed">争议冻结 (Disputed)</option>
+                <option value="Active">进行中</option>
+                <option value="Completed">已成交</option>
+                <option value="Closed">已关闭</option>
+                <option value="Expired">已过期</option>
+                <option value="Disputed">争议冻结</option>
               </select>
               <button
                 type="submit"
-                className="h-7 rounded bg-neutral-900 px-2.5 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-900"
+                className="hp-btn hp-btn-primary hp-btn-sm"
               >
                 筛选
               </button>

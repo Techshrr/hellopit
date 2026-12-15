@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ImageUploadZone, type UploadedImageInfo } from "@/components/media/ImageUploadZone";
 import type { PublicNode } from "@/modules/taxonomy";
+import { formatMerchantRole } from "@/shared/copy/labels";
+import { MarkdownContent } from "./MarkdownContent";
 import {
   CONTACT_VISIBILITIES,
   TRADE_CURRENCIES,
@@ -154,9 +156,9 @@ export function TopicComposer({
         <div>
           <label
             htmlFor="topic-node"
-            className="block text-xs font-medium text-neutral-700 dark:text-neutral-300"
+            className="block text-xs font-medium text-[var(--hp-text-secondary)]"
           >
-            所属 Node
+            所属版块节点
           </label>
           <select
             id="topic-node"
@@ -168,7 +170,7 @@ export function TopicComposer({
               const nextNode = nodes.find((n) => n.slug === nextSlug);
               setPublishAsTrade(Boolean(nextNode?.isTradeEnabled && viewerTrustLevel >= 3));
             }}
-            className="mt-1 h-9 w-full rounded border border-neutral-300 bg-white px-2 text-xs text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+            className="hp-input mt-1 h-9 px-2 text-xs"
           >
             {nodes.map((node) => (
               <option key={node.slug} value={node.slug}>
@@ -181,9 +183,9 @@ export function TopicComposer({
         <div>
           <label
             htmlFor="topic-title"
-            className="block text-xs font-medium text-neutral-700 dark:text-neutral-300"
+            className="block text-xs font-medium text-[var(--hp-text-secondary)]"
           >
-            Topic 标题（3–160 字符）
+            主题标题（3–160 字符）
           </label>
           <input
             id="topic-title"
@@ -193,17 +195,17 @@ export function TopicComposer({
             maxLength={160}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="简洁准确地概括主题问题或分享内容"
-            className="mt-1 h-9 w-full rounded border border-neutral-300 bg-white px-3 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+            placeholder="简洁准确地概括讨论问题或交易内容"
+            className="hp-input mt-1 h-9 px-3 text-sm"
           />
         </div>
       </div>
 
       {selectedNode?.isTradeEnabled ? (
-        <div className="space-y-3 rounded border border-amber-200 bg-amber-50/40 p-3 text-xs dark:border-amber-900/50 dark:bg-amber-950/20">
+        <div className="space-y-3 rounded-lg border border-amber-300/80 bg-amber-50/50 p-3.5 text-xs dark:border-amber-800/60 dark:bg-amber-950/30">
           {eligibleMerchants.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
-              <label className="font-medium text-neutral-700 dark:text-neutral-300">
+              <label className="font-medium text-[var(--hp-text-secondary)]">
                 发布身份：
               </label>
               <select
@@ -215,12 +217,12 @@ export function TopicComposer({
                     setPublishAsTrade(false);
                   }
                 }}
-                className="h-8 rounded border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+                className="hp-input h-8 w-auto px-2 text-xs"
               >
                 <option value="">个人社区账号（TL{viewerTrustLevel}）</option>
                 {eligibleMerchants.map((m) => (
                   <option key={m.publicId} value={m.publicId}>
-                    认证商家：{m.displayName}（{m.role}，豁免 TL0–TL2 门槛）
+                    认证商家：{m.displayName}（{formatMerchantRole(m.role)}，豁免 TL0–TL2 门槛）
                   </option>
                 ))}
               </select>
@@ -228,18 +230,18 @@ export function TopicComposer({
           ) : null}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="inline-flex items-center gap-2 font-medium text-neutral-800 dark:text-neutral-200">
+            <label className="inline-flex items-center gap-2 font-medium text-[var(--hp-text)]">
               <input
                 type="checkbox"
                 checked={publishAsTrade}
                 disabled={!canPublishTrade}
                 onChange={(e) => setPublishAsTrade(e.target.checked)}
               />
-              <span>作为 Trade Topic（交易主题）发布</span>
+              <span>作为交易主题发布</span>
             </label>
             {!canPublishTrade ? (
               <span className="text-[11px] text-amber-800 dark:text-amber-300">
-                当前为 TL{viewerTrustLevel}，需 TL3+ 或代表已核验（Verified）商家才可发布 Trade Topic
+                当前信任等级 TL{viewerTrustLevel}，需达到 TL3 或代表已认证商家才可发布交易主题
               </span>
             ) : null}
           </div>
@@ -325,8 +327,8 @@ export function TopicComposer({
                   }
                   className="mt-1 h-8 w-full rounded border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
                 >
-                  <option value="member">已激活登录 Member</option>
-                  <option value="tl1">仅 TL1 及以上 Member</option>
+                  <option value="member">所有已验证会员</option>
+                  <option value="tl1">仅 TL1 及以上会员</option>
                 </select>
               </div>
             </div>
@@ -335,33 +337,29 @@ export function TopicComposer({
       ) : null}
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between border-b border-neutral-200 pb-1.5 dark:border-neutral-800">
-          <div className="flex gap-2">
+        <div className="flex items-center justify-between border-b border-[var(--hp-border)] pb-2">
+          <div className="flex gap-1.5">
             <button
               type="button"
               onClick={() => setActiveTab("edit")}
-              className={`rounded px-2.5 py-1 text-xs font-medium ${
-                activeTab === "edit"
-                  ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                  : "text-neutral-600 dark:text-neutral-400"
+              className={`hp-btn hp-btn-sm ${
+                activeTab === "edit" ? "hp-btn-primary" : "hp-btn-ghost"
               }`}
             >
-              GFM Markdown 编辑
+              Markdown 编辑
             </button>
             <button
               type="button"
               onClick={() => void handleSwitchPreview()}
-              className={`rounded px-2.5 py-1 text-xs font-medium ${
-                activeTab === "preview"
-                  ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                  : "text-neutral-600 dark:text-neutral-400"
+              className={`hp-btn hp-btn-sm ${
+                activeTab === "preview" ? "hp-btn-primary" : "hp-btn-ghost"
               }`}
             >
-              安全渲染预览
+              渲染预览
             </button>
           </div>
           {uploadedAssetIds.length > 0 ? (
-            <span className="text-[11px] text-neutral-500">
+            <span className="text-[11px] text-[var(--hp-text-muted)]">
               已附带 {uploadedAssetIds.length} 张上传图片
             </span>
           ) : null}
@@ -374,14 +372,13 @@ export function TopicComposer({
             rows={12}
             value={bodyMarkdown}
             onChange={(e) => setBodyMarkdown(e.target.value)}
-            placeholder="支持 GFM 表格、代码块与安全图片粘贴上传，严禁原始 HTML"
-            className="w-full rounded border border-neutral-300 bg-white p-3 font-mono text-xs text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+            placeholder="支持 GFM 表格、语言标注代码块（如 ```ts）与安全图片粘贴上传，不支持原始 HTML"
+            className="hp-input p-3 font-mono text-xs"
           />
         ) : (
-          <div
-            className="hp-markdown min-h-[220px] rounded border border-neutral-200 bg-neutral-50 p-3 text-sm dark:border-neutral-800 dark:bg-neutral-900"
-            dangerouslySetInnerHTML={{ __html: previewHtml ?? "<p>正在加载预览...</p>" }}
-          />
+          <div className="min-h-[220px] rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface-subtle)] p-4 text-sm">
+            <MarkdownContent html={previewHtml ?? "<p>正在加载预览...</p>"} />
+          </div>
         )}
 
         <ImageUploadZone onUploaded={handleImageUploaded} />
@@ -391,9 +388,9 @@ export function TopicComposer({
         <button
           type="submit"
           disabled={submitting || nodes.length === 0}
-          className="rounded bg-neutral-900 px-5 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
+          className="hp-btn hp-btn-primary h-10 px-6 text-sm"
         >
-          {submitting ? "发布中..." : "发布 Topic"}
+          {submitting ? "发布中..." : "发布主题"}
         </button>
       </div>
     </form>
