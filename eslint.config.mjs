@@ -112,6 +112,31 @@ const appBoundaryRules = {
   },
 };
 
+const uiPrimitivesBoundaryRules = {
+  files: ["src/design-system/**/*.ts", "src/design-system/**/*.tsx", "src/components/ui/**/*.ts", "src/components/ui/**/*.tsx"],
+  rules: {
+    "no-restricted-imports": [
+      "error",
+      {
+        patterns: [
+          {
+            group: ["@/modules/*", "@/modules/**", "**/modules/*"],
+            message: "Design System 与 UI 基础原语层严禁依赖具体业务模块，请保持领域无关并由业务组件层组合使用。",
+          },
+          {
+            group: ["@/shared/db/*", "@/shared/db/**"],
+            message: "UI 基础原语层严禁直接访问数据库基础设施。",
+          },
+          {
+            group: ["@/components/business/*", "@/components/business/**"],
+            message: "UI 基础原语层严禁反向导入业务组件层。",
+          },
+        ],
+      },
+    ],
+  },
+};
+
 const eslintConfig = [
   {
     ignores: [
@@ -127,6 +152,7 @@ const eslintConfig = [
   ...nextTs,
   ...createModuleBoundaryRules(),
   appBoundaryRules,
+  uiPrimitivesBoundaryRules,
 ];
 
 export default eslintConfig;

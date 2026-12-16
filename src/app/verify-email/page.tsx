@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { VerifyEmailPanel } from "@/components/auth/VerifyEmailPanel";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -33,17 +34,15 @@ export default async function VerifyEmailPage({
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} viewer={publicViewer}>
-      <section className="mx-auto max-w-md rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="mb-4 border-b border-neutral-100 pb-3 dark:border-neutral-800">
-          <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-            {zhCN.auth.verifyTitle}
-          </h1>
-          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-            {zhCN.auth.verifyDesc}
-          </p>
-        </header>
-        <VerifyEmailPanel token={token} viewerState={access.state} />
-      </section>
+      <Card variant="elevated" className="mx-auto max-w-md">
+        <CardHeader className="border-b border-[var(--hp-divider)] pb-3">
+          <CardTitle as="h1" className="text-base">{zhCN.auth.verifyTitle}</CardTitle>
+          <CardDescription>{zhCN.auth.verifyDesc}</CardDescription>
+        </CardHeader>
+        <CardContent className="pt-4">
+          <VerifyEmailPanel token={token} viewerState={access.state} />
+        </CardContent>
+      </Card>
     </SiteShell>
   );
 }

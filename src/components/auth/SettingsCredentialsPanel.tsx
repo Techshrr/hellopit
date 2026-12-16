@@ -1,6 +1,18 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import {
+  Alert,
+  Badge,
+  Button,
+  buttonVariants,
+  Card,
+  ConfirmDialog,
+  GitHubBrandIcon,
+  Input,
+  toast,
+} from "@/components/ui";
+import { cn } from "@/design-system";
 import type { AccountCredentialsSummary } from "@/modules/identity";
 
 export function SettingsCredentialsPanel({
@@ -14,6 +26,7 @@ export function SettingsCredentialsPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmUnbind, setConfirmUnbind] = useState<"password" | "github" | null>(null);
 
   async function refreshSummary() {
     const res = await fetch("/api/v1/auth/credentials");
@@ -40,7 +53,9 @@ export function SettingsCredentialsPanel({
         return;
       }
       setCurrentPassword("");
-      setNotice("已完成身份重验证（5 分钟内有效）");
+      const msg = "已完成身份重验证（5 分钟内有效）";
+      setNotice(msg);
+      toast.success(msg);
       await refreshSummary();
     } finally {
       setBusy(false);
@@ -65,42 +80,32 @@ export function SettingsCredentialsPanel({
       }
       setNewPassword("");
       setNotice("登录密码已更新");
+      toast.success("登录密码已更新");
       await refreshSummary();
     } finally {
       setBusy(false);
     }
   }
 
-  async function handleUnbindPassword() {
+  async function executeUnbind(target: "password" | "github") {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch("/api/v1/auth/credentials/password", { method: "DELETE" });
+      const endpoint =
+        target === "password" ? "/api/v1/auth/credentials/password" : "/api/v1/auth/credentials/github";
+      const res = await fetch(endpoint, { method: "DELETE" });
       const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
       if (!res.ok) {
-        setError(data.error?.message ?? "解绑密码失败");
+        const msg = data.error?.message ?? (target === "password" ? "解绑密码失败" : "解绑 GitHub 失败");
+        setError(msg);
+        toast.error(msg);
         return;
       }
-      setNotice("已移除密码登录凭据");
-      await refreshSummary();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleUnbindGitHub() {
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const res = await fetch("/api/v1/auth/credentials/github", { method: "DELETE" });
-      const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-      if (!res.ok) {
-        setError(data.error?.message ?? "解绑 GitHub 失败");
-        return;
-      }
-      setNotice("已解绑 GitHub 登录凭据");
+      const msg = target === "password" ? "已移除密码登录凭据" : "已解绑 GitHub 登录凭据";
+      setNotice(msg);
+      toast.success(msg);
+      setConfirmUnbind(null);
       await refreshSummary();
     } finally {
       setBusy(false);
@@ -108,134 +113,141 @@ export function SettingsCredentialsPanel({
   }
 
   return (
-    <div className="space-y-4 border-t border-neutral-100 pt-4 dark:border-neutral-800">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+    <div className="space-y-4 border-t border-[var(--hp-divider)] pt-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-xs font-semibold tracking-wide text-[var(--hp-text-secondary)]">
           双轨登录凭据与安全绑定
         </h2>
-        <span
-          className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-            summary.reauthenticated
-              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200"
-              : "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400"
-          }`}
-        >
+        <Badge variant={summary.reauthenticated ? "success" : "neutral"}>
           {summary.reauthenticated ? "近期已重验证" : "操作前需重验证"}
-        </span>
+        </Badge>
       </div>
 
       {error ? (
-        <div role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <Alert variant="error" className="text-xs">
           {error}
-        </div>
+        </Alert>
       ) : null}
       {notice ? (
-        <div role="status" className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+        <Alert variant="success" className="text-xs">
           {notice}
-        </div>
+        </Alert>
       ) : null}
 
       {!summary.reauthenticated ? (
-        <div className="rounded border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-800/50">
-          <p className="mb-2 text-xs text-neutral-600 dark:text-neutral-300">
+        <Card variant="sunken" className="p-3.5 text-xs">
+          <p className="mb-2.5 text-[var(--hp-text-secondary)]">
             修改、绑定或解绑登录方式前，请先重新验证身份：
           </p>
           <div className="flex flex-wrap items-center gap-2">
             {summary.hasPassword ? (
               <form onSubmit={handleReauth} className="flex flex-1 items-center gap-2">
-                <input
+                <Input
                   type="password"
+                  size="sm"
                   required
                   placeholder="输入当前密码完成重验证"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="h-8 flex-1 rounded border border-neutral-300 bg-white px-2.5 text-xs dark:border-neutral-700 dark:bg-neutral-900"
+                  className="flex-1"
                 />
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="h-8 rounded bg-neutral-900 px-3 text-xs font-medium text-white dark:bg-neutral-100 dark:text-neutral-900"
-                >
+                <Button type="submit" size="sm" loading={busy}>
                   验证密码
-                </button>
+                </Button>
               </form>
             ) : null}
             {summary.github?.connected ? (
               <a
                 href="/api/v1/auth/github/start?intent=reauth"
-                className="inline-flex h-8 items-center rounded border border-neutral-300 bg-white px-3 text-xs text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
               >
-                GitHub 重验证
+                <GitHubBrandIcon size={14} />
+                <span>GitHub 重验证</span>
               </a>
             ) : null}
           </div>
-        </div>
+        </Card>
       ) : null}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="rounded border border-neutral-200 p-3 text-xs dark:border-neutral-800">
-          <div className="flex items-center justify-between font-medium">
-            <span>GitHub OAuth</span>
-            <span className="text-neutral-500">
+        <Card className="p-3.5 text-xs space-y-2.5">
+          <div className="flex items-center justify-between font-medium text-[var(--hp-text-primary)]">
+            <span className="inline-flex items-center gap-1.5">
+              <GitHubBrandIcon size={14} />
+              <span>GitHub OAuth</span>
+            </span>
+            <span className="text-[var(--hp-text-muted)]">
               {summary.github?.connected ? `@${summary.github.login ?? "已绑定"}` : "未绑定"}
             </span>
           </div>
-          <div className="mt-2">
+          <div>
             {summary.github?.connected ? (
-              <button
+              <Button
                 type="button"
+                variant="destructive"
+                size="xs"
                 disabled={busy}
-                onClick={handleUnbindGitHub}
-                className="rounded border border-red-200 px-2.5 py-1 text-[11px] text-red-700 hover:bg-red-50 dark:border-red-900/50 dark:text-red-300"
+                onClick={() => setConfirmUnbind("github")}
               >
                 解绑 GitHub
-              </button>
+              </Button>
             ) : (
               <a
                 href="/api/v1/auth/github/start?intent=bind"
-                className="inline-block rounded border border-neutral-300 px-2.5 py-1 text-[11px] text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200"
+                className={cn(buttonVariants({ variant: "outline", size: "xs" }))}
               >
                 绑定 GitHub 账号
               </a>
             )}
           </div>
-        </div>
+        </Card>
 
-        <div className="rounded border border-neutral-200 p-3 text-xs dark:border-neutral-800">
-          <div className="flex items-center justify-between font-medium">
+        <Card className="p-3.5 text-xs space-y-2.5">
+          <div className="flex items-center justify-between font-medium text-[var(--hp-text-primary)]">
             <span>密码登录</span>
-            <span className="text-neutral-500">{summary.hasPassword ? "已设置" : "未设置"}</span>
+            <span className="text-[var(--hp-text-muted)]">
+              {summary.hasPassword ? "已设置" : "未设置"}
+            </span>
           </div>
-          <form onSubmit={handleSetPassword} className="mt-2 flex items-center gap-1.5">
-            <input
+          <form onSubmit={handleSetPassword} className="flex items-center gap-1.5">
+            <Input
               type="password"
+              size="sm"
               required
               minLength={8}
               placeholder={summary.hasPassword ? "新密码（至少 8 位）" : "设置初始密码"}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="h-7 min-w-0 flex-1 rounded border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-900"
+              className="h-7 min-w-0 flex-1 text-xs"
             />
-            <button
-              type="submit"
-              disabled={busy}
-              className="h-7 shrink-0 rounded bg-neutral-900 px-2.5 text-[11px] text-white dark:bg-neutral-100 dark:text-neutral-900"
-            >
+            <Button type="submit" size="xs" disabled={busy}>
               {summary.hasPassword ? "更新" : "设置"}
-            </button>
+            </Button>
             {summary.hasPassword ? (
-              <button
+              <Button
                 type="button"
+                variant="destructive"
+                size="xs"
                 disabled={busy}
-                onClick={handleUnbindPassword}
-                className="h-7 shrink-0 rounded border border-red-200 px-2 text-[11px] text-red-700 dark:border-red-900/50 dark:text-red-300"
+                onClick={() => setConfirmUnbind("password")}
               >
                 移除
-              </button>
+              </Button>
             ) : null}
           </form>
-        </div>
+        </Card>
       </div>
+
+      <ConfirmDialog
+        open={confirmUnbind !== null}
+        onOpenChange={(next) => !next && setConfirmUnbind(null)}
+        title={confirmUnbind === "github" ? "确认解绑 GitHub 账号" : "确认移除密码登录凭据"}
+        description="解绑前请确保您至少保留另外一种有效登录方式，否则可能无法继续登录该账号。"
+        confirmText="确认解绑"
+        destructive
+        loading={busy}
+        onConfirm={() => (confirmUnbind ? executeUnbind(confirmUnbind) : undefined)}
+      />
     </div>
   );
 }

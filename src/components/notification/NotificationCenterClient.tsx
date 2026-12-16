@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { CheckCheck } from "lucide-react";
+import { Badge, Button, EmptyState, List, ListItem, toast } from "@/components/ui";
+import { cn } from "@/design-system";
 import type { PublicNotificationItem } from "@/modules/notification";
+import { formatDateTimeCn } from "@/shared/copy/labels";
 
 const TYPE_LABELS: Record<string, string> = {
   reply: "主题回复",
@@ -41,6 +45,7 @@ export function NotificationCenterClient({
           prev.map((item) => (item.readAt ? item : { ...item, readAt: nowIso }))
         );
         setUnreadCount(0);
+        toast.success("全部通知已标为已读");
       }
     } finally {
       setBusy(false);
@@ -71,48 +76,47 @@ export function NotificationCenterClient({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3 dark:border-neutral-800">
-        <div className="flex items-center gap-2 text-xs">
-          <button
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hp-divider)] pb-3">
+        <div className="flex items-center gap-1.5 text-xs">
+          <Button
             type="button"
+            variant={!filterUnreadOnly ? "primary" : "ghost"}
+            size="sm"
             onClick={() => setFilterUnreadOnly(false)}
-            className={`rounded px-2.5 py-1 font-medium ${
-              !filterUnreadOnly
-                ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
-            }`}
           >
             {`全部通知（${items.length}）`}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant={filterUnreadOnly ? "primary" : "ghost"}
+            size="sm"
             onClick={() => setFilterUnreadOnly(true)}
-            className={`rounded px-2.5 py-1 font-medium ${
-              filterUnreadOnly
-                ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
-            }`}
           >
             {`仅看未读（${unreadCount}）`}
-          </button>
+          </Button>
         </div>
 
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={() => void markAllRead()}
-          disabled={busy || unreadCount === 0}
-          className="rounded border border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+          loading={busy}
+          disabled={unreadCount === 0}
         >
-          全部标为已读
-        </button>
+          <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>全部标为已读</span>
+        </Button>
       </div>
 
       {displayed.length === 0 ? (
-        <p className="py-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
-          暂无匹配的站内通知。
-        </p>
+        <EmptyState
+          compact
+          title="暂无站内通知"
+          description={filterUnreadOnly ? "当前没有未读通知。" : "暂无匹配的站内通知记录。"}
+        />
       ) : (
-        <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
+        <List className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)]">
           {displayed.map((item) => {
             const targetHref = item.topicPublicId
               ? item.floor
@@ -121,59 +125,53 @@ export function NotificationCenterClient({
               : "/";
 
             return (
-              <li
+              <ListItem
                 key={item.publicId}
-                className={`flex items-start justify-between gap-3 py-3 text-xs ${
-                  item.readAt ? "opacity-75" : ""
-                }`}
+                className={cn("flex items-start justify-between gap-3 text-xs", item.readAt && "opacity-75")}
               >
                 <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--hp-text-muted)]">
                     {!item.readAt ? (
-                      <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--hp-error-fg)]" aria-hidden="true" />
                     ) : null}
-                    <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
-                      {TYPE_LABELS[item.type] ?? item.type}
-                    </span>
-                    <span className="font-medium text-neutral-700 dark:text-neutral-300">
+                    <Badge variant="neutral">{TYPE_LABELS[item.type] ?? item.type}</Badge>
+                    <span className="font-medium text-[var(--hp-text-secondary)]">
                       {item.actorDisplayName}
                     </span>
                     {item.aggregateCount > 1 ? (
-                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                        {`聚合 ×${item.aggregateCount}`}
-                      </span>
+                      <Badge variant="success">{`聚合 ×${item.aggregateCount}`}</Badge>
                     ) : null}
-                    <time dateTime={item.updatedAt}>
-                      {item.updatedAt.slice(0, 16).replace("T", " ")}
+                    <time dateTime={item.updatedAt} className="tabular-nums">
+                      {formatDateTimeCn(item.updatedAt)}
                     </time>
                   </div>
 
                   <Link
                     href={targetHref}
-                    className="block text-sm font-medium text-neutral-900 hover:underline dark:text-neutral-100"
+                    className="block text-sm font-medium text-[var(--hp-text-primary)] hover:text-[var(--hp-accent)] no-underline"
                   >
                     {item.title}
                   </Link>
                   {item.excerpt ? (
-                    <p className="text-xs text-neutral-600 dark:text-neutral-400">
-                      {item.excerpt}
-                    </p>
+                    <p className="text-xs text-[var(--hp-text-secondary)]">{item.excerpt}</p>
                   ) : null}
                 </div>
 
                 {!item.readAt ? (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="xs"
                     onClick={() => void markSingleRead(item.publicId)}
-                    className="shrink-0 text-[11px] text-neutral-500 underline hover:text-neutral-800 dark:text-neutral-400"
+                    className="shrink-0"
                   >
                     标为已读
-                  </button>
+                  </Button>
                 ) : null}
-              </li>
+              </ListItem>
             );
           })}
-        </ul>
+        </List>
       )}
     </div>
   );

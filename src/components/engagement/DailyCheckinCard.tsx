@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { CalendarCheck } from "lucide-react";
+import { Button, toast } from "@/components/ui";
 
 interface CheckinResponse {
   checkedIn?: boolean;
@@ -35,7 +37,9 @@ export function DailyCheckinCard() {
       if (data.alreadyCheckedIn) {
         setStatusText("今日已签到");
       } else if (typeof data.creditAwarded === "number" && data.creditAwarded > 0) {
-        setStatusText(`签到成功，获得 +${data.creditAwarded} 积分`);
+        const msg = `签到成功，获得 +${data.creditAwarded} 积分`;
+        setStatusText(msg);
+        toast.success(msg);
       } else {
         setStatusText("今日已签到");
       }
@@ -49,14 +53,17 @@ export function DailyCheckinCard() {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
+          loading={loading}
+          disabled={checkedIn}
           onClick={() => void handleCheckin()}
-          disabled={loading || checkedIn}
-          className="hp-btn hp-btn-secondary hp-btn-sm disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loading ? "签到中…" : checkedIn ? "今日已签到" : "每日签到"}
-        </button>
+          <CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{loading ? "签到中…" : checkedIn ? "今日已签到" : "每日签到"}</span>
+        </Button>
         <Link
           href="/settings#credit-ledger"
           className="text-[11px] text-[var(--hp-text-muted)] transition-colors hover:text-[var(--hp-accent)]"
@@ -65,11 +72,9 @@ export function DailyCheckinCard() {
         </Link>
       </div>
       {statusText ? (
-        <p className="text-[11px] text-emerald-700 dark:text-emerald-400">{statusText}</p>
+        <p className="text-[11px] text-[var(--hp-success-fg)]">{statusText}</p>
       ) : null}
-      {error ? (
-        <p className="text-[11px] text-red-600 dark:text-red-400">{error}</p>
-      ) : null}
+      {error ? <p className="text-[11px] text-[var(--hp-error-fg)]">{error}</p> : null}
     </div>
   );
 }

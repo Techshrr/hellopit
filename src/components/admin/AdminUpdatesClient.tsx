@@ -2,6 +2,24 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { StatisticsPanel, StatusIndicator } from "@/components/business";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Checkbox,
+  ConfirmDialog,
+  EmptyState,
+  FormField,
+  Input,
+  NativeSelect,
+  toast,
+} from "@/components/ui";
 import type { UpdateOverview, UpdatePreflightReport } from "@/modules/updater";
 import { formatDateTimeCn, formatUpdateRunStatus } from "@/shared/copy/labels";
 
@@ -10,12 +28,28 @@ interface AdminUpdatesClientProps {
   initialReauthenticated: boolean;
 }
 
-const STATUS_BADGE: Record<string, string> = {
-  succeeded: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200",
-  rolled_back: "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200",
-  failed: "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300",
-  queued: "bg-sky-100 text-sky-800 dark:bg-sky-950/50 dark:text-sky-200",
-};
+function getRunStatusTone(status: string): "success" | "warning" | "error" | "info" | "neutral" {
+  switch (status) {
+    case "succeeded":
+      return "success";
+    case "rolled_back":
+    case "rolling_back":
+    case "maintenance":
+      return "warning";
+    case "failed":
+      return "error";
+    case "queued":
+    case "backing_up":
+    case "downloading":
+    case "verifying":
+    case "switching":
+    case "migrating":
+    case "health_checking":
+      return "info";
+    default:
+      return "neutral";
+  }
+}
 
 export function AdminUpdatesClient({
   initialOverview,
@@ -36,6 +70,7 @@ export function AdminUpdatesClient({
   );
   const [confirmPreview, setConfirmPreview] = useState(false);
   const [applyReason, setApplyReason] = useState("");
+  const [applyConfirmOpen, setApplyConfirmOpen] = useState(false);
   const [preflight, setPreflight] = useState<UpdatePreflightReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -54,53 +89,79 @@ export function AdminUpdatesClient({
     }
   }
 
+  async function executeApplyUpdate() {
+    if (!overview.latestManifest) return;
+    clearFeedback();
+    setBusy(true);
+    try {
+      const res = await fetch("/api/v1/admin/updates/apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetVersion: overview.latestManifest.version,
+          reason: applyReason,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        run?: { publicId: string };
+        overview?: UpdateOverview;
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.run) {
+        const msg = json.error?.message ?? "触发在线升级失败";
+        setError(msg);
+        toast.error(msg);
+        return;
+      }
+      if (json.overview) setOverview(json.overview);
+      setApplyReason("");
+      setApplyConfirmOpen(false);
+      const msg = `在线升级任务 #${json.run.publicId} 已进入隔离 Updater 执行队列。`;
+      setNotice(msg);
+      toast.success("已提交在线升级任务");
+      await refreshOverview();
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-5 text-xs">
       {error ? (
-        <div
-          role="alert"
-          className="rounded border border-red-200 bg-red-50 px-3 py-2 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
-        >
+        <Alert variant="error" className="text-xs">
           {error}
-        </div>
+        </Alert>
       ) : null}
       {notice ? (
-        <div
-          role="status"
-          className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
-        >
+        <Alert variant="success" className="text-xs">
           {notice}
-        </div>
+        </Alert>
       ) : null}
 
       {overview.maintenanceState.enabled ? (
-        <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-          <strong>受控维护模式生效中：</strong>
-          {overview.maintenanceState.reason || "系统更新执行中"}（任务 #{overview.maintenanceState.runPublicId ?? "-"}）
-        </div>
+        <Alert variant="warning" title="受控维护模式生效中" className="text-xs">
+          {overview.maintenanceState.reason || "系统更新执行中"}（任务 #
+          {overview.maintenanceState.runPublicId ?? "-"}）
+        </Alert>
       ) : null}
 
       {/* 高敏密码重验证卡片 */}
-      <section className="space-y-2 rounded border border-neutral-200 bg-neutral-50/70 p-3 dark:border-neutral-800 dark:bg-neutral-950/40">
+      <Card variant="sunken" className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+            <h2 className="text-sm font-semibold text-[var(--hp-text-primary)]">
               高敏管理员身份重验证（升级触发与预览通道切换必需）
             </h2>
-            <p className="text-[11px] text-neutral-500">
+            <p className="mt-0.5 text-[11px] text-[var(--hp-text-muted)]">
               在线升级由与 Web 完全隔离的独立特权 Updater 执行进程受理，Web 进程严禁直接调用 Shell 或 Docker。
             </p>
           </div>
-          <span
-            className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-              reauthenticated
-                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
-                : "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
-            }`}
-          >
+          <Badge variant={reauthenticated ? "success" : "warning"}>
             {reauthenticated ? "已重验证（当前会话可触发升级）" : "未重验证"}
-          </span>
+          </Badge>
         </div>
+
         {!reauthenticated ? (
           <form
             onSubmit={async (e) => {
@@ -123,94 +184,90 @@ export function AdminUpdatesClient({
                 setReauthenticated(true);
                 setReauthPassword("");
                 setNotice("管理员身份重验证成功，当前会话已具备发起在线更新权限。");
+                toast.success("重验证成功");
               } finally {
                 setBusy(false);
               }
             }}
             className="flex flex-wrap gap-2"
           >
-            <input
+            <Input
               type="password"
+              size="sm"
               required
               placeholder="输入当前管理员登录密码"
               value={reauthPassword}
               onChange={(e) => setReauthPassword(e.target.value)}
-              className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-900"
+              className="w-64"
             />
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
-            >
+            <Button type="submit" size="sm" loading={busy}>
               确认重验证
-            </button>
+            </Button>
           </form>
         ) : null}
-      </section>
+      </Card>
 
       {/* 版本总览与手动检测 */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded border border-neutral-200 p-3 dark:border-neutral-800">
-          <div className="text-[11px] text-neutral-500">当前安装版本</div>
-          <div className="mt-1 font-mono text-base font-bold text-neutral-900 dark:text-neutral-100">
-            {overview.currentVersion}
-          </div>
-        </div>
-        <div className="rounded border border-neutral-200 p-3 dark:border-neutral-800">
-          <div className="text-[11px] text-neutral-500">最新检测到版本</div>
-          <div className="mt-1 font-mono text-base font-bold text-neutral-900 dark:text-neutral-100">
-            {overview.latestManifest?.version ?? "未检测到"}
-          </div>
-          {overview.hasUpdateAvailable ? (
-            <span className="mt-1 inline-block rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
-              发现可用更新
-            </span>
-          ) : null}
-        </div>
-        <div className="rounded border border-neutral-200 p-3 dark:border-neutral-800">
-          <div className="text-[11px] text-neutral-500">更新通道 / 自动检测</div>
-          <div className="mt-1 font-medium">
-            {overview.settings.channel} ·{" "}
-            {overview.settings.autoCheckEnabled
-              ? `每 ${overview.settings.checkIntervalHours} 小时自动检测`
-              : "已关闭自动检测"}
-          </div>
-          <div className="mt-0.5 text-[11px] text-neutral-500">
-            上次检测：
-            {overview.settings.lastCheckedAt
-              ? `${overview.settings.lastCheckedAt.slice(0, 16).replace("T", " ")} UTC（${overview.settings.lastCheckStatus}）`
-              : "从未检测"}
-          </div>
-        </div>
-        <div className="rounded border border-neutral-200 p-3 dark:border-neutral-800">
-          <div className="text-[11px] text-neutral-500">最近一次更新备份</div>
-          <div className="mt-1 break-all font-mono text-[11px]">
-            {overview.lastSuccessfulBackup
-              ? overview.lastSuccessfulBackup.backupPath
-              : "暂无在线更新备份记录"}
-          </div>
-          {overview.lastSuccessfulBackup ? (
-            <div className="mt-0.5 text-[10px] text-neutral-500">
-              {overview.lastSuccessfulBackup.at.slice(0, 16).replace("T", " ")} UTC
-            </div>
-          ) : null}
-        </div>
-      </section>
+      <StatisticsPanel
+        items={[
+          {
+            label: "当前安装版本",
+            value: <span className="font-mono">{overview.currentVersion}</span>,
+          },
+          {
+            label: "最新检测到版本",
+            value: (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono">{overview.latestManifest?.version ?? "未检测到"}</span>
+                {overview.hasUpdateAvailable ? <Badge variant="success">发现可用更新</Badge> : null}
+              </div>
+            ),
+          },
+          {
+            label: "更新通道 / 自动检测",
+            value: (
+              <span className="text-sm font-medium">
+                {overview.settings.channel} ·{" "}
+                {overview.settings.autoCheckEnabled
+                  ? `每 ${overview.settings.checkIntervalHours} 小时自动检测`
+                  : "已关闭自动检测"}
+              </span>
+            ),
+            hint: `上次检测：${
+              overview.settings.lastCheckedAt
+                ? `${formatDateTimeCn(overview.settings.lastCheckedAt)} UTC（${overview.settings.lastCheckStatus}）`
+                : "从未检测"
+            }`,
+          },
+          {
+            label: "最近一次更新备份",
+            value: (
+              <span className="block break-all font-mono text-xs font-medium">
+                {overview.lastSuccessfulBackup
+                  ? overview.lastSuccessfulBackup.backupPath
+                  : "暂无在线更新备份记录"}
+              </span>
+            ),
+            hint: overview.lastSuccessfulBackup
+              ? `${formatDateTimeCn(overview.lastSuccessfulBackup.at)} UTC`
+              : undefined,
+          },
+        ]}
+      />
 
       {/* 手动检查更新与通道设置 */}
-      <section className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <Card>
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-              更新源检测与通道设置（Pull 模式 · 零业务数据上报）
-            </h2>
-            <p className="text-[11px] text-neutral-500">
+            <CardTitle>更新源检测与通道设置（Pull 模式 · 零业务数据上报）</CardTitle>
+            <CardDescription>
               更新检测默认每 12 小时执行一次，遇到远端不可达将指数退避重试，绝不影响社区正常访问。
-            </p>
+            </CardDescription>
           </div>
-          <button
+          <Button
             type="button"
-            disabled={busy}
+            size="sm"
+            loading={busy}
             onClick={async () => {
               clearFeedback();
               setBusy(true);
@@ -228,126 +285,132 @@ export function AdminUpdatesClient({
                 if (json.overview) setOverview(json.overview);
                 if (!res.ok) {
                   const errMsg =
-                    typeof json.error === "string"
-                      ? json.error
-                      : json.error?.message;
+                    typeof json.error === "string" ? json.error : json.error?.message;
                   setError(errMsg ?? "手动检查更新失败");
                   return;
                 }
                 if (json.status === "error") {
-                  setError(`检查更新异常：${typeof json.error === "string" ? json.error : "远端不可达或验签失败"}`);
+                  setError(
+                    `检查更新异常：${
+                      typeof json.error === "string" ? json.error : "远端不可达或验签失败"
+                    }`
+                  );
                   return;
                 }
-                setNotice(`更新检查完成，状态：${json.status}`);
+                const msg = `更新检查完成，状态：${json.status}`;
+                setNotice(msg);
+                toast.success(msg);
                 router.refresh();
               } finally {
                 setBusy(false);
               }
             }}
-            className="rounded bg-neutral-900 px-3 py-1.5 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
           >
             立即检查更新
-          </button>
-        </div>
+          </Button>
+        </CardHeader>
 
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            clearFeedback();
-            setBusy(true);
-            try {
-              const res = await fetch("/api/v1/admin/updates/settings", {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  channel: channelInput,
-                  autoCheckEnabled: autoCheckInput,
-                  manifestUrl: manifestUrlInput,
-                  confirmPreviewChannel: channelInput === "preview" ? confirmPreview : undefined,
-                }),
-              });
-              const json = (await res.json().catch(() => ({}))) as {
-                overview?: UpdateOverview;
-                error?: { message?: string };
-              };
-              if (!res.ok || !json.overview) {
-                setError(json.error?.message ?? "保存更新通道配置失败");
-                return;
+        <CardContent className="space-y-3">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              clearFeedback();
+              setBusy(true);
+              try {
+                const res = await fetch("/api/v1/admin/updates/settings", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    channel: channelInput,
+                    autoCheckEnabled: autoCheckInput,
+                    manifestUrl: manifestUrlInput,
+                    confirmPreviewChannel:
+                      channelInput === "preview" ? confirmPreview : undefined,
+                  }),
+                });
+                const json = (await res.json().catch(() => ({}))) as {
+                  overview?: UpdateOverview;
+                  error?: { message?: string };
+                };
+                if (!res.ok || !json.overview) {
+                  setError(json.error?.message ?? "保存更新通道配置失败");
+                  return;
+                }
+                setOverview(json.overview);
+                setNotice("更新通道与检查策略已保存并写入审计日志。");
+                toast.success("更新通道配置已保存");
+                router.refresh();
+              } finally {
+                setBusy(false);
               }
-              setOverview(json.overview);
-              setNotice("更新通道与检查策略已保存并写入审计日志。");
-              router.refresh();
-            } finally {
-              setBusy(false);
-            }
-          }}
-          className="grid grid-cols-1 gap-2 border-t border-neutral-100 pt-3 sm:grid-cols-2 dark:border-neutral-800"
-        >
-          <label className="block">
-            <span className="font-medium">官方更新清单地址（仅支持公网 HTTPS）</span>
-            <input
-              type="url"
-              placeholder="https://releases.hellopit.invalid/manifest.json"
-              value={manifestUrlInput}
-              onChange={(e) => setManifestUrlInput(e.target.value)}
-              className="mt-1 w-full rounded border border-neutral-300 px-2.5 py-1 font-mono dark:border-neutral-700 dark:bg-neutral-800"
-            />
-          </label>
-          <label className="block">
-            <span className="font-medium">更新通道（Preview 测试通道默认关闭）</span>
-            <select
-              value={channelInput}
-              onChange={(e) => setChannelInput(e.target.value as "stable" | "preview")}
-              className="mt-1 w-full rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-            >
-              <option value="stable">Stable 稳定通道（推荐）</option>
-              <option value="preview">Preview 测试通道（须显式确认）</option>
-            </select>
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={autoCheckInput}
-              onChange={(e) => setAutoCheckInput(e.target.checked)}
-            />
-            启用每 12 小时自动后台 Pull 检测
-          </label>
-          {channelInput === "preview" ? (
-            <label className="flex items-center gap-2 text-amber-800 dark:text-amber-300">
-              <input
-                type="checkbox"
-                checked={confirmPreview}
-                onChange={(e) => setConfirmPreview(e.target.checked)}
-              />
-              我已了解并同意启用 Preview 测试通道（高敏操作需密码重验证）
-            </label>
-          ) : null}
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded border border-neutral-300 px-3 py-1.5 font-medium hover:bg-neutral-50 sm:col-span-2 dark:border-neutral-700 dark:hover:bg-neutral-800"
+            }}
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2"
           >
-            保存更新通道配置
-          </button>
-        </form>
+            <FormField label="官方更新清单地址（仅支持公网 HTTPS）">
+              <Input
+                type="url"
+                size="sm"
+                placeholder="https://releases.hellopit.invalid/manifest.json"
+                value={manifestUrlInput}
+                onChange={(e) => setManifestUrlInput(e.target.value)}
+                className="font-mono"
+              />
+            </FormField>
 
-        {overview.settings.lastCheckError ? (
-          <p className="text-[11px] text-red-600 dark:text-red-400">
-            最近检查异常（连续失败 {overview.settings.consecutiveFailures} 次）：
-            {overview.settings.lastCheckError}
-          </p>
-        ) : null}
-      </section>
+            <FormField label="更新通道（Preview 测试通道默认关闭）">
+              <NativeSelect
+                selectSize="sm"
+                value={channelInput}
+                onChange={(e) => setChannelInput(e.target.value as "stable" | "preview")}
+              >
+                <option value="stable">Stable 稳定通道（推荐）</option>
+                <option value="preview">Preview 测试通道（须显式确认）</option>
+              </NativeSelect>
+            </FormField>
+
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--hp-text-secondary)]">
+              <Checkbox
+                checked={autoCheckInput}
+                onCheckedChange={(v) => setAutoCheckInput(v === true)}
+              />
+              <span>启用每 12 小时自动后台 Pull 检测</span>
+            </label>
+
+            {channelInput === "preview" ? (
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--hp-warning-fg)]">
+                <Checkbox
+                  checked={confirmPreview}
+                  onCheckedChange={(v) => setConfirmPreview(v === true)}
+                />
+                <span>我已了解并同意启用 Preview 测试通道（高敏操作需密码重验证）</span>
+              </label>
+            ) : null}
+
+            <div className="sm:col-span-2">
+              <Button type="submit" variant="outline" size="sm" loading={busy}>
+                保存更新通道配置
+              </Button>
+            </div>
+          </form>
+
+          {overview.settings.lastCheckError ? (
+            <Alert variant="error" className="text-[11px]">
+              最近检查异常（连续失败 {overview.settings.consecutiveFailures} 次）：
+              {overview.settings.lastCheckError}
+            </Alert>
+          ) : null}
+        </CardContent>
+      </Card>
 
       {/* 新版本详情、完整性校验、预检与升级执行 */}
-      <section className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-            更新包完整性校验、迁移说明与受控在线升级
-          </h2>
-          <button
+      <Card>
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+          <CardTitle>更新包完整性校验、迁移说明与受控在线升级</CardTitle>
+          <Button
             type="button"
-            disabled={busy}
+            variant="outline"
+            size="sm"
+            loading={busy}
             onClick={async () => {
               clearFeedback();
               setBusy(true);
@@ -368,189 +431,169 @@ export function AdminUpdatesClient({
                   return;
                 }
                 setPreflight(json.preflight);
-                setNotice(
-                  json.preflight.passed ? "升级前置兼容性与磁盘健康检查全部通过" : "部分前置检查未通过，请排查"
-                );
+                const msg = json.preflight.passed
+                  ? "升级前置兼容性与磁盘健康检查全部通过"
+                  : "部分前置检查未通过，请排查";
+                setNotice(msg);
               } finally {
                 setBusy(false);
               }
             }}
-            className="rounded border border-neutral-300 px-3 py-1 font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
           >
             执行兼容性预检
-          </button>
-        </div>
+          </Button>
+        </CardHeader>
 
-        {overview.latestManifest ? (
-          <div className="space-y-2 rounded border border-neutral-100 bg-neutral-50/50 p-3 dark:border-neutral-800 dark:bg-neutral-950/30">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono font-semibold">
-                目标版本：{overview.latestManifest.version}
-              </span>
-              <span className="rounded bg-neutral-200 px-1.5 py-0.5 text-[10px] dark:bg-neutral-800">
-                通道：{overview.latestManifest.channel}
-              </span>
-              <span className="rounded bg-neutral-200 px-1.5 py-0.5 text-[10px] dark:bg-neutral-800">
-                安全等级：{overview.latestManifest.securitySeverity}
-              </span>
-              <span
-                className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                  overview.signatureValidForCachedManifest
-                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
-                    : "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300"
-                }`}
-              >
-                {overview.signatureValidForCachedManifest
-                  ? `Ed25519 数字签名有效 (${overview.latestManifest.keyId})`
-                  : "签名校验未通过"}
-              </span>
-            </div>
-            <div className="text-[11px] text-neutral-600 dark:text-neutral-300">
-              发布日期：{overview.latestManifest.releaseDate} · 最低基线：{overview.latestManifest.minimumSupportedVersion} · 数据库迁移要求：
-              {overview.latestManifest.migrationInfo.hasSchemaChanges
-                ? `有增量迁移（Expand-Contract=${overview.latestManifest.migrationInfo.expandContractOnly ? "是" : "否"}；要求库版本 ${overview.latestManifest.requiredDatabaseVersion}）`
-                : "无结构迁移"}
-            </div>
-            <div className="break-all font-mono text-[10px] text-neutral-500">
-              Artifact SHA-256: {overview.latestManifest.artifactSha256} · Digest: {overview.latestManifest.dockerImageDigest}
-            </div>
-            <div className="rounded border border-neutral-200 bg-white p-2 text-[11px] whitespace-pre-wrap dark:border-neutral-800 dark:bg-neutral-900">
-              {overview.latestManifest.releaseNotes}
-            </div>
-          </div>
-        ) : (
-          <p className="text-neutral-500">当前暂无缓存的更新清单，请先配置清单地址并点击「立即检查更新」。</p>
-        )}
-
-        {preflight ? (
-          <div className="space-y-1 rounded border border-neutral-200 p-3 text-[11px] dark:border-neutral-800">
-            <div className="font-semibold">
-              预检结论：{preflight.passed ? "通过，允许提交在线升级任务" : "阻断，存在未满足前置条件"}
-            </div>
-            {Object.entries(preflight.checks).map(([k, v]) => (
-              <div key={k} className={v.ok ? "text-emerald-700 dark:text-emerald-300" : "text-red-600 dark:text-red-400"}>
-                • {k}: {v.ok ? "OK" : "FAIL"} — {v.detail}
+        <CardContent className="space-y-3">
+          {overview.latestManifest ? (
+            <Card variant="sunken" className="space-y-2 p-3.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono font-semibold text-[var(--hp-text-primary)]">
+                  目标版本：{overview.latestManifest.version}
+                </span>
+                <Badge variant="neutral">通道：{overview.latestManifest.channel}</Badge>
+                <Badge variant="warning">安全等级：{overview.latestManifest.securitySeverity}</Badge>
+                <Badge variant={overview.signatureValidForCachedManifest ? "success" : "danger"}>
+                  {overview.signatureValidForCachedManifest
+                    ? `Ed25519 数字签名有效 (${overview.latestManifest.keyId})`
+                    : "签名校验未通过"}
+                </Badge>
               </div>
-            ))}
-          </div>
-        ) : null}
-
-        {overview.hasUpdateAvailable && overview.latestManifest ? (
-          <div className="flex flex-wrap items-center gap-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
-            <input
-              type="text"
-              placeholder="升级变更备注（可选，记入不可篡改审计日志）"
-              value={applyReason}
-              onChange={(e) => setApplyReason(e.target.value)}
-              className="flex-1 rounded border border-neutral-300 px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+              <div className="text-[11px] text-[var(--hp-text-secondary)]">
+                发布日期：{overview.latestManifest.releaseDate} · 最低基线：
+                {overview.latestManifest.minimumSupportedVersion} · 数据库迁移要求：
+                {overview.latestManifest.migrationInfo.hasSchemaChanges
+                  ? `有增量迁移（Expand-Contract=${
+                      overview.latestManifest.migrationInfo.expandContractOnly ? "是" : "否"
+                    }；要求库版本 ${overview.latestManifest.requiredDatabaseVersion}）`
+                  : "无结构迁移"}
+              </div>
+              <div className="break-all font-mono text-[10px] text-[var(--hp-text-muted)]">
+                Artifact SHA-256: {overview.latestManifest.artifactSha256} · Digest:{" "}
+                {overview.latestManifest.dockerImageDigest}
+              </div>
+              <div className="whitespace-pre-wrap rounded-[var(--hp-radius-sm)] border border-[var(--hp-border)] bg-[var(--hp-surface)] p-2.5 text-[11px] text-[var(--hp-text-primary)]">
+                {overview.latestManifest.releaseNotes}
+              </div>
+            </Card>
+          ) : (
+            <EmptyState
+              compact
+              title="暂无缓存的更新清单"
+              description="请先配置清单地址并点击「立即检查更新」。"
             />
-            <button
-              type="button"
-              disabled={busy}
-              onClick={async () => {
-                clearFeedback();
-                setBusy(true);
-                try {
-                  const res = await fetch("/api/v1/admin/updates/apply", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      targetVersion: overview.latestManifest!.version,
-                      reason: applyReason,
-                    }),
-                  });
-                  const json = (await res.json().catch(() => ({}))) as {
-                    run?: { publicId: string };
-                    overview?: UpdateOverview;
-                    error?: { message?: string };
-                  };
-                  if (!res.ok || !json.run) {
-                    setError(json.error?.message ?? "触发在线升级失败");
-                    return;
-                  }
-                  if (json.overview) setOverview(json.overview);
-                  setApplyReason("");
-                  setNotice(`在线升级任务 #${json.run.publicId} 已进入隔离 Updater 执行队列。`);
-                  await refreshOverview();
-                  router.refresh();
-                } finally {
-                  setBusy(false);
-                }
-              }}
-              className="rounded bg-emerald-700 px-4 py-1.5 font-medium text-white hover:bg-emerald-600 disabled:opacity-50"
+          )}
+
+          {preflight ? (
+            <Alert
+              variant={preflight.passed ? "success" : "error"}
+              title={`预检结论：${
+                preflight.passed ? "通过，允许提交在线升级任务" : "阻断，存在未满足前置条件"
+              }`}
+              className="text-[11px]"
             >
-              执行受控在线升级至 {overview.latestManifest.version}
-            </button>
-          </div>
-        ) : null}
-      </section>
+              <div className="mt-1 space-y-0.5">
+                {Object.entries(preflight.checks).map(([k, v]) => (
+                  <div key={k}>
+                    • {k}: {v.ok ? "OK" : "FAIL"} — {v.detail}
+                  </div>
+                ))}
+              </div>
+            </Alert>
+          ) : null}
+
+          {overview.hasUpdateAvailable && overview.latestManifest ? (
+            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--hp-divider)] pt-3">
+              <Input
+                type="text"
+                size="sm"
+                placeholder="升级变更备注（可选，记入不可篡改审计日志）"
+                value={applyReason}
+                onChange={(e) => setApplyReason(e.target.value)}
+                className="flex-1 min-w-[200px]"
+              />
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={busy}
+                onClick={() => setApplyConfirmOpen(true)}
+              >
+                执行受控在线升级至 {overview.latestManifest.version}
+              </Button>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
 
       {/* 历史升级记录与失败恢复详情 */}
-      <section className="space-y-2 rounded border border-neutral-200 p-4 dark:border-neutral-800">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-            历史升级记录与失败恢复状态（{overview.recentRuns.length}）
-          </h2>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void refreshOverview()}
-            className="rounded border border-neutral-300 px-2 py-0.5 text-[11px] hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
-          >
+      <Card>
+        <CardHeader className="flex-row items-center justify-between gap-2">
+          <CardTitle>{`历史升级记录与失败恢复状态（${overview.recentRuns.length}）`}</CardTitle>
+          <Button type="button" variant="outline" size="xs" disabled={busy} onClick={() => void refreshOverview()}>
             刷新进度
-          </button>
-        </div>
-        {overview.recentRuns.length === 0 ? (
-          <p className="text-neutral-500">暂无在线升级执行记录。</p>
-        ) : (
-          <div className="space-y-2">
-            {overview.recentRuns.map((run) => (
-              <div
-                key={run.publicId}
-                className="rounded border border-neutral-100 p-2.5 dark:border-neutral-800"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-semibold">#{run.publicId}</span>
-                    <span>
-                      {run.fromVersion} → {run.toVersion} ({run.channel})
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {overview.recentRuns.length === 0 ? (
+            <EmptyState compact title="暂无升级记录" description="暂无在线升级执行记录。" />
+          ) : (
+            <div className="space-y-2.5">
+              {overview.recentRuns.map((run) => (
+                <Card key={run.publicId} className="p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="font-mono font-semibold text-[var(--hp-text-primary)]">
+                        #{run.publicId}
+                      </span>
+                      <span className="text-[var(--hp-text-secondary)]">
+                        {run.fromVersion} → {run.toVersion} ({run.channel})
+                      </span>
+                      <StatusIndicator
+                        tone={getRunStatusTone(run.status)}
+                        label={formatUpdateRunStatus(run.status)}
+                      />
+                    </div>
+                    <span className="text-[11px] text-[var(--hp-text-muted)] tabular-nums">
+                      {formatDateTimeCn(run.createdAt)} UTC
                     </span>
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                        STATUS_BADGE[run.status] ?? "bg-[var(--hp-surface-muted)] text-[var(--hp-text-muted)]"
-                      }`}
-                    >
-                      {formatUpdateRunStatus(run.status)}
-                    </span>
                   </div>
-                  <span className="text-[11px] text-[var(--hp-text-muted)]">
-                    {formatDateTimeCn(run.createdAt)} UTC
-                  </span>
-                </div>
-                {run.backupPath ? (
-                  <div className="mt-1 break-all font-mono text-[10px] text-neutral-500">
-                    备份位置：{run.backupPath} · 验签：{run.signatureVerified ? "OK" : "NO"} · SHA256：{run.checksumVerified ? "OK" : "NO"}
-                  </div>
-                ) : null}
-                {run.errorMessage ? (
-                  <div className="mt-1 text-[11px] text-red-600 dark:text-red-400">
-                    失败原因：{run.errorMessage}
-                  </div>
-                ) : null}
-                {run.stepLogs.length > 0 ? (
-                  <ul className="mt-1.5 space-y-0.5 border-t border-neutral-100 pt-1.5 text-[10px] text-neutral-600 dark:border-neutral-800 dark:text-neutral-400">
-                    {run.stepLogs.map((entry, idx) => (
-                      <li key={`${run.publicId}-${idx}`}>
-                        [{entry.status.toUpperCase()}] {entry.step}: {entry.detail}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+                  {run.backupPath ? (
+                    <div className="mt-1.5 break-all font-mono text-[10px] text-[var(--hp-text-muted)]">
+                      备份位置：{run.backupPath} · 验签：{run.signatureVerified ? "OK" : "NO"} · SHA256：
+                      {run.checksumVerified ? "OK" : "NO"}
+                    </div>
+                  ) : null}
+                  {run.errorMessage ? (
+                    <p className="mt-1 text-[11px] text-[var(--hp-error-fg)]">
+                      失败原因：{run.errorMessage}
+                    </p>
+                  ) : null}
+                  {run.stepLogs.length > 0 ? (
+                    <ul className="mt-2 space-y-0.5 border-t border-[var(--hp-divider)] pt-1.5 font-mono text-[10px] text-[var(--hp-text-muted)]">
+                      {run.stepLogs.map((entry, idx) => (
+                        <li key={`${run.publicId}-${idx}`}>
+                          [{entry.status.toUpperCase()}] {entry.step}: {entry.detail}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </Card>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <ConfirmDialog
+        open={applyConfirmOpen}
+        onOpenChange={setApplyConfirmOpen}
+        title={`确认执行在线升级至 ${overview.latestManifest?.version ?? ""}`}
+        description="系统将自动开启受控维护模式、执行数据库备份与两阶段迁移并切换进程。如健康检查失败将触发自动回滚。"
+        confirmText="确认触发升级"
+        loading={busy}
+        onConfirm={executeApplyUpdate}
+      />
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Alert, Button } from "@/components/ui";
 
 export function VerifyEmailChangePanel({ token }: { token?: string }) {
   const [newEmail, setNewEmail] = useState<string | null>(null);
@@ -38,34 +39,31 @@ export function VerifyEmailChangePanel({ token }: { token?: string }) {
   return (
     <div className="space-y-4">
       {error ? (
-        <div role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <Alert variant="error" className="text-xs">
           {error}
-        </div>
+        </Alert>
       ) : null}
 
       {newEmail ? (
-        <div className="space-y-3 rounded border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-          <p>绑定邮箱已成功切换为：{newEmail}。</p>
-          <Link href="/settings" className="underline">
-            返回个人账户中心
-          </Link>
-        </div>
+        <Alert variant="success" className="text-xs">
+          <div className="space-y-2">
+            <p>绑定邮箱已成功切换为：{newEmail}。</p>
+            <Link href="/settings" className="inline-block font-medium underline">
+              返回个人账户中心
+            </Link>
+          </div>
+        </Alert>
       ) : token ? (
         <div className="space-y-3">
-          <p className="text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
+          <p className="text-xs leading-relaxed text-[var(--hp-text-secondary)]">
             请点击下方按钮确认更换绑定邮箱；在此之前，您的原邮箱与既有登录状态均保持有效。
           </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleConfirm}
-            className="w-full rounded bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900"
-          >
+          <Button type="button" size="lg" loading={busy} onClick={handleConfirm} className="w-full">
             {busy ? "确认中..." : "确认更换绑定邮箱"}
-          </button>
+          </Button>
         </div>
       ) : (
-        <p className="text-xs text-neutral-600 dark:text-neutral-400">
+        <p className="text-xs text-[var(--hp-text-muted)]">
           缺少有效的邮箱换绑令牌，请在个人账户中心重新发起更换绑定邮箱流程。
         </p>
       )}

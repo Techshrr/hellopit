@@ -1,8 +1,19 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { HelpCircle, Plus, Search, Store } from "lucide-react";
 import { getServerLocale } from "@/app/_lib/viewer";
 import { DailyCheckinCard } from "@/components/engagement/DailyCheckinCard";
 import { NotificationBell } from "@/components/notification/NotificationBell";
+import {
+  Badge,
+  buttonVariants,
+  HelloPitLogoMark,
+  Input,
+  MobileNavigation,
+  Sidebar,
+  SidebarSection,
+} from "@/components/ui";
+import { cn } from "@/design-system";
 import { listTopics } from "@/modules/discussion";
 import { listIgnoredTopicIds } from "@/modules/engagement";
 import { resolveAccountIdByPublicId, type PublicSessionUser } from "@/modules/identity";
@@ -62,46 +73,54 @@ export async function SiteShell({
       ? `/n/${encodeURIComponent(firstTradeNode.slug)}`
       : "/trade-intents";
 
+  const mobileLinks = [
+    { key: "all", label: t(locale, "nav.allTabs"), href: "/", active: !activeTabSlug && !activeNodeSlug },
+    ...tabs.map((tab) => ({
+      key: `tab-${tab.slug}`,
+      label: tab.name,
+      href: `/?tab=${encodeURIComponent(tab.slug)}`,
+      active: activeTabSlug === tab.slug,
+    })),
+    { key: "merchants", label: "商家入驻与认证", href: "/merchants/new", icon: <Store className="h-4 w-4" /> },
+    { key: "help", label: "帮助中心", href: "/help", icon: <HelpCircle className="h-4 w-4" /> },
+  ];
+
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--hp-bg)] text-[var(--hp-text)]">
+    <div className="flex min-h-screen flex-col bg-[var(--hp-bg)] text-[var(--hp-text-primary)]">
       {/* 统一全站顶部页眉 */}
       <header className="sticky top-0 z-30 border-b border-[var(--hp-border)] bg-[var(--hp-surface)]/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-13 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4">
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+        <div className="mx-auto flex h-13 max-w-6xl items-center justify-between gap-1.5 px-2.5 sm:gap-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-4">
+            <MobileNavigation title="HelloPit 频道导航" links={mobileLinks} />
+
             <Link
               href="/"
-              className="inline-flex shrink-0 items-center gap-2 text-base font-bold tracking-tight text-[var(--hp-text)] no-underline"
+              className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold tracking-tight text-[var(--hp-text-primary)] no-underline sm:gap-2 sm:text-base"
             >
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-slate-900 text-xs font-bold text-white dark:bg-slate-100 dark:text-slate-900">
-                H
-              </span>
+              <HelloPitLogoMark size={26} />
               <span>{t(locale, "site.name")}</span>
             </Link>
 
-            <form action="/search" method="GET" className="hidden w-56 md:block lg:w-64">
-              <div className="relative">
-                <input
-                  type="search"
-                  name="q"
-                  data-shortcut-search
-                  placeholder={t(locale, "nav.searchPlaceholder")}
-                  aria-label={t(locale, "nav.searchPlaceholder")}
-                  className="hp-input h-8 px-2.5 text-xs"
-                />
-              </div>
+            <form action="/search" method="GET" className="hidden w-44 md:block lg:w-64">
+              <Input
+                type="search"
+                name="q"
+                size="sm"
+                data-shortcut-search
+                leadingIcon={<Search className="h-3.5 w-3.5" aria-hidden="true" />}
+                placeholder={t(locale, "nav.searchPlaceholder")}
+                aria-label={t(locale, "nav.searchPlaceholder")}
+              />
             </form>
           </div>
 
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-2">
             <Link
               href="/search"
               aria-label="站内搜索"
-              className="hp-btn hp-btn-secondary hp-btn-sm md:hidden"
+              className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "w-8 px-0 md:hidden")}
             >
-              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
 
             <ThemeToggle />
@@ -111,8 +130,9 @@ export async function SiteShell({
                 <NotificationBell />
                 <Link
                   href="/new"
-                  className="hp-btn hp-btn-primary hp-btn-sm whitespace-nowrap"
+                  className={cn(buttonVariants({ variant: "primary", size: "sm" }), "whitespace-nowrap px-2 sm:px-2.5")}
                 >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="sm:hidden">发帖</span>
                   <span className="hidden sm:inline">{t(locale, "nav.newTopic")}</span>
                 </Link>
@@ -126,13 +146,13 @@ export async function SiteShell({
               <>
                 <Link
                   href="/login"
-                  className="hp-btn hp-btn-secondary hp-btn-sm whitespace-nowrap"
+                  className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "whitespace-nowrap")}
                 >
                   {t(locale, "nav.login")}
                 </Link>
                 <Link
                   href="/register"
-                  className="hp-btn hp-btn-primary hp-btn-sm whitespace-nowrap"
+                  className={cn(buttonVariants({ variant: "primary", size: "sm" }), "whitespace-nowrap")}
                 >
                   {t(locale, "nav.register")}
                 </Link>
@@ -151,11 +171,12 @@ export async function SiteShell({
           <div className="flex items-center gap-1 overflow-x-auto py-2">
             <Link
               href="/"
-              className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-medium no-underline transition-colors ${
+              className={cn(
+                "shrink-0 rounded-[var(--hp-radius-md)] px-2.5 py-1 text-xs font-medium no-underline transition-colors",
                 !activeTabSlug && !activeNodeSlug
-                  ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                  : "text-[var(--hp-text-secondary)] hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text)]"
-              }`}
+                  ? "bg-[var(--hp-primary)] text-[var(--hp-primary-fg)]"
+                  : "text-[var(--hp-text-secondary)] hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text-primary)]"
+              )}
             >
               {t(locale, "nav.allTabs")}
             </Link>
@@ -165,11 +186,12 @@ export async function SiteShell({
                 <Link
                   key={tab.slug}
                   href={`/?tab=${encodeURIComponent(tab.slug)}`}
-                  className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-medium no-underline transition-colors ${
+                  className={cn(
+                    "shrink-0 rounded-[var(--hp-radius-md)] px-2.5 py-1 text-xs font-medium no-underline transition-colors",
                     isActive
-                      ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                      : "text-[var(--hp-text-secondary)] hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text)]"
-                  }`}
+                      ? "bg-[var(--hp-primary)] text-[var(--hp-primary-fg)]"
+                      : "text-[var(--hp-text-secondary)] hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text-primary)]"
+                  )}
                 >
                   {tab.name}
                 </Link>
@@ -178,11 +200,12 @@ export async function SiteShell({
             {!firstTradeTab && firstTradeNode ? (
               <Link
                 href={`/n/${encodeURIComponent(firstTradeNode.slug)}`}
-                className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-medium no-underline transition-colors ${
+                className={cn(
+                  "shrink-0 rounded-[var(--hp-radius-md)] px-2.5 py-1 text-xs font-medium no-underline transition-colors",
                   activeNodeSlug === firstTradeNode.slug
-                    ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                    : "text-[var(--hp-text-secondary)] hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text)]"
-                }`}
+                    ? "bg-[var(--hp-primary)] text-[var(--hp-primary-fg)]"
+                    : "text-[var(--hp-text-secondary)] hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text-primary)]"
+                )}
               >
                 交易市场
               </Link>
@@ -192,13 +215,13 @@ export async function SiteShell({
           <div className="hidden items-center gap-3 text-xs sm:flex">
             <Link
               href="/merchants/new"
-              className="text-[var(--hp-text-muted)] no-underline hover:text-[var(--hp-text)]"
+              className="text-[var(--hp-text-muted)] no-underline hover:text-[var(--hp-text-primary)]"
             >
               商家入驻
             </Link>
             <Link
               href="/help"
-              className="text-[var(--hp-text-muted)] no-underline hover:text-[var(--hp-text)]"
+              className="text-[var(--hp-text-muted)] no-underline hover:text-[var(--hp-text-primary)]"
             >
               帮助
             </Link>
@@ -210,12 +233,12 @@ export async function SiteShell({
       <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-4 px-3 py-4 sm:px-4 lg:grid-cols-[minmax(0,1fr)_296px]">
         <main className="min-w-0 space-y-3">{children}</main>
 
-        <aside className="min-w-0 space-y-3">
+        <Sidebar className="min-w-0 space-y-3">
           {/* 会员状态与签到栏 */}
-          <section className="rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)] p-3.5">
+          <SidebarSection>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="truncate text-sm font-semibold text-[var(--hp-text)]">
+                <h2 className="truncate text-sm font-semibold text-[var(--hp-text-primary)]">
                   {viewer ? viewer.username : t(locale, "sidebar.welcomeTitle")}
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--hp-text-muted)]">
@@ -235,91 +258,85 @@ export async function SiteShell({
             </div>
 
             {viewer ? (
-              <div className="mt-3 space-y-2 border-t border-[var(--hp-border)] pt-2.5 text-xs">
+              <div className="mt-3 space-y-2 border-t border-[var(--hp-divider)] pt-2.5 text-xs">
                 <DailyCheckinCard />
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-[var(--hp-text-muted)]">
-                  <Link href="/trade-intents" className="hover:text-[var(--hp-text)] hover:underline">
+                  <Link href="/trade-intents" className="hover:text-[var(--hp-text-primary)] hover:underline">
                     交易意向
                   </Link>
-                  <Link href="/transactions" className="hover:text-[var(--hp-text)] hover:underline">
+                  <Link href="/transactions" className="hover:text-[var(--hp-text-primary)] hover:underline">
                     交易记录
                   </Link>
-                  <Link href="/merchants/new" className="hover:text-[var(--hp-text)] hover:underline">
+                  <Link href="/merchants/new" className="hover:text-[var(--hp-text-primary)] hover:underline">
                     商家中心
                   </Link>
                 </div>
               </div>
             ) : (
-              <div className="mt-3 space-y-2 border-t border-[var(--hp-border)] pt-2.5 text-xs text-[var(--hp-text-muted)]">
+              <div className="mt-3 space-y-2 border-t border-[var(--hp-divider)] pt-2.5 text-xs text-[var(--hp-text-muted)]">
                 <p>{t(locale, "sidebar.checkinPlaceholder")}</p>
                 <div className="flex items-center gap-2 pt-0.5">
-                  <Link href="/register" className="hp-btn hp-btn-primary hp-btn-sm flex-1">
+                  <Link href="/register" className={cn(buttonVariants({ variant: "primary", size: "sm" }), "flex-1")}>
                     立即注册
                   </Link>
-                  <Link href="/login" className="hp-btn hp-btn-secondary hp-btn-sm flex-1">
+                  <Link href="/login" className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "flex-1")}>
                     账号登录
                   </Link>
                 </div>
               </div>
             )}
-          </section>
+          </SidebarSection>
 
           {/* 版块节点导航 */}
-          <section className="rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)] p-3.5">
-            <h2 className="text-xs font-semibold tracking-wide text-[var(--hp-text-muted)]">
-              {t(locale, "sidebar.nodesTitle")}
-            </h2>
+          <SidebarSection title={t(locale, "sidebar.nodesTitle")}>
             {nodes.length === 0 ? (
-              <p className="mt-2 text-xs text-[var(--hp-text-muted)]">
+              <p className="text-xs text-[var(--hp-text-muted)]">
                 {t(locale, "taxonomy.emptyTabs")}
               </p>
             ) : (
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 {nodes.map((node) => {
                   const isActive = activeNodeSlug === node.slug;
                   return (
                     <Link
                       key={node.slug}
                       href={`/n/${encodeURIComponent(node.slug)}`}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs no-underline transition-colors ${
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-[var(--hp-radius-md)] border px-2 py-1 text-xs no-underline transition-colors",
                         isActive
-                          ? "border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900"
-                          : "border-[var(--hp-border)] bg-[var(--hp-surface-subtle)] text-[var(--hp-text-secondary)] hover:border-[var(--hp-border-strong)] hover:text-[var(--hp-text)]"
-                      }`}
+                          ? "border-[var(--hp-primary)] bg-[var(--hp-primary)] text-[var(--hp-primary-fg)]"
+                          : "border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] text-[var(--hp-text-secondary)] hover:border-[var(--hp-border-strong)] hover:text-[var(--hp-text-primary)]"
+                      )}
                     >
                       <span>{node.name}</span>
                       {node.isTradeEnabled ? (
-                        <span className="rounded bg-amber-100 px-1 py-0.5 text-[10px] font-medium leading-none text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">
+                        <Badge variant="trade" className="px-1 py-0 text-[10px]">
                           {t(locale, "taxonomy.tradeEnabledBadge")}
-                        </span>
+                        </Badge>
                       ) : null}
                     </Link>
                   );
                 })}
               </div>
             )}
-          </section>
+          </SidebarSection>
 
           {/* 今日热议（节点筛选页保持专注，主页及讨论流按个人忽略隔离展示） */}
           {!activeNodeSlug ? (
-            <section className="rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)] p-3.5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs font-semibold tracking-wide text-[var(--hp-text-muted)]">
-                  {t(locale, "sidebar.hotTopicsTitle")}
-                </h2>
-                <Link
-                  href="/?sort=hot"
-                  className="text-[11px] text-[var(--hp-accent)] hover:underline"
-                >
+            <SidebarSection
+              title={t(locale, "sidebar.hotTopicsTitle")}
+              action={
+                <Link href="/?sort=hot" className="text-[11px] text-[var(--hp-accent)] hover:underline">
                   更多
                 </Link>
-              </div>
+              }
+            >
               {hotTopics.length === 0 ? (
-                <p className="mt-2 text-xs text-[var(--hp-text-muted)]">
+                <p className="text-xs text-[var(--hp-text-muted)]">
                   {t(locale, "sidebar.hotTopicsEmpty")}
                 </p>
               ) : (
-                <ul className="mt-2.5 divide-y divide-[var(--hp-border)]">
+                <ul className="divide-y divide-[var(--hp-divider)]">
                   {hotTopics.map((topic) => (
                     <li key={topic.publicId} className="py-1.5 first:pt-0 last:pb-0">
                       <Link
@@ -332,15 +349,15 @@ export async function SiteShell({
                       <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[var(--hp-text-muted)]">
                         <span>{topic.node.name}</span>
                         <span>·</span>
-                        <span className="hp-tabular">{topic.replyCount} 回复</span>
+                        <span className="tabular-nums">{topic.replyCount} 回复</span>
                       </div>
                     </li>
                   ))}
                 </ul>
               )}
-            </section>
+            </SidebarSection>
           ) : null}
-        </aside>
+        </Sidebar>
       </div>
 
       <SiteFooter tradeHref={tradeHref} />

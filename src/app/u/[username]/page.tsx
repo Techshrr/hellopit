@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
+import { TrustLevelBadge } from "@/components/business";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { Avatar, Badge, buttonVariants, Card, CardContent, CardHeader } from "@/components/ui";
+import { cn } from "@/design-system";
 import { resolvePublicProfileByUsername } from "@/modules/identity";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
@@ -76,69 +79,64 @@ export default async function UserProfilePage({ params }: UserProfilePageProps) 
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} viewer={viewer}>
-      <section className="rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)] p-5">
+      <Card>
         {resolution.kind === "deleted" ? (
-          <div className="space-y-2">
-            <h1 className="text-base font-semibold text-[var(--hp-text)]">
+          <CardContent className="space-y-2 p-5">
+            <h1 className="text-base font-semibold text-[var(--hp-text-primary)]">
               {resolution.profile.displayName}
             </h1>
             <p className="text-xs text-[var(--hp-text-muted)]">
               该账号已完成注销并匿名化身份，公开资料不可查看，原用户名仍永久保留以防范冒用。
             </p>
-          </div>
+          </CardContent>
         ) : (
-          <div className="space-y-4">
-            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hp-border-soft)] pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--hp-surface-muted)] text-xs font-semibold text-[var(--hp-text)]">
-                  {resolution.profile.username.slice(0, 1).toUpperCase()}
-                </span>
-                <h1 className="text-lg font-semibold text-[var(--hp-text)]">
-                  {resolution.profile.username}
-                </h1>
-                <span className="rounded bg-[var(--hp-surface-muted)] px-1.5 py-0.5 text-xs font-medium text-[var(--hp-text-muted)]">
-                  TL{resolution.profile.trustLevel}
-                </span>
+          <>
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <Avatar name={resolution.profile.username} size="md" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-lg font-semibold text-[var(--hp-text-primary)]">
+                    {resolution.profile.username}
+                  </h1>
+                  <TrustLevelBadge trustLevel={resolution.profile.trustLevel} />
+                </div>
               </div>
-              <Link
-                href="/"
-                className="hp-btn hp-btn-secondary hp-btn-sm"
-              >
+              <Link href="/" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
                 {zhCN.taxonomy.backHome}
               </Link>
-            </header>
+            </CardHeader>
 
-            <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-              <div>
-                <dt className="text-[var(--hp-text-muted)]">公开 ID</dt>
-                <dd className="mt-0.5 font-mono text-[var(--hp-text)]">
-                  {resolution.profile.publicId}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[var(--hp-text-muted)]">加入时间</dt>
-                <dd className="mt-0.5 text-[var(--hp-text)]">
-                  {resolution.profile.createdAt.slice(0, 10)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[var(--hp-text-muted)]">账户状态</dt>
-                <dd className="mt-0.5 text-[var(--hp-text)]">
-                  {resolution.profile.status === "active" ? (
-                    "正常"
-                  ) : resolution.profile.status === "banned" ? (
-                    <span className="inline-block rounded bg-red-100 px-1.5 py-0.5 font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
-                      已永久封禁
-                    </span>
-                  ) : (
-                    resolution.profile.status
-                  )}
-                </dd>
-              </div>
-            </dl>
-          </div>
+            <CardContent>
+              <dl className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-3">
+                <div>
+                  <dt className="text-[var(--hp-text-muted)]">公开 ID</dt>
+                  <dd className="mt-1 font-mono text-[var(--hp-text-primary)]">
+                    {resolution.profile.publicId}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[var(--hp-text-muted)]">加入时间</dt>
+                  <dd className="mt-1 text-[var(--hp-text-primary)] tabular-nums">
+                    {resolution.profile.createdAt.slice(0, 10)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[var(--hp-text-muted)]">账户状态</dt>
+                  <dd className="mt-1 text-[var(--hp-text-primary)]">
+                    {resolution.profile.status === "active" ? (
+                      <Badge variant="success">正常</Badge>
+                    ) : resolution.profile.status === "banned" ? (
+                      <Badge variant="danger">已永久封禁</Badge>
+                    ) : (
+                      resolution.profile.status
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
+          </>
         )}
-      </section>
+      </Card>
     </SiteShell>
   );
 }

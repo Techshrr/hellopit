@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
+import { TopicHeader } from "@/components/business";
 import { MarkdownContent } from "@/components/discussion/MarkdownContent";
 import {
   AppendTimeline,
@@ -13,6 +13,7 @@ import { TopicPreferenceBar } from "@/components/engagement/TopicPreferenceBar";
 import { UpvoteButton } from "@/components/engagement/UpvoteButton";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { ReportButton } from "@/components/moderation/ReportButton";
+import { Breadcrumb, Card } from "@/components/ui";
 import {
   getPublicTopicByPublicId,
   listTopicReplies,
@@ -166,108 +167,76 @@ export default async function TopicDetailPage({
       activeNodeSlug={topic.node.slug}
       viewer={viewer}
     >
-      <article className="rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)]">
-        <header className="border-b border-[var(--hp-border)] px-5 py-4">
-          <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs text-[var(--hp-text-muted)]">
-            <Link
-              href={`/?tab=${encodeURIComponent(topic.node.tabSlug)}`}
-              className="hover:text-[var(--hp-text)] hover:underline"
-            >
-              {topic.node.tabName}
-            </Link>
-            <span>/</span>
-            <Link
-              href={`/n/${encodeURIComponent(topic.node.slug)}`}
-              className="rounded bg-[var(--hp-surface-subtle)] px-2 py-0.5 text-[var(--hp-text-secondary)] ring-1 ring-[var(--hp-border)] hover:text-[var(--hp-text)]"
-            >
-              {topic.node.name}
-            </Link>
-          </div>
-
-          <h1 className="text-xl leading-snug font-semibold tracking-tight text-[var(--hp-text)]">
-            {topic.title}
-          </h1>
-
-          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-[var(--hp-text-muted)]">
-            {topic.author.deleted || !topic.author.username ? (
-              <span>{topic.author.displayName}</span>
-            ) : (
-              <Link
-                href={`/u/${encodeURIComponent(topic.author.username)}`}
-                className="font-semibold text-[var(--hp-text-secondary)] hover:text-[var(--hp-accent)] hover:underline"
-              >
-                {topic.author.username}
-              </Link>
-            )}
-            {topic.author.banned ? (
-              <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-950/70 dark:text-red-300">
-                已封禁
-              </span>
-            ) : null}
-            <span>·</span>
-            <time dateTime={topic.createdAt}>
-              发布于 {topic.createdAt.slice(0, 16).replace("T", " ")}
-            </time>
-            <span>·</span>
-            <span className="hp-tabular">{topic.replyCount} 条回复</span>
-          </div>
-        </header>
-
-        <MarkdownContent html={topic.bodyHtml} className="px-5 py-5 text-[15px]" />
-
-        {topic.trade ? (
-          <TradeTopicCard
-            topicPublicId={topic.publicId}
-            trade={topic.trade}
-            isAuthor={isPosterTradeManager}
-            canSubmitIntent={Boolean(
-              viewerAccountId &&
-                !isPosterTradeManager &&
-                topic.trade.tradeKind !== "deal" &&
-                topic.trade.tradeStatus === "Active"
-            )}
-            eligibleMerchants={eligibleMerchants
-              .filter((m) => m.publicId !== topic.merchant?.publicId)
-              .map((m) => ({
-                publicId: m.publicId,
-                displayName: m.displayName,
-              }))}
-          />
-        ) : null}
-
-        <div className="px-4 pb-3">
-          <AppendTimeline appends={topic.appends} />
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <UpvoteButton
-              targetType="topic"
-              targetPublicId={topic.publicId}
-              initialCount={topic.upvoteCount}
-              initialUpvoted={viewerUpvotes.topicUpvoted}
-              canVote={Boolean(viewer)}
-              isOwnContent={Boolean(viewer && viewer.publicId === topic.author.publicId)}
+      <Card>
+        <article>
+          <div className="border-b border-[var(--hp-divider)] px-5 py-2.5">
+            <Breadcrumb
+              items={[
+                { label: "首页", href: "/" },
+                { label: topic.node.tabName, href: `/?tab=${encodeURIComponent(topic.node.tabSlug)}` },
+                { label: topic.node.name, href: `/n/${encodeURIComponent(topic.node.slug)}` },
+              ]}
             />
-            {viewer && topic.status === "active" ? (
-              <>
-                <TopicPreferenceBar
-                  topicPublicId={topic.publicId}
-                  initial={viewerPrefs}
-                />
-                <ReportButton targetType="topic" targetPublicId={topic.publicId} />
-              </>
-            ) : null}
           </div>
-          {viewer && viewer.publicId === topic.author.publicId ? (
-            <TopicAuthorControls
+
+          <TopicHeader topic={topic} />
+
+          <MarkdownContent html={topic.bodyHtml} className="px-5 py-5 text-[15px]" />
+
+          {topic.trade ? (
+            <TradeTopicCard
               topicPublicId={topic.publicId}
-              initialTitle={topic.title}
-              initialMarkdown={topic.bodyMarkdown}
-              isAuthor
-              isActive={topic.status === "active"}
-              isLocked={topic.isLocked}
+              trade={topic.trade}
+              isAuthor={isPosterTradeManager}
+              canSubmitIntent={Boolean(
+                viewerAccountId &&
+                  !isPosterTradeManager &&
+                  topic.trade.tradeKind !== "deal" &&
+                  topic.trade.tradeStatus === "Active"
+              )}
+              eligibleMerchants={eligibleMerchants
+                .filter((m) => m.publicId !== topic.merchant?.publicId)
+                .map((m) => ({
+                  publicId: m.publicId,
+                  displayName: m.displayName,
+                }))}
             />
           ) : null}
-        </div>
-      </article>
+
+          <div className="px-5 pb-4">
+            <AppendTimeline appends={topic.appends} />
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <UpvoteButton
+                targetType="topic"
+                targetPublicId={topic.publicId}
+                initialCount={topic.upvoteCount}
+                initialUpvoted={viewerUpvotes.topicUpvoted}
+                canVote={Boolean(viewer)}
+                isOwnContent={Boolean(viewer && viewer.publicId === topic.author.publicId)}
+              />
+              {viewer && topic.status === "active" ? (
+                <>
+                  <TopicPreferenceBar
+                    topicPublicId={topic.publicId}
+                    initial={viewerPrefs}
+                  />
+                  <ReportButton targetType="topic" targetPublicId={topic.publicId} />
+                </>
+              ) : null}
+            </div>
+            {viewer && viewer.publicId === topic.author.publicId ? (
+              <TopicAuthorControls
+                topicPublicId={topic.publicId}
+                initialTitle={topic.title}
+                initialMarkdown={topic.bodyMarkdown}
+                isAuthor
+                isActive={topic.status === "active"}
+                isLocked={topic.isLocked}
+              />
+            ) : null}
+          </div>
+        </article>
+      </Card>
 
       <TopicThreadClient
         key={`${topic.publicId}-p${replyPage.page}`}

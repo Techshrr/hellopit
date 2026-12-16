@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { Alert, Button, FormField, Input } from "@/components/ui";
 import { zhCN } from "@/shared/copy/zh-CN";
 
 export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
@@ -85,36 +86,25 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
   return (
     <div className="space-y-4">
       {error ? (
-        <div
-          role="alert"
-          className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-300"
-        >
+        <Alert variant="error" className="text-xs">
           {error}
-        </div>
+        </Alert>
       ) : null}
 
       {notice ? (
-        <div
-          role="status"
-          className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-200"
-        >
+        <Alert variant="success" className="text-xs">
           {notice}
-        </div>
+        </Alert>
       ) : null}
 
       {isConfirmMode ? (
         <form onSubmit={handleConfirm} className="space-y-4">
-          <div>
-            <label
-              htmlFor="reset-new-password"
-              className="block text-xs font-medium text-[var(--hp-text-secondary)]"
-            >
-              {zhCN.auth.newPasswordLabel}
-            </label>
-            <input
+          <FormField label={zhCN.auth.newPasswordLabel} htmlFor="reset-new-password" required>
+            <Input
               id="reset-new-password"
               name="newPassword"
               type="password"
+              size="lg"
               required
               minLength={8}
               maxLength={128}
@@ -122,21 +112,15 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
               placeholder="至少 8 位字符"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="hp-input mt-1.5 h-10 px-3"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label
-              htmlFor="reset-confirm-password"
-              className="block text-xs font-medium text-[var(--hp-text-secondary)]"
-            >
-              确认新密码
-            </label>
-            <input
+          <FormField label="确认新密码" htmlFor="reset-confirm-password" required>
+            <Input
               id="reset-confirm-password"
               name="confirmPassword"
               type="password"
+              size="lg"
               required
               minLength={8}
               maxLength={128}
@@ -144,47 +128,32 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
               placeholder="请再次输入新密码"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="hp-input mt-1.5 h-10 px-3"
             />
-          </div>
+          </FormField>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="hp-btn hp-btn-primary h-10 w-full text-sm"
-          >
+          <Button type="submit" size="lg" loading={submitting} className="w-full">
             {submitting ? "提交中..." : zhCN.auth.submitResetConfirm}
-          </button>
+          </Button>
         </form>
       ) : (
         <form onSubmit={handleRequest} className="space-y-4">
-          <div>
-            <label
-              htmlFor="reset-email"
-              className="block text-xs font-medium text-[var(--hp-text-secondary)]"
-            >
-              {zhCN.auth.emailLabel}
-            </label>
-            <input
+          <FormField label={zhCN.auth.emailLabel} htmlFor="reset-email" required>
+            <Input
               id="reset-email"
               name="email"
               type="email"
+              size="lg"
               required
               autoComplete="email"
               placeholder="name@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="hp-input mt-1.5 h-10 px-3"
             />
-          </div>
+          </FormField>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="hp-btn hp-btn-primary h-10 w-full text-sm"
-          >
+          <Button type="submit" size="lg" loading={submitting} className="w-full">
             {submitting ? "发送中..." : zhCN.auth.submitResetRequest}
-          </button>
+          </Button>
         </form>
       )}
 
@@ -192,7 +161,7 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
         <Link href="/login" className="text-[var(--hp-accent)] hover:underline">
           返回登录
         </Link>
-        <Link href="/register" className="hover:text-[var(--hp-text)] hover:underline">
+        <Link href="/register" className="hover:text-[var(--hp-text-primary)] hover:underline">
           注册新账号
         </Link>
       </div>

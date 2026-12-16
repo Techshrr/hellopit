@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Bell } from "lucide-react";
+import { buttonVariants } from "@/components/ui";
+import { cn } from "@/design-system";
 import type { NotificationStreamSignal } from "@/modules/notification";
 
 export function NotificationBell() {
@@ -46,15 +49,12 @@ export function NotificationBell() {
     <Link
       href="/notifications"
       aria-label={unreadCount > 0 ? `通知（${unreadCount} 条未读）` : "通知"}
-      className="hp-btn hp-btn-secondary hp-btn-sm shrink-0 whitespace-nowrap"
+      className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0 whitespace-nowrap px-2 lg:px-2.5")}
     >
-      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-      </svg>
-      <span className="hidden sm:inline">通知</span>
+      <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+      <span className="hidden lg:inline">通知</span>
       {unreadCount > 0 ? (
-        <span className="hp-tabular rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] leading-none font-semibold text-white">
+        <span className="rounded-full bg-[var(--hp-error-fg)] px-1 py-0.5 text-[10px] leading-none font-semibold text-white tabular-nums">
           {unreadCount > 99 ? "99+" : unreadCount}
         </span>
       ) : null}

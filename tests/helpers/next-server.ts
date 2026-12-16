@@ -3,7 +3,9 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 
-async function getFreePort(): Promise<number> {
+const UNSAFE_PORTS = new Set([6000, 6665, 6666, 6667, 6668, 6669, 6697, 10080]);
+
+async function allocateEphemeralPort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
     server.unref();
@@ -18,6 +20,14 @@ async function getFreePort(): Promise<number> {
       server.close(() => resolve(port));
     });
   });
+}
+
+async function getFreePort(): Promise<number> {
+  for (let i = 0; i < 10; i++) {
+    const port = await allocateEphemeralPort();
+    if (!UNSAFE_PORTS.has(port)) return port;
+  }
+  return allocateEphemeralPort();
 }
 
 export interface RunningNextServer {

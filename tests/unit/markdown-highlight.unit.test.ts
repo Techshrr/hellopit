@@ -8,21 +8,21 @@ describe("markdown syntax highlighting & XSS protection", () => {
       `const count: number = 42;\nexport async function runTask(name: string) {\n  // comment\n  return \`ok:\${name}\`;\n}`,
       "ts"
     );
-    expect(tsHtml).toContain('<span class="hp-tok-kw">const</span>');
-    expect(tsHtml).toContain('<span class="hp-tok-num">42</span>');
-    expect(tsHtml).toContain('<span class="hp-tok-kw">export</span>');
-    expect(tsHtml).toContain('<span class="hp-tok-fn">runTask</span>');
-    expect(tsHtml).toContain('<span class="hp-tok-comment">// comment</span>');
-    expect(tsHtml).toContain('<span class="hp-tok-str">');
+    expect(tsHtml).toContain('<span class="hljs-keyword">const</span>');
+    expect(tsHtml).toContain('<span class="hljs-number">42</span>');
+    expect(tsHtml).toContain('<span class="hljs-keyword">export</span>');
+    expect(tsHtml).toContain('<span class="hljs-title function_">runTask</span>');
+    expect(tsHtml).toContain('<span class="hljs-comment">// comment</span>');
+    expect(tsHtml).toContain('<span class="hljs-string">');
 
     const sqlHtml = highlightCodeToSafeHtml(
       `SELECT id, username FROM accounts WHERE status = 'active' -- active only`,
       "sql"
     );
-    expect(sqlHtml).toContain('<span class="hp-tok-kw">SELECT</span>');
-    expect(sqlHtml).toContain('<span class="hp-tok-kw">FROM</span>');
-    expect(sqlHtml).toContain('<span class="hp-tok-str">&#39;active&#39;</span>');
-    expect(sqlHtml).toContain('<span class="hp-tok-comment">-- active only</span>');
+    expect(sqlHtml).toContain('<span class="hljs-keyword">SELECT</span>');
+    expect(sqlHtml).toContain('<span class="hljs-keyword">FROM</span>');
+    expect(sqlHtml).toContain('<span class="hljs-string">&#x27;active&#x27;</span>');
+    expect(sqlHtml).toContain('<span class="hljs-comment">-- active only</span>');
 
     expect(formatCodeLanguageLabel("ts")).toBe("TypeScript");
     expect(formatCodeLanguageLabel("sh")).toBe("Shell");
@@ -47,7 +47,7 @@ describe("markdown syntax highlighting & XSS protection", () => {
     });
 
     expect(rendered.html).toContain('<pre class="hp-code"><code class="language-ts">');
-    expect(rendered.html).toContain('<span class="hp-tok-kw">const</span>');
+    expect(rendered.html).toContain('<span class="hljs-keyword">const</span>');
     expect(rendered.html).not.toContain("<script>");
     expect(rendered.html).not.toContain("<img");
     expect(rendered.html).toContain("&lt;img");

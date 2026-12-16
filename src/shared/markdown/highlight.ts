@@ -1,3 +1,50 @@
+import hljs from "highlight.js/lib/core";
+import bash from "highlight.js/lib/languages/bash";
+import c from "highlight.js/lib/languages/c";
+import cpp from "highlight.js/lib/languages/cpp";
+import css from "highlight.js/lib/languages/css";
+import diff from "highlight.js/lib/languages/diff";
+import dockerfile from "highlight.js/lib/languages/dockerfile";
+import go from "highlight.js/lib/languages/go";
+import ini from "highlight.js/lib/languages/ini";
+import java from "highlight.js/lib/languages/java";
+import javascript from "highlight.js/lib/languages/javascript";
+import json from "highlight.js/lib/languages/json";
+import markdown from "highlight.js/lib/languages/markdown";
+import python from "highlight.js/lib/languages/python";
+import rust from "highlight.js/lib/languages/rust";
+import scss from "highlight.js/lib/languages/scss";
+import sql from "highlight.js/lib/languages/sql";
+import typescript from "highlight.js/lib/languages/typescript";
+import xml from "highlight.js/lib/languages/xml";
+import yaml from "highlight.js/lib/languages/yaml";
+
+let languagesRegistered = false;
+
+function ensureLanguagesRegistered(): void {
+  if (languagesRegistered) return;
+  hljs.registerLanguage("typescript", typescript);
+  hljs.registerLanguage("javascript", javascript);
+  hljs.registerLanguage("python", python);
+  hljs.registerLanguage("go", go);
+  hljs.registerLanguage("rust", rust);
+  hljs.registerLanguage("bash", bash);
+  hljs.registerLanguage("sql", sql);
+  hljs.registerLanguage("json", json);
+  hljs.registerLanguage("yaml", yaml);
+  hljs.registerLanguage("xml", xml);
+  hljs.registerLanguage("css", css);
+  hljs.registerLanguage("scss", scss);
+  hljs.registerLanguage("dockerfile", dockerfile);
+  hljs.registerLanguage("diff", diff);
+  hljs.registerLanguage("c", c);
+  hljs.registerLanguage("cpp", cpp);
+  hljs.registerLanguage("java", java);
+  hljs.registerLanguage("markdown", markdown);
+  hljs.registerLanguage("ini", ini);
+  languagesRegistered = true;
+}
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -9,10 +56,10 @@ function escapeHtml(text: string): string {
 
 const LANGUAGE_ALIASES: Record<string, string> = {
   ts: "typescript",
-  tsx: "tsx",
+  tsx: "typescript",
   typescript: "typescript",
   js: "javascript",
-  jsx: "jsx",
+  jsx: "javascript",
   javascript: "javascript",
   py: "python",
   python: "python",
@@ -26,34 +73,48 @@ const LANGUAGE_ALIASES: Record<string, string> = {
   zsh: "bash",
   sql: "sql",
   json: "json",
+  jsonc: "json",
   yml: "yaml",
   yaml: "yaml",
-  html: "html",
+  html: "xml",
   xml: "xml",
+  svg: "xml",
   css: "css",
   scss: "scss",
   dockerfile: "dockerfile",
   docker: "dockerfile",
   diff: "diff",
+  patch: "diff",
   c: "c",
   cpp: "cpp",
+  "c++": "cpp",
   java: "java",
   md: "markdown",
   markdown: "markdown",
+  ini: "ini",
+  toml: "ini",
+  env: "ini",
 };
 
 const DISPLAY_LANG_LABELS: Record<string, string> = {
-  typescript: "TypeScript",
+  ts: "TypeScript",
   tsx: "TSX",
-  javascript: "JavaScript",
+  typescript: "TypeScript",
+  js: "JavaScript",
   jsx: "JSX",
+  javascript: "JavaScript",
   python: "Python",
+  py: "Python",
   go: "Go",
   rust: "Rust",
   bash: "Shell",
+  sh: "Shell",
+  shell: "Shell",
+  zsh: "Zsh",
   sql: "SQL",
   json: "JSON",
   yaml: "YAML",
+  yml: "YAML",
   html: "HTML",
   xml: "XML",
   css: "CSS",
@@ -64,114 +125,37 @@ const DISPLAY_LANG_LABELS: Record<string, string> = {
   cpp: "C++",
   java: "Java",
   markdown: "Markdown",
+  md: "Markdown",
+  ini: "INI",
+  toml: "TOML",
 };
 
-export function formatCodeLanguageLabel(rawLang: string): string {
-  const norm = rawLang.trim().toLowerCase().replace(/^language-/, "");
+export function formatCodeLanguageLabel(rawLang?: string): string {
+  const norm = (rawLang ?? "").trim().toLowerCase().replace(/^language-/, "");
   if (!norm) return "文本";
-  const canonical = LANGUAGE_ALIASES[norm] ?? norm;
-  return DISPLAY_LANG_LABELS[canonical] ?? norm.toUpperCase();
-}
-
-const KEYWORDS_COMMON = new Set([
-  "const", "let", "var", "function", "return", "if", "else", "for", "while", "switch",
-  "case", "break", "continue", "default", "import", "from", "export", "type", "interface",
-  "class", "extends", "implements", "new", "async", "await", "try", "catch", "finally",
-  "throw", "typeof", "keyof", "in", "of", "as", "true", "false", "null", "undefined",
-  "def", "elif", "lambda", "with", "yield", "pass", "raise", "none", "and", "or", "not",
-  "fn", "pub", "mod", "use", "struct", "enum", "impl", "trait", "mut", "match", "package",
-  "func", "go", "defer", "chan", "select", "range", "map", "make",
-  "select", "insert", "update", "delete", "create", "alter", "drop", "table", "index",
-  "where", "join", "left", "right", "inner", "on", "group", "by", "order", "limit",
-  "values", "set", "into", "not", "exists", "and", "or", "as", "distinct", "primary",
-  "key", "references", "null", "begin", "commit", "rollback", "then", "end",
-  "fi", "done", "do", "echo", "exit", "local", "sudo", "apt", "docker", "pnpm", "git",
-  "from", "run", "copy", "workdir", "cmd", "entrypoint", "env", "expose", "user", "arg",
-]);
-
-function isKeyword(lang: string, word: string): boolean {
-  if (lang === "sql" || lang === "dockerfile") {
-    return KEYWORDS_COMMON.has(word.toLowerCase());
-  }
-  return KEYWORDS_COMMON.has(word);
+  return DISPLAY_LANG_LABELS[norm] ?? norm.toUpperCase();
 }
 
 /**
- * 纯 TypeScript 零依赖单遍语法高亮器（先对每一片段严格做 HTML 转义，仅输出 `<span class="hp-tok-*">`），
- * 运行在 `sanitize-html` 清洗之前，绝对防范任何原始 HTML/XSS 注入。
+ * 基于 highlight.js/lib/core 的同步语法高亮器，运行在服务端 `sanitize-html` 清洗之前：
+ * - 使用真实词法解析输出 `<span class="hljs-*">`，彻底取代脆弱正则染色；
+ * - 对未知或纯文本片段严格执行 HTML 实体转义，防止任何标签注入。
  */
 export function highlightCodeToSafeHtml(code: string, rawLang?: string): string {
   const norm = (rawLang ?? "").trim().toLowerCase().replace(/^language-/, "");
-  const lang = LANGUAGE_ALIASES[norm] ?? norm;
-  if (!lang || lang === "text" || lang === "plain") {
+  if (!norm || norm === "text" || norm === "plain" || norm === "plaintext") {
     return escapeHtml(code);
   }
 
-  if (lang === "diff") {
-    return code
-      .split("\n")
-      .map((line) => {
-        const escaped = escapeHtml(line);
-        if (line.startsWith("+") && !line.startsWith("+++")) {
-          return `<span class="hp-tok-str">${escaped}</span>`;
-        }
-        if (line.startsWith("-") && !line.startsWith("---")) {
-          return `<span class="hp-tok-num">${escaped}</span>`;
-        }
-        if (line.startsWith("@@") || line.startsWith("diff ") || line.startsWith("--- ") || line.startsWith("+++ ")) {
-          return `<span class="hp-tok-kw">${escaped}</span>`;
-        }
-        return escaped;
-      })
-      .join("\n");
+  ensureLanguagesRegistered();
+  const mappedLang = LANGUAGE_ALIASES[norm] ?? norm;
+  if (!hljs.getLanguage(mappedLang)) {
+    return escapeHtml(code);
   }
 
-  const tokenRegex =
-    /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|#[^\n]*|--\s[^\n]*|<!--[\s\S]*?-->)|(`(?:\\[\s\S]|[^`\\])*`|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')|(\b0x[0-9a-fA-F_]+\b|\b\d+(?:\.\d+)?(?:ms|s|px|rem|em|%)?\b)|(\b[A-Z][A-Za-z0-9_]*\b)|(\b[a-zA-Z_][a-zA-Z0-9_]*\b)(?=\s*\()|(\b[a-zA-Z_][a-zA-Z0-9_-]*\b)|([{}()[\].,:;+-/*=<>!&|?]+)/g;
-
-  let result = "";
-  let lastIndex = 0;
-
-  for (const match of code.matchAll(tokenRegex)) {
-    const idx = match.index ?? 0;
-    if (idx > lastIndex) {
-      result += escapeHtml(code.slice(lastIndex, idx));
-    }
-
-    const full = match[0];
-    const escaped = escapeHtml(full);
-    const [, commentTok, strTok, numTok, typeTok, fnTok, identTok, opTok] = match;
-
-    if (commentTok) {
-      result += `<span class="hp-tok-comment">${escaped}</span>`;
-    } else if (strTok) {
-      result += `<span class="hp-tok-str">${escaped}</span>`;
-    } else if (numTok) {
-      result += `<span class="hp-tok-num">${escaped}</span>`;
-    } else if (typeTok) {
-      result += isKeyword(lang, typeTok)
-        ? `<span class="hp-tok-kw">${escaped}</span>`
-        : `<span class="hp-tok-type">${escaped}</span>`;
-    } else if (fnTok) {
-      result += isKeyword(lang, fnTok)
-        ? `<span class="hp-tok-kw">${escaped}</span>`
-        : `<span class="hp-tok-fn">${escaped}</span>`;
-    } else if (identTok) {
-      result += isKeyword(lang, identTok)
-        ? `<span class="hp-tok-kw">${escaped}</span>`
-        : escaped;
-    } else if (opTok) {
-      result += `<span class="hp-tok-op">${escaped}</span>`;
-    } else {
-      result += escaped;
-    }
-
-    lastIndex = idx + full.length;
+  try {
+    return hljs.highlight(code, { language: mappedLang, ignoreIllegals: true }).value;
+  } catch {
+    return escapeHtml(code);
   }
-
-  if (lastIndex < code.length) {
-    result += escapeHtml(code.slice(lastIndex));
-  }
-
-  return result;
 }

@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { Bookmark, Eye, EyeOff } from "lucide-react";
+import { Button } from "@/components/ui";
+import { cn } from "@/design-system";
 import type { ViewerTopicPreferences } from "@/modules/engagement";
 
 export interface TopicPreferenceBarProps {
@@ -15,9 +18,7 @@ export function TopicPreferenceBar({
   const [bookmarked, setBookmarked] = useState(initial.bookmarked);
   const [watched, setWatched] = useState(initial.watched);
   const [ignored, setIgnored] = useState(initial.ignored);
-  const [pendingKey, setPendingKey] = useState<"bookmark" | "watch" | "ignore" | null>(
-    null
-  );
+  const [pendingKey, setPendingKey] = useState<"bookmark" | "watch" | "ignore" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function toggle(kind: "bookmark" | "watch" | "ignore") {
@@ -64,51 +65,51 @@ export function TopicPreferenceBar({
 
   return (
     <div className="inline-flex flex-wrap items-center gap-1.5">
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="xs"
         onClick={() => void toggle("bookmark")}
         disabled={pendingKey !== null}
         aria-pressed={bookmarked}
-        className={`rounded border px-2 py-0.5 text-[11px] font-medium transition ${
-          bookmarked
-            ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-            : "border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
-        }`}
+        className={cn(
+          bookmarked &&
+            "border-[var(--hp-warning-border)] bg-[var(--hp-warning-bg)] text-[var(--hp-warning-fg)]"
+        )}
       >
-        {bookmarked ? "已收藏" : "收藏"}
-      </button>
+        <Bookmark className="h-3 w-3" aria-hidden="true" />
+        <span>{bookmarked ? "已收藏" : "收藏"}</span>
+      </Button>
 
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="xs"
         onClick={() => void toggle("watch")}
         disabled={pendingKey !== null}
         aria-pressed={watched}
-        className={`rounded border px-2 py-0.5 text-[11px] font-medium transition ${
-          watched
-            ? "border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
-            : "border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
-        }`}
+        className={cn(
+          watched &&
+            "border-[var(--hp-info-border)] bg-[var(--hp-info-bg)] text-[var(--hp-info-fg)]"
+        )}
       >
-        {watched ? "已关注" : "关注"}
-      </button>
+        <Eye className="h-3 w-3" aria-hidden="true" />
+        <span>{watched ? "已关注" : "关注"}</span>
+      </Button>
 
-      <button
+      <Button
         type="button"
+        variant={ignored ? "secondary" : "outline"}
+        size="xs"
         onClick={() => void toggle("ignore")}
         disabled={pendingKey !== null}
         aria-pressed={ignored}
-        className={`rounded border px-2 py-0.5 text-[11px] font-medium transition ${
-          ignored
-            ? "border-neutral-400 bg-neutral-200 text-neutral-800 dark:border-neutral-600 dark:bg-neutral-700 dark:text-neutral-100"
-            : "border-neutral-200 bg-white text-neutral-500 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800"
-        }`}
       >
-        {ignored ? "取消忽略" : "忽略此主题"}
-      </button>
+        <EyeOff className="h-3 w-3" aria-hidden="true" />
+        <span>{ignored ? "取消忽略" : "忽略此主题"}</span>
+      </Button>
 
-      {error ? (
-        <span className="text-[11px] text-red-600 dark:text-red-400">{error}</span>
-      ) : null}
+      {error ? <span className="text-[11px] text-[var(--hp-error-fg)]">{error}</span> : null}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { NotificationCenterClient } from "@/components/notification/NotificationCenterClient";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
 import { listNotifications } from "@/modules/notification";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
@@ -32,21 +33,20 @@ export default async function NotificationsPage() {
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
-      <section className="space-y-4 rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="border-b border-neutral-100 pb-3 dark:border-neutral-800">
-          <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-            通知中心
-          </h1>
-          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+      <Card>
+        <CardHeader>
+          <CardTitle as="h1" className="text-base">通知中心</CardTitle>
+          <CardDescription>
             支持 @提及、主题与关注新回复及同对象赞同聚合，断开重连后自动补齐遗漏。
-          </p>
-        </header>
-
-        <NotificationCenterClient
-          initialItems={notificationData.items}
-          initialUnreadCount={notificationData.unreadCount}
-        />
-      </section>
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <NotificationCenterClient
+            initialItems={notificationData.items}
+            initialUnreadCount={notificationData.unreadCount}
+          />
+        </CardContent>
+      </Card>
     </SiteShell>
   );
 }

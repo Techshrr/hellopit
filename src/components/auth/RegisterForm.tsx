@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { Alert, Button, Checkbox, FormField, Input, toast } from "@/components/ui";
 import { zhCN } from "@/shared/copy/zh-CN";
 
 export interface RegisterFormProps {
@@ -69,7 +70,8 @@ export function RegisterForm({
         return;
       }
       setCodeCountdown(payload.cooldownSeconds ?? 60);
-      setCodeNotice(`验证码已发送至邮箱，${payload.expiresInMinutes ?? 10} 分钟内有效。`);
+      const msg = `验证码已发送至邮箱，${payload.expiresInMinutes ?? 10} 分钟内有效。`;
+      setCodeNotice(msg);
     } catch {
       setError("网络请求失败，请稍后重试");
     } finally {
@@ -124,6 +126,7 @@ export function RegisterForm({
         return;
       }
 
+      toast.success("账号创建成功");
       if (payload.user?.emailVerified) {
         router.push("/");
       } else {
@@ -140,89 +143,71 @@ export function RegisterForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error ? (
-        <div
-          role="alert"
-          className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-300"
-        >
+        <Alert variant="error" className="text-xs">
           {error}
-        </div>
+        </Alert>
       ) : null}
 
       {codeNotice ? (
-        <div
-          role="status"
-          className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-200"
-        >
+        <Alert variant="success" className="text-xs">
           {codeNotice}
-        </div>
+        </Alert>
       ) : null}
 
-      <div>
-        <label
-          htmlFor="reg-email"
-          className="block text-xs font-medium text-[var(--hp-text-secondary)]"
-        >
-          {zhCN.auth.emailLabel}
-        </label>
-        <div className="mt-1.5 flex gap-2">
-          <input
+      <FormField label={zhCN.auth.emailLabel} htmlFor="reg-email" required>
+        <div className="flex gap-2">
+          <Input
             id="reg-email"
             name="email"
             type="email"
+            size="lg"
             required
             autoComplete="email"
             placeholder="name@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="hp-input h-10 flex-1 px-3"
+            className="flex-1"
           />
-          <button
+          <Button
             type="button"
-            disabled={sendingCode || codeCountdown > 0}
+            variant="secondary"
+            size="lg"
+            loading={sendingCode}
+            disabled={codeCountdown > 0}
             onClick={() => void handleSendCode()}
-            className="hp-btn hp-btn-secondary h-10 shrink-0 px-3 text-xs"
+            className="shrink-0 text-xs tabular-nums"
           >
             {sendingCode
               ? "发送中..."
               : codeCountdown > 0
                 ? `${codeCountdown} 秒后重发`
                 : "发送验证码"}
-          </button>
+          </Button>
         </div>
-      </div>
+      </FormField>
 
-      <div>
-        <label
-          htmlFor="reg-email-code"
-          className="block text-xs font-medium text-[var(--hp-text-secondary)]"
-        >
-          邮箱验证码（6 位数字）
-        </label>
-        <input
+      <FormField label="邮箱验证码（6 位数字）" htmlFor="reg-email-code" required>
+        <Input
           id="reg-email-code"
           name="emailVerificationCode"
           type="text"
+          size="lg"
           inputMode="numeric"
           required
           maxLength={8}
           placeholder="请输入邮箱收到的 6 位验证码"
           value={emailVerificationCode}
           onChange={(e) => setEmailVerificationCode(e.target.value)}
-          className="hp-input mt-1.5 h-10 px-3 font-mono tracking-widest"
+          className="font-mono tracking-widest"
         />
-      </div>
+      </FormField>
 
-      <div>
-        <label
-          htmlFor="reg-username"
-          className="block text-xs font-medium text-[var(--hp-text-secondary)]"
-        >
-          {zhCN.auth.usernameLabel}
-        </label>
-        <input
+      <FormField label={zhCN.auth.usernameLabel} htmlFor="reg-username" required>
+        <Input
           id="reg-username"
           name="username"
           type="text"
+          size="lg"
           required
           minLength={3}
           maxLength={20}
@@ -231,22 +216,16 @@ export function RegisterForm({
           placeholder="支持 3–20 位字母、数字与下划线"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
-          className="hp-input mt-1.5 h-10 px-3"
         />
-      </div>
+      </FormField>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
-          <label
-            htmlFor="reg-password"
-            className="block text-xs font-medium text-[var(--hp-text-secondary)]"
-          >
-            {zhCN.auth.passwordLabel}
-          </label>
-          <input
+        <FormField label={zhCN.auth.passwordLabel} htmlFor="reg-password" required>
+          <Input
             id="reg-password"
             name="password"
             type="password"
+            size="lg"
             required
             minLength={8}
             maxLength={128}
@@ -254,21 +233,15 @@ export function RegisterForm({
             placeholder="至少 8 位字符"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="hp-input mt-1.5 h-10 px-3"
           />
-        </div>
+        </FormField>
 
-        <div>
-          <label
-            htmlFor="reg-password-confirm"
-            className="block text-xs font-medium text-[var(--hp-text-secondary)]"
-          >
-            确认密码
-          </label>
-          <input
+        <FormField label="确认密码" htmlFor="reg-password-confirm" required>
+          <Input
             id="reg-password-confirm"
             name="confirmPassword"
             type="password"
+            size="lg"
             required
             minLength={8}
             maxLength={128}
@@ -276,65 +249,51 @@ export function RegisterForm({
             placeholder="请再次输入密码"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            className="hp-input mt-1.5 h-10 px-3"
           />
-        </div>
+        </FormField>
       </div>
 
       {registrationMode === "invite_only" ? (
-        <div>
-          <label
-            htmlFor="reg-invite-code"
-            className="block text-xs font-medium text-[var(--hp-text-secondary)]"
-          >
-            一次性邀请码（当前仅开放受邀注册）
-          </label>
-          <input
+        <FormField label="一次性邀请码（当前仅开放受邀注册）" htmlFor="reg-invite-code" required>
+          <Input
             id="reg-invite-code"
             name="inviteCode"
             type="text"
+            size="lg"
             required
             maxLength={64}
             placeholder="例如 HP-XXXXXXXX"
             value={inviteCode}
             onChange={(e) => setInviteCode(e.target.value)}
-            className="hp-input mt-1.5 h-10 px-3 font-mono"
+            className="font-mono"
           />
-        </div>
+        </FormField>
       ) : null}
 
       {turnstileMode === "cloudflare" ? (
-        <div>
-          <label
-            htmlFor="reg-turnstile"
-            className="block text-xs font-medium text-[var(--hp-text-secondary)]"
-          >
-            人机安全校验
-          </label>
+        <FormField label="人机安全校验" htmlFor="reg-turnstile" required>
           {turnstileSiteKey ? (
-            <div className="cf-turnstile mt-1.5" data-sitekey={turnstileSiteKey} />
+            <div className="cf-turnstile mb-1.5" data-sitekey={turnstileSiteKey} />
           ) : null}
-          <input
+          <Input
             id="reg-turnstile"
             name="turnstileToken"
             type="text"
+            size="md"
             required
             placeholder="请完成人机验证"
             value={turnstileToken}
             onChange={(e) => setTurnstileToken(e.target.value)}
-            className="hp-input mt-1.5 h-9 px-3 text-xs"
           />
-        </div>
+        </FormField>
       ) : null}
 
-      <div className="space-y-2 rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface-subtle)] p-3 text-xs text-[var(--hp-text-secondary)]">
-        <label className="flex cursor-pointer items-start gap-2">
-          <input
+      <div className="space-y-2.5 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] p-3 text-xs text-[var(--hp-text-secondary)]">
+        <label htmlFor="reg-accept-terms" className="flex cursor-pointer items-center gap-2">
+          <Checkbox
             id="reg-accept-terms"
-            type="checkbox"
             checked={acceptTerms}
-            onChange={(e) => setAcceptTerms(e.target.checked)}
-            className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border-[var(--hp-border-strong)]"
+            onCheckedChange={(checked) => setAcceptTerms(checked === true)}
           />
           <span>
             我已阅读并同意
@@ -349,13 +308,11 @@ export function RegisterForm({
           </span>
         </label>
 
-        <label className="flex cursor-pointer items-start gap-2">
-          <input
+        <label htmlFor="reg-accept-privacy" className="flex cursor-pointer items-center gap-2">
+          <Checkbox
             id="reg-accept-privacy"
-            type="checkbox"
             checked={acceptPrivacy}
-            onChange={(e) => setAcceptPrivacy(e.target.checked)}
-            className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border-[var(--hp-border-strong)]"
+            onCheckedChange={(checked) => setAcceptPrivacy(checked === true)}
           />
           <span>
             我已阅读并同意
@@ -371,13 +328,9 @@ export function RegisterForm({
         </label>
       </div>
 
-      <button
-        type="submit"
-        disabled={submitting}
-        className="hp-btn hp-btn-primary h-10 w-full text-sm"
-      >
+      <Button type="submit" size="lg" loading={submitting} className="w-full">
         {submitting ? "正在提交注册..." : zhCN.auth.submitRegister}
-      </button>
+      </Button>
 
       <div className="text-right text-xs text-[var(--hp-text-muted)]">
         <Link href="/login" className="text-[var(--hp-accent)] hover:underline">

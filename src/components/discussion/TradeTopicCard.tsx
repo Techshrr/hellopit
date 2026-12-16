@@ -3,12 +3,19 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { PublicTradeDetail, TradeStatus } from "@/modules/discussion";
+import { TradeTypeBadge } from "@/components/business";
 import {
-  formatDateTimeCn,
-  formatTradeKind,
-  formatTradeTopicStatus,
-} from "@/shared/copy/labels";
+  Alert,
+  Badge,
+  Button,
+  Card,
+  FormField,
+  NativeSelect,
+  Textarea,
+  toast,
+} from "@/components/ui";
+import type { PublicTradeDetail, TradeStatus } from "@/modules/discussion";
+import { formatDateTimeCn, formatTradeTopicStatus } from "@/shared/copy/labels";
 
 export interface TradeTopicCardProps {
   topicPublicId: string;
@@ -51,13 +58,14 @@ export function TradeTopicCard({
           body: JSON.stringify({ targetStatus }),
         }
       );
-      const data = (await res.json().catch(() => ({}))) as {
-        error?: { message?: string };
-      };
+      const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
       if (!res.ok) {
-        setError(data.error?.message ?? "更新交易状态失败");
+        const msg = data.error?.message ?? "更新交易状态失败";
+        setError(msg);
+        toast.error(msg);
         return;
       }
+      toast.success(`交易状态已更新为「${formatTradeTopicStatus(targetStatus)}」`);
       router.refresh();
     } catch {
       setError("网络请求失败");
@@ -89,12 +97,15 @@ export function TradeTopicCard({
         intent?: { publicId?: string };
       };
       if (!res.ok) {
-        setError(data.error?.message ?? "发起交易意向失败");
+        const msg = data.error?.message ?? "发起交易意向失败";
+        setError(msg);
+        toast.error(msg);
         return;
       }
       setIntentSuccess(data.intent?.publicId ?? "CREATED");
       setIntentNote("");
       setIntentOpen(false);
+      toast.success("已提交交易意向，请等待发帖方确认");
     } catch {
       setError("网络请求失败");
     } finally {
@@ -111,47 +122,42 @@ export function TradeTopicCard({
       : "未标注价格";
 
   return (
-    <section className="mx-4 mt-3 space-y-3 rounded-lg border border-amber-200/90 bg-amber-50/50 p-3.5 text-xs dark:border-amber-800/60 dark:bg-amber-950/20">
+    <Card className="mx-4 mt-3 border-[var(--hp-warning-border)] bg-[var(--hp-warning-bg)]/45 p-3.5 text-xs space-y-3">
       {trade.tradeStatus === "Disputed" ? (
-        <div
-          role="alert"
-          className="rounded-md border border-red-300 bg-red-50 px-3 py-2 font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-200"
-        >
+        <Alert variant="error" className="text-xs font-medium">
           争议冻结警示：该交易主题当前处于争议核查冻结状态，回复功能已锁定，作者暂不可修改交易状态，请等待社区版主核查。
-        </div>
+        </Alert>
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded bg-amber-200/80 px-2 py-0.5 font-semibold text-amber-950 dark:bg-amber-900/70 dark:text-amber-100">
-            {formatTradeKind(trade.tradeKind)}
-          </span>
-          <span className="font-semibold text-[var(--hp-text)]">
+          <TradeTypeBadge kind={trade.tradeKind} />
+          <span className="font-semibold text-[var(--hp-text-primary)] tabular-nums">
             {`价格：${priceText}`}
           </span>
         </div>
 
-        <span
-          className={`rounded px-2 py-0.5 font-medium ${
+        <Badge
+          variant={
             trade.tradeStatus === "Disputed"
-              ? "bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200"
+              ? "danger"
               : trade.tradeStatus === "Active"
-                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200"
-                : "bg-[var(--hp-surface-muted)] text-[var(--hp-text-muted)]"
-          }`}
+                ? "success"
+                : "neutral"
+          }
         >
           {`状态：${formatTradeTopicStatus(trade.tradeStatus)}`}
-        </span>
+        </Badge>
       </div>
 
       {/* 外部联系方式严格由服务端按访问权限裁决后再传给视图 */}
-      <div className="rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface)] px-3 py-2">
+      <div className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-3 py-2">
         {!trade.contact.hasContact ? (
           <p className="text-[var(--hp-text-muted)]">
             作者未填写外部联系方式，请通过下方公开回复沟通。
           </p>
         ) : trade.contact.contactVisible && trade.contact.contactInfo ? (
-          <p className="font-mono text-[var(--hp-text)]">
+          <p className="font-mono text-[var(--hp-text-primary)]">
             {`外部联系方式：${trade.contact.contactInfo}`}
           </p>
         ) : (
@@ -167,70 +173,75 @@ export function TradeTopicCard({
         <div className="flex flex-wrap items-center gap-2">
           {trade.tradeStatus === "Active" ? (
             <>
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="xs"
+                loading={busyStatus === "Completed"}
                 disabled={busyStatus !== null}
                 onClick={() => void handleTransition("Completed")}
-                className="rounded border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
               >
                 标记为已成交
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="secondary"
+                size="xs"
+                loading={busyStatus === "Closed"}
                 disabled={busyStatus !== null}
                 onClick={() => void handleTransition("Closed")}
-                className="rounded border border-neutral-300 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"
               >
                 关闭交易
-              </button>
+              </Button>
             </>
           ) : (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="xs"
+              loading={busyStatus === "Active"}
               disabled={busyStatus !== null}
               onClick={() => void handleTransition("Active")}
-              className="rounded border border-sky-300 bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-800 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300"
             >
               重新激活（不顶帖）
-            </button>
+            </Button>
           )}
         </div>
       ) : null}
 
-      {error ? (
-        <p className="text-[11px] text-red-600 dark:text-red-400">{error}</p>
-      ) : null}
+      {error ? <Alert variant="error" className="text-xs">{error}</Alert> : null}
 
       {trade.tradeKind !== "deal" && trade.tradeStatus === "Active" ? (
-        <div className="space-y-2 border-t border-amber-200/80 pt-2.5 dark:border-amber-900/40">
+        <div className="space-y-2 border-t border-[var(--hp-warning-border)]/70 pt-2.5">
           {canSubmitIntent ? (
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <button
+                <Button
                   type="button"
+                  size="xs"
+                  variant="primary"
                   onClick={() => setIntentOpen((v) => !v)}
-                  className="rounded bg-neutral-900 px-3 py-1 text-[11px] font-medium text-white hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-900"
                 >
                   {intentOpen ? "收起意向表单" : "发起交易意向"}
-                </button>
+                </Button>
                 <Link
                   href="/trade-intents"
-                  className="text-[11px] text-neutral-600 underline hover:text-neutral-900 dark:text-neutral-300"
+                  className="text-xs text-[var(--hp-text-secondary)] underline hover:text-[var(--hp-text-primary)]"
                 >
                   前往交易意向工作台
                 </Link>
               </div>
               {intentOpen ? (
-                <form onSubmit={(e) => void handleSubmitIntent(e)} className="space-y-2 rounded border border-amber-300 bg-white p-2.5 dark:border-amber-800 dark:bg-neutral-900">
+                <form
+                  onSubmit={(e) => void handleSubmitIntent(e)}
+                  className="space-y-2.5 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface)] p-3"
+                >
                   {eligibleMerchants.length > 0 ? (
-                    <label className="block space-y-1">
-                      <span className="text-[11px] text-neutral-600 dark:text-neutral-300">
-                        参与主体身份
-                      </span>
-                      <select
+                    <FormField label="参与主体身份">
+                      <NativeSelect
+                        selectSize="sm"
                         value={intentMerchantPublicId}
                         onChange={(e) => setIntentMerchantPublicId(e.target.value)}
-                        className="w-full rounded border border-neutral-300 bg-white px-2 py-1 text-xs dark:border-neutral-700 dark:bg-neutral-950"
                       >
                         <option value="">以个人成员身份参与</option>
                         {eligibleMerchants.map((m) => (
@@ -238,41 +249,37 @@ export function TradeTopicCard({
                             {`代表认证商家：${m.displayName}`}
                           </option>
                         ))}
-                      </select>
-                    </label>
+                      </NativeSelect>
+                    </FormField>
                   ) : null}
-                  <textarea
+                  <Textarea
                     rows={2}
                     maxLength={1000}
                     value={intentNote}
                     onChange={(e) => setIntentNote(e.target.value)}
                     placeholder="填写补充说明（如期望对接时间、配置需求等，提交后等待发帖方决定是否建单）"
-                    className="w-full rounded border border-neutral-300 px-2 py-1 text-xs dark:border-neutral-700 dark:bg-neutral-950"
+                    className="min-h-[60px] text-xs"
                   />
-                  <button
-                    type="submit"
-                    disabled={intentBusy}
-                    className="rounded bg-emerald-700 px-3 py-1 text-[11px] font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
-                  >
-                    {intentBusy ? "提交中..." : "确认提交交易意向"}
-                  </button>
+                  <Button type="submit" size="xs" loading={intentBusy}>
+                    确认提交交易意向
+                  </Button>
                 </form>
               ) : null}
               {intentSuccess ? (
-                <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                <Alert variant="success" className="text-xs">
                   {`交易意向 ${intentSuccess} 已提交，请前往 `}
-                  <Link href={`/trade-intents?focus=${encodeURIComponent(intentSuccess)}`} className="underline">
+                  <Link href={`/trade-intents?focus=${encodeURIComponent(intentSuccess)}`} className="font-medium underline">
                     交易意向工作台
                   </Link>
                   {" 查看处理进度。"}
-                </p>
+                </Alert>
               ) : null}
             </div>
           ) : isAuthor ? (
-            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
               <Link
                 href="/trade-intents?scope=received"
-                className="font-medium text-amber-900 underline dark:text-amber-200"
+                className="font-medium text-[var(--hp-warning-fg)] underline"
               >
                 管理收到的交易意向
               </Link>
@@ -283,7 +290,7 @@ export function TradeTopicCard({
 
       {trade.statusHistory.length > 0 ? (
         <details className="text-[11px] text-[var(--hp-text-muted)]">
-          <summary className="cursor-pointer transition-colors hover:text-[var(--hp-text)]">
+          <summary className="cursor-pointer transition-colors hover:text-[var(--hp-text-primary)]">
             {`查看交易状态变更记录（${trade.statusHistory.length}）`}
           </summary>
           <ul className="mt-1.5 space-y-1 pl-2">
@@ -297,6 +304,6 @@ export function TradeTopicCard({
           </ul>
         </details>
       ) : null}
-    </section>
+    </Card>
   );
 }

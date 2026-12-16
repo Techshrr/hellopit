@@ -22,11 +22,9 @@ const ThemeContext = createContext<ThemeContextValue>({
 
 function applyThemeClass(mode: ThemeMode): void {
   const root = document.documentElement;
-  if (mode === "dark") {
-    root.classList.add("dark");
-  } else {
-    root.classList.remove("dark");
-  }
+  root.classList.toggle("dark", mode === "dark");
+  root.setAttribute("data-theme", mode);
+  root.style.colorScheme = mode;
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

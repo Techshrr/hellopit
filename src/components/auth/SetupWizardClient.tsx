@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Alert, Button, FormField, Input, toast } from "@/components/ui";
 
 interface SetupWizardClientProps {
   hasPendingSetupToken: boolean;
@@ -43,6 +44,7 @@ export function SetupWizardClient({ hasPendingSetupToken }: SetupWizardClientPro
         setError(data.error?.message ?? "系统初始化失败，请检查一次性凭证与输入格式");
         return;
       }
+      toast.success("超级管理员初始化完成");
       router.push("/admin#admin-email-allowlist");
       router.refresh();
     } catch {
@@ -54,8 +56,7 @@ export function SetupWizardClient({ hasPendingSetupToken }: SetupWizardClientPro
 
   return (
     <div className="space-y-4">
-      <div className="rounded border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-        <p className="font-semibold">安全初始化说明（ADR-0014）：</p>
+      <Alert variant="warning" title="安全初始化说明（ADR-0014）" className="text-xs">
         <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px]">
           <li>全站当前处于受控初始化状态，邮箱域名白名单默认为空（EMPTY_ALLOWLIST → DENY）。</li>
           <li>
@@ -67,109 +68,83 @@ export function SetupWizardClient({ hasPendingSetupToken }: SetupWizardClientPro
             创建首位 Super Admin 后请立即进入「系统管理后台 → 中央邮箱域名白名单」添加允许注册和收发的邮箱域名。
           </li>
         </ul>
-      </div>
+      </Alert>
 
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
         {error ? (
-          <div
-            role="alert"
-            className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
-          >
+          <Alert variant="error" className="text-xs">
             {error}
-          </div>
+          </Alert>
         ) : null}
 
-        <div>
-          <label
-            htmlFor="setup-token"
-            className="block text-xs font-medium text-neutral-700 dark:text-neutral-300"
-          >
-            一次性初始化凭证（Setup Token）
-          </label>
-          <input
+        <FormField label="一次性初始化凭证（Setup Token）" htmlFor="setup-token" required>
+          <Input
             id="setup-token"
             type="password"
+            size="lg"
             required
             autoComplete="off"
             value={setupToken}
             onChange={(e) => setSetupToken(e.target.value)}
             placeholder="粘贴终端输出的 Setup Token"
-            className="mt-1 w-full rounded border border-neutral-300 bg-white px-3 py-2 font-mono text-xs text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+            className="font-mono text-xs"
           />
-        </div>
+        </FormField>
 
-        <div>
-          <label
-            htmlFor="setup-username"
-            className="block text-xs font-medium text-neutral-700 dark:text-neutral-300"
-          >
-            首位超级管理员用户名（3–20 位 ASCII 字母/数字/下划线）
-          </label>
-          <input
+        <FormField
+          label="首位超级管理员用户名（3–20 位 ASCII 字母/数字/下划线）"
+          htmlFor="setup-username"
+          required
+        >
+          <Input
             id="setup-username"
             type="text"
+            size="lg"
             required
             minLength={3}
             maxLength={20}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder="例如：root_admin"
-            className="mt-1 w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
           />
-        </div>
+        </FormField>
 
-        <div>
-          <label
-            htmlFor="setup-password"
-            className="block text-xs font-medium text-neutral-700 dark:text-neutral-300"
-          >
-            超级管理员本地登录密码（至少 10 位）
-          </label>
-          <input
+        <FormField label="超级管理员本地登录密码（至少 10 位）" htmlFor="setup-password" required>
+          <Input
             id="setup-password"
             type="password"
+            size="lg"
             required
             minLength={10}
             maxLength={128}
             autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
           />
-        </div>
+        </FormField>
 
-        <div>
-          <label
-            htmlFor="setup-password-confirm"
-            className="block text-xs font-medium text-neutral-700 dark:text-neutral-300"
-          >
-            确认管理员密码
-          </label>
-          <input
+        <FormField label="确认管理员密码" htmlFor="setup-password-confirm" required>
+          <Input
             id="setup-password-confirm"
             type="password"
+            size="lg"
             required
             minLength={10}
             maxLength={128}
             autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            className="mt-1 w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
           />
-        </div>
+        </FormField>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full rounded bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
-        >
+        <Button type="submit" size="lg" loading={submitting} className="w-full">
           {submitting ? "正在初始化..." : "完成首位 Super Admin 初始化并进入后台"}
-        </button>
+        </Button>
       </form>
 
-      <div className="text-center text-xs text-neutral-500">
+      <div className="text-center text-xs text-[var(--hp-text-muted)]">
         已完成初始化？
-        <Link href="/login" className="ml-1 underline hover:text-neutral-900 dark:hover:text-neutral-100">
+        <Link href="/login" className="ml-1 text-[var(--hp-accent)] underline">
           前往登录页
         </Link>
       </div>

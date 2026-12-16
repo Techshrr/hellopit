@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Button, Card, EmptyState, List, ListItem } from "@/components/ui";
 import type { TopicListItem } from "@/modules/discussion";
 
 export interface SettingsPreferencesPanelProps {
@@ -52,77 +53,70 @@ export function SettingsPreferencesPanel({
   }
 
   return (
-    <section
-      id="topic-preferences"
-      className="grid grid-cols-1 gap-4 rounded border border-neutral-200 p-4 md:grid-cols-2 dark:border-neutral-800"
-    >
+    <Card id="topic-preferences" className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
       <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+        <h2 className="text-sm font-semibold text-[var(--hp-text-primary)] tabular-nums">
           {`我的收藏夹（${bookmarks.length}）`}
         </h2>
         {bookmarks.length === 0 ? (
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">暂无收藏的主题。</p>
+          <EmptyState compact title="暂无收藏" description="暂未收藏任何主题。" />
         ) : (
-          <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
+          <List className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)]">
             {bookmarks.map((item) => (
-              <li
-                key={item.publicId}
-                className="flex items-center justify-between gap-2 py-1.5 text-xs"
-              >
+              <ListItem key={item.publicId} className="flex items-center justify-between gap-2 py-2 text-xs">
                 <Link
                   href={`/t/${encodeURIComponent(item.publicId)}`}
-                  className="truncate text-neutral-800 hover:underline dark:text-neutral-200"
+                  className="truncate text-[var(--hp-text-primary)] hover:text-[var(--hp-accent)] hover:underline"
                 >
                   {item.title}
                 </Link>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="xs"
                   disabled={busyId === `b:${item.publicId}`}
                   onClick={() => void removeBookmark(item.publicId)}
-                  className="shrink-0 text-[11px] text-neutral-500 underline hover:text-neutral-800 dark:text-neutral-400"
+                  className="shrink-0"
                 >
                   取消收藏
-                </button>
-              </li>
+                </Button>
+              </ListItem>
             ))}
-          </ul>
+          </List>
         )}
       </div>
 
       <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+        <h2 className="text-sm font-semibold text-[var(--hp-text-primary)] tabular-nums">
           {`已忽略的主题（${ignores.length}）`}
         </h2>
         {ignores.length === 0 ? (
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            暂无被个人忽略的主题。
-          </p>
+          <EmptyState compact title="暂无忽略项" description="暂无被个人忽略的主题。" />
         ) : (
-          <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
+          <List className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)]">
             {ignores.map((item) => (
-              <li
-                key={item.publicId}
-                className="flex items-center justify-between gap-2 py-1.5 text-xs"
-              >
+              <ListItem key={item.publicId} className="flex items-center justify-between gap-2 py-2 text-xs">
                 <Link
                   href={`/t/${encodeURIComponent(item.publicId)}`}
-                  className="truncate text-neutral-800 hover:underline dark:text-neutral-200"
+                  className="truncate text-[var(--hp-text-primary)] hover:text-[var(--hp-accent)] hover:underline"
                 >
                   {item.title}
                 </Link>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="xs"
                   disabled={busyId === `i:${item.publicId}`}
                   onClick={() => void removeIgnore(item.publicId)}
-                  className="shrink-0 text-[11px] text-neutral-500 underline hover:text-neutral-800 dark:text-neutral-400"
+                  className="shrink-0"
                 >
                   取消忽略
-                </button>
-              </li>
+                </Button>
+              </ListItem>
             ))}
-          </ul>
+          </List>
         )}
       </div>
-    </section>
+    </Card>
   );
 }

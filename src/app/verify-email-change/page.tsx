@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
 import { VerifyEmailChangePanel } from "@/components/auth/VerifyEmailChangePanel";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -30,14 +31,14 @@ export default async function VerifyEmailChangePage({
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} viewer={viewer}>
-      <section className="mx-auto max-w-md rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="mb-4 border-b border-neutral-100 pb-3 dark:border-neutral-800">
-          <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-            确认更换绑定邮箱
-          </h1>
-        </header>
-        <VerifyEmailChangePanel token={token} />
-      </section>
+      <Card variant="elevated" className="mx-auto max-w-md">
+        <CardHeader className="border-b border-[var(--hp-divider)] pb-3">
+          <CardTitle as="h1" className="text-base">确认更换绑定邮箱</CardTitle>
+        </CardHeader>
+        <CardContent className="pt-4">
+          <VerifyEmailChangePanel token={token} />
+        </CardContent>
+      </Card>
     </SiteShell>
   );
 }

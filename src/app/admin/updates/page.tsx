@@ -5,6 +5,8 @@ import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminUpdatesClient } from "@/components/admin/AdminUpdatesClient";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { Alert, buttonVariants, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
+import { cn } from "@/design-system";
 import { getIdentityDeps, isSessionReauthenticated } from "@/modules/identity";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { getUpdateOverview, getUpdaterDeps } from "@/modules/updater";
@@ -31,9 +33,9 @@ export default async function AdminUpdatesPage() {
     const [tabs, nodes] = await Promise.all([listActiveTabs(db), listActiveNodes(db)]);
     return (
       <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
-        <section className="rounded-lg border border-red-200 bg-[var(--hp-surface)] p-5 text-xs text-red-700 dark:border-red-900 dark:text-red-300">
+        <Alert variant="error" className="text-xs">
           403 无权访问系统更新中心（仅授权管理员可操作）。
-        </section>
+        </Alert>
       </SiteShell>
     );
   }
@@ -45,29 +47,26 @@ export default async function AdminUpdatesPage() {
 
   return (
     <AdminShell viewer={access.auth.user} activePath="/admin/updates">
-      <section className="space-y-4 rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)] p-5">
-        <header className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--hp-border-soft)] pb-3">
+      <Card>
+        <CardHeader className="flex-row flex-wrap items-start justify-between gap-2">
           <div>
-            <h1 className="text-base font-semibold text-[var(--hp-text)]">
-              HelloPit 在线更新与维护中心
-            </h1>
-            <p className="mt-1 text-xs text-[var(--hp-text-muted)]">
+            <CardTitle as="h1" className="text-base">HelloPit 在线更新与维护中心</CardTitle>
+            <CardDescription>
               Ed25519 签名清单验签 · SHA-256 制品校验 · 自动备份与两阶段迁移 · 进程隔离原子切换与失败自动回滚。
-            </p>
+            </CardDescription>
           </div>
-          <Link
-            href="/admin"
-            className="hp-btn hp-btn-secondary hp-btn-sm"
-          >
+          <Link href="/admin" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
             ← 返回管理后台总览
           </Link>
-        </header>
+        </CardHeader>
 
-        <AdminUpdatesClient
-          initialOverview={overview}
-          initialReauthenticated={reauthenticated}
-        />
-      </section>
+        <CardContent>
+          <AdminUpdatesClient
+            initialOverview={overview}
+            initialReauthenticated={reauthenticated}
+          />
+        </CardContent>
+      </Card>
     </AdminShell>
   );
 }

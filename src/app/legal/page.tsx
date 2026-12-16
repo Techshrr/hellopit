@@ -2,6 +2,18 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { getServerLocale, getServerViewerAccess } from "@/app/_lib/viewer";
 import { SiteShell } from "@/components/layout/SiteShell";
+import {
+  Badge,
+  buttonVariants,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  List,
+  ListItem,
+} from "@/components/ui";
+import { cn } from "@/design-system";
 import { listPublicLegalDocuments } from "@/modules/legal";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
@@ -33,52 +45,53 @@ export default async function LegalIndexPage() {
       nodes={nodes}
       viewer={access.state === "verified" ? access.auth.user : null}
     >
-      <section className="space-y-4 rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3 dark:border-neutral-800">
+      <Card>
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-              HelloPit 法律政策与规则中心
-            </h1>
-            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+            <CardTitle as="h1" className="text-base">HelloPit 法律政策与规则中心</CardTitle>
+            <CardDescription>
               全部政策采用不可变版本号与内容哈希发布；工程模板占位内容将由执业法务审定后正式发布。
-            </p>
+            </CardDescription>
           </div>
           <Link
             href="/legal/privacy-requests"
-            className="rounded border border-neutral-300 px-3 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+            className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
           >
             隐私权利请求与数据导出入口
           </Link>
-        </header>
+        </CardHeader>
 
-        <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
-          {documents.map((doc) => (
-            <div
-              key={doc.slug}
-              className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
-            >
-              <div>
+        <CardContent className="p-0">
+          <List>
+            {documents.map((doc) => (
+              <ListItem key={doc.slug} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/legal/${doc.slug}`}
+                      className="font-medium text-[var(--hp-text-primary)] hover:text-[var(--hp-accent)] no-underline"
+                    >
+                      {doc.activeVersion?.title ?? doc.defaultTitleZhCn}
+                    </Link>
+                    {doc.activeVersion?.isMajorRevision ? (
+                      <Badge variant="warning">重大修订</Badge>
+                    ) : null}
+                  </div>
+                  <div className="text-xs text-[var(--hp-text-muted)]">
+                    当前版本：{doc.activeVersion?.version ?? "未发布"} · 适用范围：{doc.requiredAtScope}
+                  </div>
+                </div>
                 <Link
                   href={`/legal/${doc.slug}`}
-                  className="font-medium text-neutral-900 hover:underline dark:text-neutral-100"
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
                 >
-                  {doc.activeVersion?.title ?? doc.defaultTitleZhCn}
+                  阅读全文
                 </Link>
-                <div className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-                  当前版本：{doc.activeVersion?.version ?? "未发布"} · 范围：{doc.requiredAtScope}
-                  {doc.activeVersion?.isMajorRevision ? " · 重大修订" : ""}
-                </div>
-              </div>
-              <Link
-                href={`/legal/${doc.slug}`}
-                className="rounded border border-neutral-300 px-3 py-1 text-xs text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-              >
-                阅读全文
-              </Link>
-            </div>
-          ))}
-        </div>
-      </section>
+              </ListItem>
+            ))}
+          </List>
+        </CardContent>
+      </Card>
     </SiteShell>
   );
 }

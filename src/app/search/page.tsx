@@ -1,9 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Search } from "lucide-react";
 import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
 import { SiteShell } from "@/components/layout/SiteShell";
+import {
+  Badge,
+  Button,
+  buttonVariants,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  List,
+  ListItem,
+  NativeSelect,
+} from "@/components/ui";
+import { cn } from "@/design-system";
 import { getSearchDeps, searchPublicContent } from "@/modules/search";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
+import { formatDateTimeCn } from "@/shared/copy/labels";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -71,156 +89,164 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} viewer={viewer}>
-      <section className="space-y-4 rounded border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="border-b border-neutral-100 pb-3 dark:border-neutral-800">
-          <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-            站内搜索
-          </h1>
-          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+      <Card>
+        <CardHeader>
+          <CardTitle as="h1" className="text-base">站内搜索</CardTitle>
+          <CardDescription>
             检索公开 Topic 与 Reply 内容（自动排除已撤回、隐藏或受限信息）。
-          </p>
-        </header>
+          </CardDescription>
+        </CardHeader>
 
-        <form action="/search" method="GET" className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-          <input
-            type="search"
-            name="q"
-            defaultValue={q}
-            placeholder="关键词…"
-            aria-label="搜索关键词"
-            className="h-8 rounded border border-neutral-300 bg-neutral-50 px-2.5 text-xs text-neutral-900 focus:border-neutral-500 focus:outline-none sm:col-span-2 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-          />
-          <select
-            name="node"
-            defaultValue={nodeSlug}
-            aria-label="按节点筛选"
-            className="h-8 rounded border border-neutral-300 bg-neutral-50 px-2 text-xs text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-          >
-            <option value="">全部 Node</option>
-            {nodes.map((node) => (
-              <option key={node.slug} value={node.slug}>
-                {node.name}
-              </option>
-            ))}
-          </select>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              name="author"
-              defaultValue={author}
-              placeholder="作者用户名"
-              aria-label="按作者筛选"
-              className="h-8 min-w-0 flex-1 rounded border border-neutral-300 bg-neutral-50 px-2 text-xs text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-            />
-            <button
-              type="submit"
-              className="h-8 shrink-0 rounded bg-neutral-900 px-3 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
-            >
-              搜索
-            </button>
-          </div>
-          <select
-            name="tradeKind"
-            defaultValue={tradeKind}
-            aria-label="交易类型筛选"
-            className="h-8 rounded border border-neutral-300 bg-neutral-50 px-2 text-xs text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-          >
-            <option value="">全部交易类型</option>
-            <option value="sell">出售</option>
-            <option value="buy">求购</option>
-            <option value="service">服务</option>
-            <option value="deal">优惠</option>
-          </select>
-          <select
-            name="tradeStatus"
-            defaultValue={tradeStatus}
-            aria-label="交易状态筛选"
-            className="h-8 rounded border border-neutral-300 bg-neutral-50 px-2 text-xs text-neutral-900 focus:border-neutral-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-          >
-            <option value="">全部交易状态</option>
-            <option value="Active">进行中</option>
-            <option value="Completed">已成交</option>
-            <option value="Closed">已关闭</option>
-            <option value="Expired">已过期</option>
-            <option value="Disputed">争议冻结</option>
-          </select>
-        </form>
-
-        {!q && !nodeSlug && !author && !tradeKind && !tradeStatus ? (
-          <p className="py-6 text-center text-xs text-neutral-500 dark:text-neutral-400">
-            输入关键词、选择 Node 或指定作者即可开始搜索。
-          </p>
-        ) : searchResult.items.length === 0 ? (
-          <p className="py-6 text-center text-xs text-neutral-500 dark:text-neutral-400">
-            未找到匹配的公开主题或回复。
-          </p>
-        ) : (
-          <div className="space-y-3">
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              {`共命中 ${searchResult.total} 条公开结果`}
-            </p>
-            <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
-              {searchResult.items.map((hit) => {
-                const href =
-                  hit.docType === "reply" && hit.floor
-                    ? `/t/${encodeURIComponent(hit.topicPublicId)}?floor=${hit.floor}#reply-${hit.floor}`
-                    : `/t/${encodeURIComponent(hit.topicPublicId)}`;
-
-                return (
-                  <li key={`${hit.docType}:${hit.docPublicId}`} className="py-3">
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
-                      <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
-                        {hit.docType === "reply" && hit.floor
-                          ? `回复 #${hit.floor}`
-                          : "主题"}
-                      </span>
-                      <span>{hit.nodeSlug}</span>
-                      <span>·</span>
-                      <span>{hit.authorDisplayName}</span>
-                      <span>·</span>
-                      <time dateTime={hit.createdAt}>
-                        {hit.createdAt.slice(0, 16).replace("T", " ")}
-                      </time>
-                    </div>
-                    <Link
-                      href={href}
-                      className="mt-1 block text-sm font-medium text-neutral-900 hover:underline dark:text-neutral-100"
-                    >
-                      {hit.title}
-                    </Link>
-                    {hit.excerpt ? (
-                      <p className="mt-1 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
-                        {hit.excerpt}
-                      </p>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-
-            <div className="flex items-center justify-between pt-2 text-xs">
-              {searchResult.page > 1 ? (
-                <Link
-                  href={buildPageHref(searchResult.page - 1)}
-                  className="rounded border border-neutral-200 px-2.5 py-1 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300"
-                >
-                  上一页
-                </Link>
-              ) : (
-                <span />
-              )}
-              {searchResult.hasMore ? (
-                <Link
-                  href={buildPageHref(searchResult.page + 1)}
-                  className="rounded border border-neutral-200 px-2.5 py-1 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300"
-                >
-                  下一页
-                </Link>
-              ) : null}
+        <CardContent className="space-y-4">
+          <form action="/search" method="GET" className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+            <div className="sm:col-span-2">
+              <Input
+                type="search"
+                name="q"
+                size="sm"
+                defaultValue={q}
+                placeholder="关键词…"
+                aria-label="搜索关键词"
+                leadingIcon={<Search className="h-3.5 w-3.5" aria-hidden="true" />}
+              />
             </div>
-          </div>
-        )}
-      </section>
+
+            <NativeSelect
+              selectSize="sm"
+              name="node"
+              defaultValue={nodeSlug}
+              aria-label="按节点筛选"
+            >
+              <option value="">全部 Node</option>
+              {nodes.map((node) => (
+                <option key={node.slug} value={node.slug}>
+                  {node.name}
+                </option>
+              ))}
+            </NativeSelect>
+
+            <div className="flex gap-2">
+              <Input
+                type="text"
+                name="author"
+                size="sm"
+                defaultValue={author}
+                placeholder="作者用户名"
+                aria-label="按作者筛选"
+                className="min-w-0 flex-1"
+              />
+              <Button type="submit" size="sm" className="shrink-0">
+                搜索
+              </Button>
+            </div>
+
+            <NativeSelect
+              selectSize="sm"
+              name="tradeKind"
+              defaultValue={tradeKind}
+              aria-label="交易类型筛选"
+            >
+              <option value="">全部交易类型</option>
+              <option value="sell">出售</option>
+              <option value="buy">求购</option>
+              <option value="service">服务</option>
+              <option value="deal">优惠</option>
+            </NativeSelect>
+
+            <NativeSelect
+              selectSize="sm"
+              name="tradeStatus"
+              defaultValue={tradeStatus}
+              aria-label="交易状态筛选"
+            >
+              <option value="">全部交易状态</option>
+              <option value="Active">进行中</option>
+              <option value="Completed">已成交</option>
+              <option value="Closed">已关闭</option>
+              <option value="Expired">已过期</option>
+              <option value="Disputed">争议冻结</option>
+            </NativeSelect>
+          </form>
+
+          {!q && !nodeSlug && !author && !tradeKind && !tradeStatus ? (
+            <EmptyState
+              compact
+              icon={<Search className="h-4 w-4" />}
+              title="准备就绪"
+              description="输入关键词、选择 Node 或指定作者即可开始搜索。"
+            />
+          ) : searchResult.items.length === 0 ? (
+            <EmptyState
+              compact
+              title="未找到匹配结果"
+              description="未找到匹配的公开主题或回复，请尝试更换筛选条件。"
+            />
+          ) : (
+            <div className="space-y-3">
+              <p className="text-xs text-[var(--hp-text-muted)] tabular-nums">
+                {`共命中 ${searchResult.total} 条公开结果`}
+              </p>
+              <List className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)]">
+                {searchResult.items.map((hit) => {
+                  const href =
+                    hit.docType === "reply" && hit.floor
+                      ? `/t/${encodeURIComponent(hit.topicPublicId)}?floor=${hit.floor}#reply-${hit.floor}`
+                      : `/t/${encodeURIComponent(hit.topicPublicId)}`;
+
+                  return (
+                    <ListItem key={`${hit.docType}:${hit.docPublicId}`}>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--hp-text-muted)]">
+                        <Badge variant={hit.docType === "reply" ? "info" : "neutral"}>
+                          {hit.docType === "reply" && hit.floor ? `回复 #${hit.floor}` : "主题"}
+                        </Badge>
+                        <span>{hit.nodeSlug}</span>
+                        <span>·</span>
+                        <span>{hit.authorDisplayName}</span>
+                        <span>·</span>
+                        <time dateTime={hit.createdAt} className="tabular-nums">
+                          {formatDateTimeCn(hit.createdAt)}
+                        </time>
+                      </div>
+                      <Link
+                        href={href}
+                        className="mt-1 block text-sm font-medium text-[var(--hp-text-primary)] hover:text-[var(--hp-accent)] no-underline"
+                      >
+                        {hit.title}
+                      </Link>
+                      {hit.excerpt ? (
+                        <p className="mt-1 text-xs leading-relaxed text-[var(--hp-text-secondary)]">
+                          {hit.excerpt}
+                        </p>
+                      ) : null}
+                    </ListItem>
+                  );
+                })}
+              </List>
+
+              <div className="flex items-center justify-between pt-1 text-xs">
+                {searchResult.page > 1 ? (
+                  <Link
+                    href={buildPageHref(searchResult.page - 1)}
+                    className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                  >
+                    上一页
+                  </Link>
+                ) : (
+                  <span />
+                )}
+                {searchResult.hasMore ? (
+                  <Link
+                    href={buildPageHref(searchResult.page + 1)}
+                    className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                  >
+                    下一页
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </SiteShell>
   );
 }

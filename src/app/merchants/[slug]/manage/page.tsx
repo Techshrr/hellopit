@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
+import { MerchantMemberRoleBadge, MerchantStatusBadge } from "@/components/business";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { MerchantManageClient } from "@/components/merchant/MerchantManageClient";
+import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import {
   getActiveMembership,
   getMerchantByPublicIdOrSlug,
@@ -13,11 +15,7 @@ import {
   type MerchantType,
 } from "@/modules/merchant";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
-import {
-  formatMerchantOperatingStatus,
-  formatMerchantRole,
-  formatMerchantType,
-} from "@/shared/copy/labels";
+import { formatMerchantType } from "@/shared/copy/labels";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -58,45 +56,51 @@ export default async function MerchantManagePage({
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
-      <section className="space-y-4 rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)] p-5">
-        <header className="border-b border-[var(--hp-border-soft)] pb-3">
-          <h1 className="text-base font-semibold text-[var(--hp-text)]">
-            商家管理：{merchantRow.displayName}（{merchantRow.slug}）
-          </h1>
-          <p className="mt-1 text-xs text-[var(--hp-text-muted)]">
-            主体类型：{formatMerchantType(merchantRow.merchantType)} · 经营状态：
-            {formatMerchantOperatingStatus(merchantRow.operatingStatus)} · 我的角色：
-            {membership?.role ? formatMerchantRole(membership.role) : "受邀待加入"}
-          </p>
-        </header>
+      <Card>
+        <CardHeader className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle as="h1" className="text-base">
+              商家管理：{merchantRow.displayName}（{merchantRow.slug}）
+            </CardTitle>
+            <Badge variant="outline">{formatMerchantType(merchantRow.merchantType)}</Badge>
+            <MerchantStatusBadge status={merchantRow.operatingStatus} />
+            {membership?.role ? (
+              <MerchantMemberRoleBadge role={membership.role} />
+            ) : (
+              <Badge variant="subtle">受邀待加入</Badge>
+            )}
+          </div>
+        </CardHeader>
 
-        <MerchantManageClient
-          merchant={{
-            id: merchantRow.id,
-            publicId: merchantRow.publicId,
-            merchantType: merchantRow.merchantType as MerchantType,
-            operatingStatus: merchantRow.operatingStatus as MerchantOperatingStatus,
-            displayName: merchantRow.displayName,
-            slug: merchantRow.slug,
-            bio: merchantRow.bio,
-            verificationCountryCode: merchantRow.verificationCountryCode,
-            registrationCountryCode: merchantRow.registrationCountryCode,
-            operatingCountryCode: merchantRow.operatingCountryCode,
-            publicWebsiteUrl: merchantRow.publicWebsiteUrl,
-            publicSupportUrl: merchantRow.publicSupportUrl,
-            publicContactInfo: merchantRow.publicContactInfo,
-            showPublicContactInfo: merchantRow.showPublicContactInfo,
-            badgeScope: merchantRow.badgeScope,
-            verifiedAt: merchantRow.verifiedAt ? merchantRow.verifiedAt.toISOString() : null,
-            expiresAt: merchantRow.expiresAt ? merchantRow.expiresAt.toISOString() : null,
-            createdAt: merchantRow.createdAt.toISOString(),
-            viewerRole: (membership?.role as BusinessMerchantRole | undefined) ?? null,
-          }}
-          initialMembers={members}
-          initialInviteToken={inviteToken ?? null}
-          initialTransferToken={transferToken ?? null}
-        />
-      </section>
+        <CardContent>
+          <MerchantManageClient
+            merchant={{
+              id: merchantRow.id,
+              publicId: merchantRow.publicId,
+              merchantType: merchantRow.merchantType as MerchantType,
+              operatingStatus: merchantRow.operatingStatus as MerchantOperatingStatus,
+              displayName: merchantRow.displayName,
+              slug: merchantRow.slug,
+              bio: merchantRow.bio,
+              verificationCountryCode: merchantRow.verificationCountryCode,
+              registrationCountryCode: merchantRow.registrationCountryCode,
+              operatingCountryCode: merchantRow.operatingCountryCode,
+              publicWebsiteUrl: merchantRow.publicWebsiteUrl,
+              publicSupportUrl: merchantRow.publicSupportUrl,
+              publicContactInfo: merchantRow.publicContactInfo,
+              showPublicContactInfo: merchantRow.showPublicContactInfo,
+              badgeScope: merchantRow.badgeScope,
+              verifiedAt: merchantRow.verifiedAt ? merchantRow.verifiedAt.toISOString() : null,
+              expiresAt: merchantRow.expiresAt ? merchantRow.expiresAt.toISOString() : null,
+              createdAt: merchantRow.createdAt.toISOString(),
+              viewerRole: (membership?.role as BusinessMerchantRole | undefined) ?? null,
+            }}
+            initialMembers={members}
+            initialInviteToken={inviteToken ?? null}
+            initialTransferToken={transferToken ?? null}
+          />
+        </CardContent>
+      </Card>
     </SiteShell>
   );
 }

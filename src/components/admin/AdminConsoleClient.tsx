@@ -27,6 +27,23 @@ import type {
 } from "@/modules/moderation";
 import type { AdminNodeRecord, AdminTabRecord } from "@/modules/taxonomy";
 import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Checkbox,
+  EmptyState,
+  Input,
+  List,
+  ListItem,
+  NativeSelect,
+  Textarea,
+} from "@/components/ui";
+import {
   formatMerchantApplicationStatus,
   formatMerchantOperatingStatus,
   formatMerchantType,
@@ -607,656 +624,562 @@ export function AdminConsoleClient({
   return (
     <div className="space-y-6 text-xs">
       {error ? (
-        <div
-          role="alert"
-          className="rounded border border-red-200 bg-red-50 px-3 py-2 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
-        >
+        <Alert variant="error" title="操作失败">
           {error}
-        </div>
+        </Alert>
       ) : null}
       {notice ? (
-        <div
-          role="status"
-          className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
-        >
+        <Alert variant="success" title="操作已执行">
           {notice}
-        </div>
+        </Alert>
       ) : null}
 
       {/* 1. Tab 与 Node 编排 */}
-      <section
-        id="admin-taxonomy"
-        className="space-y-3 border-b border-[var(--hp-border)] pb-5"
-      >
-        <h2 className="text-sm font-semibold text-[var(--hp-text)]">
-          1. 版块分类与节点编排
-        </h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          <form onSubmit={handleCreateTab} className="space-y-2 rounded border border-neutral-200 p-3 dark:border-neutral-800">
-            <div className="font-medium text-neutral-800 dark:text-neutral-200">新建 Tab</div>
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                type="text"
-                required
-                placeholder="slug (如 tech)"
-                value={tabSlug}
-                onChange={(e) => setTabSlug(e.target.value)}
-                className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-              />
-              <input
-                type="text"
-                required
-                placeholder="显示名称"
-                value={tabName}
-                onChange={(e) => setTabName(e.target.value)}
-                className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-              />
-              <input
-                type="number"
-                placeholder="排序"
-                value={tabOrder}
-                onChange={(e) => setTabOrder(e.target.value)}
-                className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+      <Card id="admin-taxonomy">
+        <CardHeader>
+          <CardTitle>1. 版块分类与节点编排</CardTitle>
+          <CardDescription>维护首页一级分类（Tab）与社区节点（Node）及交易属性开关</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            <form
+              onSubmit={handleCreateTab}
+              className="space-y-2.5 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] p-3"
             >
-              创建 Tab
-            </button>
-          </form>
-
-          <form onSubmit={handleCreateNode} className="space-y-2 rounded border border-neutral-200 p-3 dark:border-neutral-800">
-            <div className="font-medium text-neutral-800 dark:text-neutral-200">新建 Node</div>
-            <div className="grid grid-cols-3 gap-2">
-              <select
-                value={nodeTabSlug}
-                onChange={(e) => setNodeTabSlug(e.target.value)}
-                className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-              >
-                {tabs.map((t) => (
-                  <option key={t.slug} value={t.slug}>
-                    {t.name} ({t.slug})
-                  </option>
-                ))}
-              </select>
-              <input
-                type="text"
-                required
-                placeholder="slug"
-                value={nodeSlug}
-                onChange={(e) => setNodeSlug(e.target.value)}
-                className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Node 名称"
-                value={nodeName}
-                onChange={(e) => setNodeName(e.target.value)}
-                className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <label className="inline-flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  checked={nodeTrade}
-                  onChange={(e) => setNodeTrade(e.target.checked)}
+              <div className="font-medium text-[var(--hp-text-primary)]">新建 Tab</div>
+              <div className="grid grid-cols-3 gap-2">
+                <Input
+                  size="sm"
+                  type="text"
+                  required
+                  placeholder="slug (如 tech)"
+                  value={tabSlug}
+                  onChange={(e) => setTabSlug(e.target.value)}
                 />
-                <span>启用 Trade Topic 交易属性</span>
-              </label>
-              <button
-                type="submit"
-                disabled={busy || !nodeTabSlug}
-                className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
-              >
-                创建 Node
-              </button>
-            </div>
-          </form>
-        </div>
+                <Input
+                  size="sm"
+                  type="text"
+                  required
+                  placeholder="显示名称"
+                  value={tabName}
+                  onChange={(e) => setTabName(e.target.value)}
+                />
+                <Input
+                  size="sm"
+                  type="number"
+                  placeholder="排序"
+                  value={tabOrder}
+                  onChange={(e) => setTabOrder(e.target.value)}
+                />
+              </div>
+              <Button type="submit" size="sm" disabled={busy}>
+                创建 Tab
+              </Button>
+            </form>
 
-        <div className="grid gap-3 md:grid-cols-2">
-          <div className="space-y-1">
-            <div className="font-medium text-neutral-700 dark:text-neutral-300">全部 Tab ({tabs.length})</div>
-            <ul className="divide-y divide-neutral-100 rounded border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
-              {tabs.map((tab) => (
-                <li key={tab.slug} className="flex items-center justify-between px-2.5 py-1.5">
-                  <span>
-                    <span className="font-mono">{tab.slug}</span> · {tab.name}（排序 {tab.sortOrder}）
-                  </span>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => handleToggleTabActive(tab)}
-                    className="rounded border border-neutral-200 px-2 py-0.5 hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+            <form
+              onSubmit={handleCreateNode}
+              className="space-y-2.5 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] p-3"
+            >
+              <div className="font-medium text-[var(--hp-text-primary)]">新建 Node</div>
+              <div className="grid grid-cols-3 gap-2">
+                <NativeSelect
+                  selectSize="sm"
+                  value={nodeTabSlug}
+                  onChange={(e) => setNodeTabSlug(e.target.value)}
+                >
+                  {tabs.map((t) => (
+                    <option key={t.slug} value={t.slug}>
+                      {t.name} ({t.slug})
+                    </option>
+                  ))}
+                </NativeSelect>
+                <Input
+                  size="sm"
+                  type="text"
+                  required
+                  placeholder="slug"
+                  value={nodeSlug}
+                  onChange={(e) => setNodeSlug(e.target.value)}
+                />
+                <Input
+                  size="sm"
+                  type="text"
+                  required
+                  placeholder="Node 名称"
+                  value={nodeName}
+                  onChange={(e) => setNodeName(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[var(--hp-text-secondary)]">
+                  <Checkbox
+                    checked={nodeTrade}
+                    onCheckedChange={(checked) => setNodeTrade(checked === true)}
+                  />
+                  <span>启用 Trade Topic 交易属性</span>
+                </label>
+                <Button type="submit" size="sm" disabled={busy || !nodeTabSlug}>
+                  创建 Node
+                </Button>
+              </div>
+            </form>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <div className="font-medium text-[var(--hp-text-secondary)]">
+                全部 Tab ({tabs.length})
+              </div>
+              <List>
+                {tabs.map((tab) => (
+                  <ListItem
+                    key={tab.slug}
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5"
                   >
-                    {tab.isActive ? "停用" : "启用"}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+                    <span>
+                      <span className="font-mono text-[var(--hp-text-primary)]">{tab.slug}</span> ·{" "}
+                      {tab.name}（排序 {tab.sortOrder}）
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={busy}
+                      onClick={() => handleToggleTabActive(tab)}
+                    >
+                      {tab.isActive ? "停用" : "启用"}
+                    </Button>
+                  </ListItem>
+                ))}
+              </List>
+            </div>
 
-          <div className="space-y-1">
-            <div className="font-medium text-neutral-700 dark:text-neutral-300">全部 Node ({nodes.length})</div>
-            <ul className="max-h-52 divide-y divide-neutral-100 overflow-y-auto rounded border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
-              {nodes.map((node) => (
-                <li key={node.slug} className="flex items-center justify-between gap-2 px-2.5 py-1.5">
-                  <span className="truncate">
-                    <span className="font-mono">{node.slug}</span> · {node.name} [{node.tabSlug}]
-                  </span>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleToggleNodeFlag(node, "isTradeEnabled")}
-                      className={`rounded border px-1.5 py-0.5 ${
-                        node.isTradeEnabled
-                          ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
-                          : "border-neutral-200 text-neutral-600 dark:border-neutral-700 dark:text-neutral-400"
-                      }`}
+            <div className="space-y-1.5">
+              <div className="font-medium text-[var(--hp-text-secondary)]">
+                全部 Node ({nodes.length})
+              </div>
+              <div className="max-h-52 overflow-y-auto">
+                <List>
+                  {nodes.map((node) => (
+                    <ListItem
+                      key={node.slug}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5"
                     >
-                      {node.isTradeEnabled ? "交易开" : "交易关"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleToggleNodeFlag(node, "isActive")}
-                      className="rounded border border-neutral-200 px-1.5 py-0.5 dark:border-neutral-700"
-                    >
-                      {node.isActive ? "启用中" : "已停用"}
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                      <span className="truncate">
+                        <span className="font-mono text-[var(--hp-text-primary)]">{node.slug}</span>{" "}
+                        · {node.name} [{node.tabSlug}]
+                      </span>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          type="button"
+                          variant={node.isTradeEnabled ? "secondary" : "outline"}
+                          size="xs"
+                          disabled={busy}
+                          onClick={() => handleToggleNodeFlag(node, "isTradeEnabled")}
+                          className={
+                            node.isTradeEnabled
+                              ? "border-[var(--hp-trade-border)] bg-[var(--hp-trade-bg)] text-[var(--hp-trade-fg)]"
+                              : undefined
+                          }
+                        >
+                          {node.isTradeEnabled ? "交易开" : "交易关"}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          disabled={busy}
+                          onClick={() => handleToggleNodeFlag(node, "isActive")}
+                        >
+                          {node.isActive ? "启用中" : "已停用"}
+                        </Button>
+                      </div>
+                    </ListItem>
+                  ))}
+                </List>
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
+        </CardContent>
+      </Card>
 
       {/* 2. Moderator 授权管理 */}
-      <section
-        id="admin-moderators"
-        className="space-y-3 border-b border-[var(--hp-border)] pb-5"
-      >
-        <h2 className="text-sm font-semibold text-[var(--hp-text)]">
-          2. 全站及节点版主委任与撤销
-        </h2>
-        <div className="grid gap-2 sm:grid-cols-4">
-          <input
-            type="text"
-            placeholder="用户名或 PublicID"
-            value={modTarget}
-            onChange={(e) => setModTarget(e.target.value)}
-            className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-          />
-          <select
-            value={modScope}
-            onChange={(e) => setModScope(e.target.value === "global" ? "global" : "node")}
-            className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-          >
-            <option value="node">指定 Node 范围</option>
-            <option value="global">全站 Moderator</option>
-          </select>
-          {modScope === "node" ? (
-            <select
-              value={modNodeSlug}
-              onChange={(e) => setModNodeSlug(e.target.value)}
-              className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-            >
-              {nodes.map((n) => (
-                <option key={n.slug} value={n.slug}>
-                  {n.name} ({n.slug})
-                </option>
-              ))}
-            </select>
-          ) : (
-            <div className="flex items-center px-2 text-neutral-500">全站节点生效</div>
-          )}
-          <input
-            type="text"
-            placeholder="审计原因（必填）"
-            value={modReason}
-            onChange={(e) => setModReason(e.target.value)}
-            className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => handleAssignModerator(false)}
-            className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
-          >
-            授予 Moderator 权限
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => handleAssignModerator(true)}
-            className="rounded border border-red-300 px-3 py-1 font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300"
-          >
-            撤销 Moderator 权限
-          </button>
-        </div>
-        {bindings.length > 0 ? (
-          <ul className="divide-y divide-neutral-100 rounded border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
-            {bindings.map((b) => (
-              <li key={`${b.accountPublicId}-${b.nodeSlug}`} className="flex justify-between px-2.5 py-1.5">
-                <span>
-                  @{b.username ?? b.accountPublicId} ({b.accountPublicId}) →{" "}
-                  <span className="font-mono">{b.nodeSlug}</span> ({b.nodeName})
-                </span>
-                <span className="text-neutral-400">{b.createdAt.slice(0, 10)}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </section>
-
-      {/* 3. Trust Level 手动赋权与解除 */}
-      <section
-        id="admin-trust-level"
-        className="space-y-3 border-b border-[var(--hp-border)] pb-5"
-      >
-        <h2 className="text-sm font-semibold text-[var(--hp-text)]">
-          3. 信任等级手动调整与覆盖解除
-        </h2>
-        <form onSubmit={handleSetTlOverride} className="space-y-2">
+      <Card id="admin-moderators">
+        <CardHeader>
+          <CardTitle>2. 全站及节点版主委任与撤销</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
           <div className="grid gap-2 sm:grid-cols-4">
-            <input
+            <Input
+              size="sm"
               type="text"
-              required
               placeholder="用户名或 PublicID"
-              value={tlTarget}
-              onChange={(e) => setTlTarget(e.target.value)}
-              className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+              value={modTarget}
+              onChange={(e) => setModTarget(e.target.value)}
             />
-            <select
-              value={tlLevel}
-              onChange={(e) => setTlLevel(e.target.value)}
-              className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
+            <NativeSelect
+              selectSize="sm"
+              value={modScope}
+              onChange={(e) => setModScope(e.target.value === "global" ? "global" : "node")}
             >
-              {[0, 1, 2, 3, 4, 5, 6, 7].map((lvl) => (
-                <option key={lvl} value={String(lvl)}>
-                  手动覆盖至 TL{lvl}
-                </option>
-              ))}
-            </select>
-            <input
+              <option value="node">指定 Node 范围</option>
+              <option value="global">全站 Moderator</option>
+            </NativeSelect>
+            {modScope === "node" ? (
+              <NativeSelect
+                selectSize="sm"
+                value={modNodeSlug}
+                onChange={(e) => setModNodeSlug(e.target.value)}
+              >
+                {nodes.map((n) => (
+                  <option key={n.slug} value={n.slug}>
+                    {n.name} ({n.slug})
+                  </option>
+                ))}
+              </NativeSelect>
+            ) : (
+              <div className="flex items-center px-2 text-[var(--hp-text-muted)]">全站节点生效</div>
+            )}
+            <Input
+              size="sm"
               type="text"
-              required
-              placeholder="调整/解除审计原因"
-              value={tlReason}
-              onChange={(e) => setTlReason(e.target.value)}
-              className="rounded border border-neutral-300 px-2 py-1 sm:col-span-2 dark:border-neutral-700 dark:bg-neutral-800"
+              placeholder="审计原因（必填）"
+              value={modReason}
+              onChange={(e) => setModReason(e.target.value)}
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
+            <Button
               type="button"
+              size="sm"
               disabled={busy}
-              onClick={handleLookupTrustLevel}
-              className="rounded border border-neutral-300 px-3 py-1 hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+              onClick={() => handleAssignModerator(false)}
             >
-              查询当前状态
-            </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
-            >
-              设置手动覆盖
-            </button>
-            <button
+              授予 Moderator 权限
+            </Button>
+            <Button
               type="button"
+              variant="destructive"
+              size="sm"
               disabled={busy}
-              onClick={handleClearTlOverride}
-              className="rounded border border-amber-300 px-3 py-1 font-medium text-amber-800 hover:bg-amber-50 disabled:opacity-50 dark:border-amber-800 dark:text-amber-300"
+              onClick={() => handleAssignModerator(true)}
             >
-              解除覆盖（恢复自动评估）
-            </button>
+              撤销 Moderator 权限
+            </Button>
           </div>
-          {tlLookupResult ? (
-            <div className="rounded bg-neutral-50 px-2.5 py-1.5 text-neutral-700 dark:bg-neutral-800/70 dark:text-neutral-200">
-              {tlLookupResult}
-            </div>
+          {bindings.length > 0 ? (
+            <List>
+              {bindings.map((b) => (
+                <ListItem
+                  key={`${b.accountPublicId}-${b.nodeSlug}`}
+                  className="flex justify-between gap-2 px-2.5 py-1.5"
+                >
+                  <span>
+                    @{b.username ?? b.accountPublicId} ({b.accountPublicId}) →{" "}
+                    <span className="font-mono">{b.nodeSlug}</span> ({b.nodeName})
+                  </span>
+                  <span className="text-[var(--hp-text-muted)]">{b.createdAt.slice(0, 10)}</span>
+                </ListItem>
+              ))}
+            </List>
           ) : null}
-        </form>
-      </section>
+        </CardContent>
+      </Card>
+
+      {/* 3. Trust Level 手动赋权与解除 */}
+      <Card id="admin-trust-level">
+        <CardHeader>
+          <CardTitle>3. 信任等级手动调整与覆盖解除</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSetTlOverride} className="space-y-2.5">
+            <div className="grid gap-2 sm:grid-cols-4">
+              <Input
+                size="sm"
+                type="text"
+                required
+                placeholder="用户名或 PublicID"
+                value={tlTarget}
+                onChange={(e) => setTlTarget(e.target.value)}
+              />
+              <NativeSelect
+                selectSize="sm"
+                value={tlLevel}
+                onChange={(e) => setTlLevel(e.target.value)}
+              >
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((lvl) => (
+                  <option key={lvl} value={String(lvl)}>
+                    手动覆盖至 TL{lvl}
+                  </option>
+                ))}
+              </NativeSelect>
+              <Input
+                size="sm"
+                type="text"
+                required
+                placeholder="调整/解除审计原因"
+                value={tlReason}
+                onChange={(e) => setTlReason(e.target.value)}
+                className="sm:col-span-2"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={handleLookupTrustLevel}
+              >
+                查询当前状态
+              </Button>
+              <Button type="submit" size="sm" disabled={busy}>
+                设置手动覆盖
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={busy}
+                onClick={handleClearTlOverride}
+              >
+                解除覆盖（恢复自动评估）
+              </Button>
+            </div>
+            {tlLookupResult ? (
+              <div className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-2.5 py-1.5 text-[var(--hp-text-secondary)]">
+                {tlLookupResult}
+              </div>
+            ) : null}
+          </form>
+        </CardContent>
+      </Card>
 
       {/* 4. 注册模式开关与一次性邀请码 */}
-      <section
-        id="admin-registration"
-        className="space-y-3 border-b border-[var(--hp-border)] pb-5"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-            4. 注册准入开关与一次性邀请码管理
-          </h2>
+      <Card id="admin-registration">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+          <CardTitle>4. 注册准入开关与一次性邀请码管理</CardTitle>
           <div className="flex items-center gap-2">
-            <span className="text-neutral-500">
+            <span className="text-[var(--hp-text-muted)]">
               当前模式：
-              <strong className="text-neutral-900 dark:text-neutral-100">
+              <strong className="text-[var(--hp-text-primary)]">
                 {regMode === "invite_only" ? "仅限邀请码注册" : "开放注册"}
               </strong>
             </span>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="xs"
               disabled={busy}
               onClick={() =>
                 handleSwitchRegistrationMode(regMode === "invite_only" ? "open" : "invite_only")
               }
-              className="rounded border border-neutral-300 px-2.5 py-1 font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
             >
               切换为{regMode === "invite_only" ? "开放注册" : "仅邀请码注册"}
-            </button>
+            </Button>
           </div>
-        </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <form onSubmit={handleCreateInvite} className="flex flex-wrap items-center gap-2">
+            <Input
+              size="sm"
+              type="text"
+              placeholder="邀请码备注（可选）"
+              value={inviteNote}
+              onChange={(e) => setInviteNote(e.target.value)}
+              className="max-w-52"
+            />
+            <Input
+              size="sm"
+              type="number"
+              min="1"
+              placeholder="有效小时数"
+              value={inviteExpiresHours}
+              onChange={(e) => setInviteExpiresHours(e.target.value)}
+              className="w-28"
+            />
+            <Button type="submit" size="sm" disabled={busy}>
+              生成一次性邀请码
+            </Button>
+          </form>
 
-        <form onSubmit={handleCreateInvite} className="flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            placeholder="邀请码备注（可选）"
-            value={inviteNote}
-            onChange={(e) => setInviteNote(e.target.value)}
-            className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-          />
-          <input
-            type="number"
-            min="1"
-            placeholder="有效小时数"
-            value={inviteExpiresHours}
-            onChange={(e) => setInviteExpiresHours(e.target.value)}
-            className="w-28 rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-          />
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
-          >
-            生成一次性邀请码
-          </button>
-        </form>
+          {latestCreatedCode ? (
+            <Alert variant="warning" title="新生成邀请码（请立即复制，刷新后不可再查看明文）">
+              <span className="font-mono">{latestCreatedCode}</span>
+            </Alert>
+          ) : null}
 
-        {latestCreatedCode ? (
-          <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 font-mono text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            新生成邀请码（请立即复制，刷新后不可再查看明文）：{latestCreatedCode}
-          </div>
-        ) : null}
-
-        <ul className="max-h-48 divide-y divide-neutral-100 overflow-y-auto rounded border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
-          {invites.map((inv) => (
-            <li key={inv.publicId} className="flex items-center justify-between gap-2 px-2.5 py-1.5">
-              <span>
-                <span className="font-mono">{inv.codePreview}</span> · [{inv.status}]
-                {inv.note ? ` · ${inv.note}` : ""}
-                {inv.usedByUsername ? ` · 使用者 @${inv.usedByUsername}` : ""}
-              </span>
-              {inv.status === "unused" ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => handleRevokeInvite(inv.publicId)}
-                  className="rounded border border-red-200 px-2 py-0.5 text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300"
+          <div className="max-h-48 overflow-y-auto">
+            <List>
+              {invites.map((inv) => (
+                <ListItem
+                  key={inv.publicId}
+                  className="flex items-center justify-between gap-2 px-2.5 py-1.5"
                 >
-                  作废
-                </button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </section>
+                  <span>
+                    <span className="font-mono">{inv.codePreview}</span> · [{inv.status}]
+                    {inv.note ? ` · ${inv.note}` : ""}
+                    {inv.usedByUsername ? ` · 使用者 @${inv.usedByUsername}` : ""}
+                  </span>
+                  {inv.status === "unused" ? (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="xs"
+                      disabled={busy}
+                      onClick={() => handleRevokeInvite(inv.publicId)}
+                    >
+                      作废
+                    </Button>
+                  ) : null}
+                </ListItem>
+              ))}
+            </List>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* 5. 永久封禁与系统配置 */}
       <section id="admin-config" className="grid gap-6 md:grid-cols-2">
-        <form onSubmit={handlePermanentBan} className="space-y-2 rounded border border-red-200 p-3 dark:border-red-900/60">
-          <h2 className="text-sm font-semibold text-red-700 dark:text-red-300">
-            5A. 永久封禁账号（即时吊销全部会话）
-          </h2>
-          <input
-            type="text"
-            required
-            placeholder="目标用户名或 PublicID"
-            value={banTarget}
-            onChange={(e) => setBanTarget(e.target.value)}
-            className="w-full rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-          />
-          <input
-            type="text"
-            required
-            placeholder="永久封禁依据与原因（必填，记入审计日志）"
-            value={banReason}
-            onChange={(e) => setBanReason(e.target.value)}
-            className="w-full rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-          />
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded bg-red-600 px-3 py-1 font-medium text-white hover:bg-red-700 disabled:opacity-50"
-          >
-            确认永久封禁
-          </button>
-        </form>
+        <Card className="border-[var(--hp-error-border)]">
+          <CardHeader>
+            <CardTitle className="text-[var(--hp-error-fg)]">
+              5A. 永久封禁账号（即时吊销全部会话）
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handlePermanentBan} className="space-y-2.5">
+              <Input
+                size="sm"
+                type="text"
+                required
+                placeholder="目标用户名或 PublicID"
+                value={banTarget}
+                onChange={(e) => setBanTarget(e.target.value)}
+              />
+              <Input
+                size="sm"
+                type="text"
+                required
+                placeholder="永久封禁依据与原因（必填，记入审计日志）"
+                value={banReason}
+                onChange={(e) => setBanReason(e.target.value)}
+              />
+              <Button type="submit" variant="destructive" size="sm" disabled={busy}>
+                确认永久封禁
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
 
-        <form onSubmit={handleSaveConfig} className="space-y-2 rounded border border-neutral-200 p-3 dark:border-neutral-800">
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-            5B. 系统可配置策略参数
-          </h2>
-          <select
-            value={selectedConfigKey}
-            onChange={(e) => {
-              const nextKey = e.target.value;
-              setSelectedConfigKey(nextKey as typeof selectedConfigKey);
-              const found = configs.find((c) => c.key === nextKey);
-              setConfigJsonText(JSON.stringify(found?.value ?? null, null, 2));
-            }}
-            className="w-full rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-          >
-            {configs.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.key} — {c.description}
-              </option>
-            ))}
-          </select>
-          <textarea
-            rows={4}
-            value={configJsonText}
-            onChange={(e) => setConfigJsonText(e.target.value)}
-            className="w-full rounded border border-neutral-300 px-2 py-1 font-mono text-[11px] dark:border-neutral-700 dark:bg-neutral-800"
-          />
-          <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="修改备注（可选）"
-              value={configReason}
-              onChange={(e) => setConfigReason(e.target.value)}
-              className="flex-1 rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-            />
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
-            >
-              保存配置
-            </button>
-          </div>
-        </form>
+        <Card>
+          <CardHeader>
+            <CardTitle>5B. 系统可配置策略参数</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSaveConfig} className="space-y-2.5">
+              <NativeSelect
+                selectSize="sm"
+                value={selectedConfigKey}
+                onChange={(e) => {
+                  const nextKey = e.target.value;
+                  setSelectedConfigKey(nextKey as typeof selectedConfigKey);
+                  const found = configs.find((c) => c.key === nextKey);
+                  setConfigJsonText(JSON.stringify(found?.value ?? null, null, 2));
+                }}
+              >
+                {configs.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.key} — {c.description}
+                  </option>
+                ))}
+              </NativeSelect>
+              <Textarea
+                rows={4}
+                value={configJsonText}
+                onChange={(e) => setConfigJsonText(e.target.value)}
+                className="font-mono text-[11px]"
+              />
+              <div className="flex gap-2">
+                <Input
+                  size="sm"
+                  type="text"
+                  placeholder="修改备注（可选）"
+                  value={configReason}
+                  onChange={(e) => setConfigReason(e.target.value)}
+                  className="flex-1"
+                />
+                <Button type="submit" size="sm" disabled={busy}>
+                  保存配置
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
       </section>
 
-      <section
-        id="admin-email-allowlist"
-        className="space-y-3 rounded border border-neutral-200 p-3 dark:border-neutral-800"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <Card id="admin-email-allowlist">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <div>
-            <h2 className="text-sm font-semibold text-[var(--hp-text)]">
-              6. 中央邮箱域名白名单管理
-            </h2>
-            <p className="mt-0.5 text-[11px] text-[var(--hp-text-muted)]">
+            <CardTitle>6. 中央邮箱域名白名单管理</CardTitle>
+            <CardDescription>
               遵循默认拒绝策略：空白名单期间禁止普通注册、登录与发信；新增或移除域名均要求完成管理员密码重验证并即时生效，禁止删空全站最后一条启用域名。
-            </p>
+            </CardDescription>
           </div>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="xs"
             onClick={() => setAllowlistBatchMode((v) => !v)}
-            className="rounded border border-neutral-300 px-2.5 py-1 text-[11px] font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
           >
             {allowlistBatchMode ? "切换单条添加" : "切换批量添加"}
-          </button>
-        </div>
-
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            clearFeedback();
-            setBusy(true);
-            try {
-              const domainsPayload = allowlistBatchMode
-                ? allowlistBatchInput
-                    .split(/[\r\n,;\s]+/)
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                : null;
-              const res = await fetch("/api/v1/admin/email-allowlist", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(
-                  domainsPayload
-                    ? {
-                        domains: domainsPayload,
-                        allowSubdomains: allowlistSubdomains,
-                        note: allowlistNote,
-                        reason: allowlistReason,
-                      }
-                    : {
-                        domain: allowlistDomainInput,
-                        allowSubdomains: allowlistSubdomains,
-                        note: allowlistNote,
-                        reason: allowlistReason,
-                      }
-                ),
-              });
-              const data = (await res.json().catch(() => ({}))) as {
-                entry?: EmailAllowlistRule;
-                entries?: EmailAllowlistRule[];
-                skippedCount?: number;
-                error?: { message?: string };
-              };
-              if (!res.ok || (!data.entry && !data.entries)) {
-                setError(data.error?.message ?? "添加白名单域名失败（若提示重验证，请先完成上方密码重验证）");
-                return;
-              }
-              const qs = new URLSearchParams({
-                status: allowlistStatusFilter,
-                ...(allowlistSearchQuery.trim() ? { q: allowlistSearchQuery.trim() } : {}),
-              });
-              const listRes = await fetch(`/api/v1/admin/email-allowlist?${qs.toString()}`);
-              if (listRes.ok) {
-                const listData = (await listRes.json()) as {
-                  entries: EmailAllowlistRule[];
-                  audits: EmailAllowlistAuditItem[];
-                };
-                setAllowlistEntries(listData.entries);
-                setAllowlistAudits(listData.audits);
-              }
-              setAllowlistDomainInput("");
-              setAllowlistBatchInput("");
-              setAllowlistNote("");
-              setAllowlistReason("");
-              setNotice(
-                data.entries
-                  ? `已批量启用 ${data.entries.length} 个域名${data.skippedCount ? `（去重跳过 ${data.skippedCount} 条）` : ""}`
-                  : `已启用允许域名：${data.entry!.normalizedDomain}`
-              );
-              router.refresh();
-            } finally {
-              setBusy(false);
-            }
-          }}
-          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
-        >
-          {allowlistBatchMode ? (
-            <textarea
-              rows={3}
-              required
-              placeholder="批量输入多个允许域名（每行或逗号分隔，最多 100 条），例如：&#10;example.com&#10;corp.example.org"
-              value={allowlistBatchInput}
-              onChange={(e) => setAllowlistBatchInput(e.target.value)}
-              className="rounded border border-neutral-300 px-2 py-1 font-mono sm:col-span-2 dark:border-neutral-700 dark:bg-neutral-800"
-            />
-          ) : (
-            <input
-              type="text"
-              required
-              placeholder="允许域名（例如 example.com）"
-              value={allowlistDomainInput}
-              onChange={(e) => setAllowlistDomainInput(e.target.value)}
-              className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-            />
-          )}
-          <input
-            type="text"
-            required
-            placeholder="审批/变更理由（必填，写不可篡改审计）"
-            value={allowlistReason}
-            onChange={(e) => setAllowlistReason(e.target.value)}
-            className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-          />
-          <input
-            type="text"
-            placeholder="备注（可选）"
-            value={allowlistNote}
-            onChange={(e) => setAllowlistNote(e.target.value)}
-            className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-800"
-          />
-          <label className="flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300">
-            <input
-              type="checkbox"
-              checked={allowlistSubdomains}
-              onChange={(e) => setAllowlistSubdomains(e.target.checked)}
-            />
-            显式允许子域名（默认关闭）
-          </label>
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 sm:col-span-2 dark:bg-neutral-100 dark:text-neutral-900"
-          >
-            {allowlistBatchMode ? "批量新增 / 启用允许域名" : "新增 / 启用允许域名"}
-          </button>
-        </form>
-
-        <div className="flex flex-wrap items-center gap-2 border-t border-neutral-100 pt-2 dark:border-neutral-800">
-          <input
-            type="search"
-            placeholder="按域名检索..."
-            value={allowlistSearchQuery}
-            onChange={(e) => setAllowlistSearchQuery(e.target.value)}
-            className="rounded border border-neutral-300 px-2 py-1 text-xs dark:border-neutral-700 dark:bg-neutral-800"
-          />
-          <select
-            aria-label="白名单状态筛选"
-            value={allowlistStatusFilter}
-            onChange={(e) =>
-              setAllowlistStatusFilter(e.target.value as "all" | "enabled" | "disabled")
-            }
-            className="rounded border border-neutral-300 bg-white px-2 py-1 text-xs dark:border-neutral-700 dark:bg-neutral-800"
-          >
-            <option value="all">全部状态</option>
-            <option value="enabled">仅已启用</option>
-            <option value="disabled">仅已移出</option>
-          </select>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={async () => {
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              clearFeedback();
               setBusy(true);
               try {
+                const domainsPayload = allowlistBatchMode
+                  ? allowlistBatchInput
+                      .split(/[\r\n,;\s]+/)
+                      .map((s) => s.trim())
+                      .filter(Boolean)
+                  : null;
+                const res = await fetch("/api/v1/admin/email-allowlist", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(
+                    domainsPayload
+                      ? {
+                          domains: domainsPayload,
+                          allowSubdomains: allowlistSubdomains,
+                          note: allowlistNote,
+                          reason: allowlistReason,
+                        }
+                      : {
+                          domain: allowlistDomainInput,
+                          allowSubdomains: allowlistSubdomains,
+                          note: allowlistNote,
+                          reason: allowlistReason,
+                        }
+                  ),
+                });
+                const data = (await res.json().catch(() => ({}))) as {
+                  entry?: EmailAllowlistRule;
+                  entries?: EmailAllowlistRule[];
+                  skippedCount?: number;
+                  error?: { message?: string };
+                };
+                if (!res.ok || (!data.entry && !data.entries)) {
+                  setError(
+                    data.error?.message ?? "添加白名单域名失败（若提示重验证，请先完成上方密码重验证）"
+                  );
+                  return;
+                }
                 const qs = new URLSearchParams({
                   status: allowlistStatusFilter,
                   ...(allowlistSearchQuery.trim() ? { q: allowlistSearchQuery.trim() } : {}),
@@ -1270,526 +1193,631 @@ export function AdminConsoleClient({
                   setAllowlistEntries(listData.entries);
                   setAllowlistAudits(listData.audits);
                 }
+                setAllowlistDomainInput("");
+                setAllowlistBatchInput("");
+                setAllowlistNote("");
+                setAllowlistReason("");
+                setNotice(
+                  data.entries
+                    ? `已批量启用 ${data.entries.length} 个域名${data.skippedCount ? `（去重跳过 ${data.skippedCount} 条）` : ""}`
+                    : `已启用允许域名：${data.entry!.normalizedDomain}`
+                );
+                router.refresh();
               } finally {
                 setBusy(false);
               }
             }}
-            className="rounded border border-neutral-300 px-2.5 py-1 text-xs hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2"
           >
-            搜索 / 刷新
-          </button>
-        </div>
+            {allowlistBatchMode ? (
+              <Textarea
+                rows={3}
+                required
+                placeholder="批量输入多个允许域名（每行或逗号分隔，最多 100 条），例如：&#10;example.com&#10;corp.example.org"
+                value={allowlistBatchInput}
+                onChange={(e) => setAllowlistBatchInput(e.target.value)}
+                className="font-mono sm:col-span-2"
+              />
+            ) : (
+              <Input
+                size="sm"
+                type="text"
+                required
+                placeholder="允许域名（例如 example.com）"
+                value={allowlistDomainInput}
+                onChange={(e) => setAllowlistDomainInput(e.target.value)}
+              />
+            )}
+            <Input
+              size="sm"
+              type="text"
+              required
+              placeholder="审批/变更理由（必填，写不可篡改审计）"
+              value={allowlistReason}
+              onChange={(e) => setAllowlistReason(e.target.value)}
+            />
+            <Input
+              size="sm"
+              type="text"
+              placeholder="备注（可选）"
+              value={allowlistNote}
+              onChange={(e) => setAllowlistNote(e.target.value)}
+            />
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--hp-text-secondary)]">
+              <Checkbox
+                checked={allowlistSubdomains}
+                onCheckedChange={(checked) => setAllowlistSubdomains(checked === true)}
+              />
+              显式允许子域名（默认关闭）
+            </label>
+            <Button type="submit" size="sm" disabled={busy} className="sm:col-span-2">
+              {allowlistBatchMode ? "批量新增 / 启用允许域名" : "新增 / 启用允许域名"}
+            </Button>
+          </form>
 
-        <div className="space-y-1">
-          {allowlistEntries.length === 0 ? (
-            <p className="text-neutral-500">当前无匹配的邮箱域名记录（若全站无启用记录则处于 EMPTY_ALLOWLIST → DENY 保护态）。</p>
-          ) : (
-            allowlistEntries.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-100 px-2 py-1.5 dark:border-neutral-800"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono font-medium">{item.normalizedDomain}</span>
-                  <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] dark:bg-neutral-800">
-                    {item.isEnabled ? "已启用" : "已禁用"}
-                  </span>
-                  {item.allowSubdomains ? (
-                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-                      含子域名
-                    </span>
-                  ) : null}
-                  <span className="text-[10px] text-neutral-500">
-                    操作人：{item.createdByUsername ?? "系统/CLI"} · 更新于 {item.updatedAt.slice(0, 16).replace("T", " ")} UTC
-                  </span>
-                </div>
-                {item.isEnabled ? (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={async () => {
-                      clearFeedback();
-                      setBusy(true);
-                      try {
-                        const res = await fetch(
-                          `/api/v1/admin/email-allowlist/${encodeURIComponent(item.normalizedDomain)}`,
-                          {
-                            method: "DELETE",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                              reason: allowlistReason.trim() || "管理员从后台移出允许域名",
-                            }),
-                          }
-                        );
-                        const data = (await res.json().catch(() => ({}))) as {
-                          error?: { message?: string };
-                        };
-                        if (!res.ok) {
-                          setError(data.error?.message ?? "移出白名单域名失败");
-                          return;
-                        }
-                        const listRes = await fetch("/api/v1/admin/email-allowlist");
-                        if (listRes.ok) {
-                          const listData = (await listRes.json()) as {
-                            entries: EmailAllowlistRule[];
-                            audits: EmailAllowlistAuditItem[];
-                          };
-                          setAllowlistEntries(listData.entries);
-                          setAllowlistAudits(listData.audits);
-                        }
-                        setNotice(`已移出允许域名（已有该域未验证及队列邮件将被拦截）：${item.normalizedDomain}`);
-                        router.refresh();
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                    className="rounded border border-red-300 px-2 py-0.5 text-[11px] text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300"
-                  >
-                    移出
-                  </button>
-                ) : null}
-              </div>
-            ))
-          )}
-        </div>
-
-        {allowlistAudits.length > 0 ? (
-          <div className="space-y-1 border-t border-neutral-100 pt-2 text-[11px] text-neutral-500 dark:border-neutral-800">
-            <div className="font-medium text-neutral-700 dark:text-neutral-300">最近修改记录：</div>
-            {allowlistAudits.slice(0, 5).map((a) => (
-              <div key={a.publicId}>
-                {a.createdAt.slice(0, 16).replace("T", " ")} UTC · {a.action} ·{" "}
-                <span className="font-mono">{a.normalizedDomain}</span> · {a.actorLabel}（{a.reason}）
-              </div>
-            ))}
+          <div className="flex flex-wrap items-center gap-2 border-t border-[var(--hp-border-soft)] pt-2.5">
+            <Input
+              size="sm"
+              type="search"
+              placeholder="按域名检索..."
+              value={allowlistSearchQuery}
+              onChange={(e) => setAllowlistSearchQuery(e.target.value)}
+              className="max-w-52"
+            />
+            <NativeSelect
+              selectSize="sm"
+              aria-label="白名单状态筛选"
+              value={allowlistStatusFilter}
+              onChange={(e) =>
+                setAllowlistStatusFilter(e.target.value as "all" | "enabled" | "disabled")
+              }
+              className="w-auto"
+            >
+              <option value="all">全部状态</option>
+              <option value="enabled">仅已启用</option>
+              <option value="disabled">仅已移出</option>
+            </NativeSelect>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  const qs = new URLSearchParams({
+                    status: allowlistStatusFilter,
+                    ...(allowlistSearchQuery.trim() ? { q: allowlistSearchQuery.trim() } : {}),
+                  });
+                  const listRes = await fetch(`/api/v1/admin/email-allowlist?${qs.toString()}`);
+                  if (listRes.ok) {
+                    const listData = (await listRes.json()) as {
+                      entries: EmailAllowlistRule[];
+                      audits: EmailAllowlistAuditItem[];
+                    };
+                    setAllowlistEntries(listData.entries);
+                    setAllowlistAudits(listData.audits);
+                  }
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              搜索 / 刷新
+            </Button>
           </div>
-        ) : null}
-      </section>
+
+          <div className="space-y-1.5">
+            {allowlistEntries.length === 0 ? (
+              <EmptyState
+                compact
+                title="当前无匹配的邮箱域名记录"
+                description="若全站无启用记录则处于 EMPTY_ALLOWLIST → DENY 保护态。"
+              />
+            ) : (
+              <List>
+                {allowlistEntries.map((item) => (
+                  <ListItem
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-medium text-[var(--hp-text-primary)]">
+                        {item.normalizedDomain}
+                      </span>
+                      <Badge variant={item.isEnabled ? "success" : "subtle"}>
+                        {item.isEnabled ? "已启用" : "已禁用"}
+                      </Badge>
+                      {item.allowSubdomains ? <Badge variant="warning">含子域名</Badge> : null}
+                      <span className="text-[11px] text-[var(--hp-text-muted)]">
+                        操作人：{item.createdByUsername ?? "系统/CLI"} · 更新于{" "}
+                        {item.updatedAt.slice(0, 16).replace("T", " ")} UTC
+                      </span>
+                    </div>
+                    {item.isEnabled ? (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="xs"
+                        disabled={busy}
+                        onClick={async () => {
+                          clearFeedback();
+                          setBusy(true);
+                          try {
+                            const res = await fetch(
+                              `/api/v1/admin/email-allowlist/${encodeURIComponent(item.normalizedDomain)}`,
+                              {
+                                method: "DELETE",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  reason: allowlistReason.trim() || "管理员从后台移出允许域名",
+                                }),
+                              }
+                            );
+                            const data = (await res.json().catch(() => ({}))) as {
+                              error?: { message?: string };
+                            };
+                            if (!res.ok) {
+                              setError(data.error?.message ?? "移出白名单域名失败");
+                              return;
+                            }
+                            const listRes = await fetch("/api/v1/admin/email-allowlist");
+                            if (listRes.ok) {
+                              const listData = (await listRes.json()) as {
+                                entries: EmailAllowlistRule[];
+                                audits: EmailAllowlistAuditItem[];
+                              };
+                              setAllowlistEntries(listData.entries);
+                              setAllowlistAudits(listData.audits);
+                            }
+                            setNotice(
+                              `已移出允许域名（已有该域未验证及队列邮件将被拦截）：${item.normalizedDomain}`
+                            );
+                            router.refresh();
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        移出
+                      </Button>
+                    ) : null}
+                  </ListItem>
+                ))}
+              </List>
+            )}
+          </div>
+
+          {allowlistAudits.length > 0 ? (
+            <div className="space-y-1 border-t border-[var(--hp-border-soft)] pt-2 text-[11px] text-[var(--hp-text-muted)]">
+              <div className="font-medium text-[var(--hp-text-secondary)]">最近修改记录：</div>
+              {allowlistAudits.slice(0, 5).map((a) => (
+                <div key={a.publicId}>
+                  {a.createdAt.slice(0, 16).replace("T", " ")} UTC · {a.action} ·{" "}
+                  <span className="font-mono">{a.normalizedDomain}</span> · {a.actorLabel}（
+                  {a.reason}）
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
 
       {/* 地区准入开关（V2-T05） */}
-      <section
-        id="admin-jurisdictions"
-        className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800"
-      >
-        <div>
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-            地区准入与合规开关（Jurisdiction Feature Gate）
-          </h2>
-          <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+      <Card id="admin-jurisdictions">
+        <CardHeader>
+          <CardTitle>地区准入与合规开关（Jurisdiction Feature Gate）</CardTitle>
+          <CardDescription>
             未配置的 ISO 3166-1 国家/地区默认拒绝商家入驻；请求 IP 仅作风控参考，绝不替代声明地校验。
-          </p>
-        </div>
-
-        <form
-          onSubmit={async (e: FormEvent) => {
-            e.preventDefault();
-            clearFeedback();
-            setBusy(true);
-            try {
-              const res = await fetch("/api/v1/admin/jurisdictions", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  countryCode: jurCountryCode.trim().toUpperCase(),
-                  individualMerchantEnabled: jurIndividual,
-                  businessMerchantEnabled: jurBusiness,
-                  tradeEnabled: jurTrade,
-                  minimumAge: jurMinAge.trim() ? Number(jurMinAge.trim()) : null,
-                  privacyRequestSlaDays: jurSlaDays.trim() ? Number(jurSlaDays.trim()) : null,
-                  notes: jurNotes.trim(),
-                  reason: jurReason.trim(),
-                }),
-              });
-              const data = (await res.json().catch(() => ({}))) as {
-                ok?: boolean;
-                policy?: AdminJurisdictionPolicyView;
-                error?: { message?: string };
-              };
-              if (!res.ok || !data.ok) {
-                setError(data.error?.message ?? "保存地区准入策略失败");
-                return;
-              }
-              const listRes = await fetch("/api/v1/admin/jurisdictions");
-              if (listRes.ok) {
-                const listData = (await listRes.json()) as {
-                  policies: AdminJurisdictionPolicyView[];
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <form
+            onSubmit={async (e: FormEvent) => {
+              e.preventDefault();
+              clearFeedback();
+              setBusy(true);
+              try {
+                const res = await fetch("/api/v1/admin/jurisdictions", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    countryCode: jurCountryCode.trim().toUpperCase(),
+                    individualMerchantEnabled: jurIndividual,
+                    businessMerchantEnabled: jurBusiness,
+                    tradeEnabled: jurTrade,
+                    minimumAge: jurMinAge.trim() ? Number(jurMinAge.trim()) : null,
+                    privacyRequestSlaDays: jurSlaDays.trim() ? Number(jurSlaDays.trim()) : null,
+                    notes: jurNotes.trim(),
+                    reason: jurReason.trim(),
+                  }),
+                });
+                const data = (await res.json().catch(() => ({}))) as {
+                  ok?: boolean;
+                  policy?: AdminJurisdictionPolicyView;
+                  error?: { message?: string };
                 };
-                setJurisdictionList(listData.policies);
+                if (!res.ok || !data.ok) {
+                  setError(data.error?.message ?? "保存地区准入策略失败");
+                  return;
+                }
+                const listRes = await fetch("/api/v1/admin/jurisdictions");
+                if (listRes.ok) {
+                  const listData = (await listRes.json()) as {
+                    policies: AdminJurisdictionPolicyView[];
+                  };
+                  setJurisdictionList(listData.policies);
+                }
+                setNotice(`已保存地区准入配置：${data.policy?.countryCode ?? jurCountryCode}`);
+                router.refresh();
+              } finally {
+                setBusy(false);
               }
-              setNotice(`已保存地区准入配置：${data.policy?.countryCode ?? jurCountryCode}`);
-              router.refresh();
-            } finally {
-              setBusy(false);
-            }
-          }}
-          className="grid grid-cols-1 gap-2 sm:grid-cols-3"
-        >
-          <input
-            type="text"
-            maxLength={2}
-            required
-            placeholder="ISO 2位代码 (如 SG / JP / US)"
-            value={jurCountryCode}
-            onChange={(e) => setJurCountryCode(e.target.value.toUpperCase())}
-            className="rounded border border-neutral-300 bg-white px-2.5 py-1 uppercase dark:border-neutral-700 dark:bg-neutral-950"
-          />
-          <input
-            type="number"
-            min={13}
-            max={120}
-            placeholder="最低年龄门槛（可留空）"
-            value={jurMinAge}
-            onChange={(e) => setJurMinAge(e.target.value)}
-            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
-          />
-          <input
-            type="number"
-            min={1}
-            max={365}
-            placeholder="隐私 SLA 天数（可留空）"
-            value={jurSlaDays}
-            onChange={(e) => setJurSlaDays(e.target.value)}
-            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
-          />
-          <div className="flex flex-wrap items-center gap-4 sm:col-span-3">
-            <label className="flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={jurIndividual}
-                onChange={(e) => setJurIndividual(e.target.checked)}
-              />
-              允许个人商家
-            </label>
-            <label className="flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={jurBusiness}
-                onChange={(e) => setJurBusiness(e.target.checked)}
-              />
-              允许企业商家
-            </label>
-            <label className="flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={jurTrade}
-                onChange={(e) => setJurTrade(e.target.checked)}
-              />
-              允许交易功能
-            </label>
-          </div>
-          <input
-            type="text"
-            placeholder="内部合规备注（不对外展示）"
-            value={jurNotes}
-            onChange={(e) => setJurNotes(e.target.value)}
-            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
-          />
-          <input
-            type="text"
-            required
-            placeholder="操作审计理由（必填）"
-            value={jurReason}
-            onChange={(e) => setJurReason(e.target.value)}
-            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
-          />
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+            }}
+            className="grid grid-cols-1 gap-2 sm:grid-cols-3"
           >
-            保存地区策略
-          </button>
-        </form>
+            <Input
+              size="sm"
+              type="text"
+              maxLength={2}
+              required
+              placeholder="ISO 2位代码 (如 SG / JP / US)"
+              value={jurCountryCode}
+              onChange={(e) => setJurCountryCode(e.target.value.toUpperCase())}
+              className="uppercase"
+            />
+            <Input
+              size="sm"
+              type="number"
+              min={13}
+              max={120}
+              placeholder="最低年龄门槛（可留空）"
+              value={jurMinAge}
+              onChange={(e) => setJurMinAge(e.target.value)}
+            />
+            <Input
+              size="sm"
+              type="number"
+              min={1}
+              max={365}
+              placeholder="隐私 SLA 天数（可留空）"
+              value={jurSlaDays}
+              onChange={(e) => setJurSlaDays(e.target.value)}
+            />
+            <div className="flex flex-wrap items-center gap-4 sm:col-span-3">
+              <label className="flex cursor-pointer items-center gap-1.5 text-[var(--hp-text-secondary)]">
+                <Checkbox
+                  checked={jurIndividual}
+                  onCheckedChange={(checked) => setJurIndividual(checked === true)}
+                />
+                允许个人商家
+              </label>
+              <label className="flex cursor-pointer items-center gap-1.5 text-[var(--hp-text-secondary)]">
+                <Checkbox
+                  checked={jurBusiness}
+                  onCheckedChange={(checked) => setJurBusiness(checked === true)}
+                />
+                允许企业商家
+              </label>
+              <label className="flex cursor-pointer items-center gap-1.5 text-[var(--hp-text-secondary)]">
+                <Checkbox
+                  checked={jurTrade}
+                  onCheckedChange={(checked) => setJurTrade(checked === true)}
+                />
+                允许交易功能
+              </label>
+            </div>
+            <Input
+              size="sm"
+              type="text"
+              placeholder="内部合规备注（不对外展示）"
+              value={jurNotes}
+              onChange={(e) => setJurNotes(e.target.value)}
+            />
+            <Input
+              size="sm"
+              type="text"
+              required
+              placeholder="操作审计理由（必填）"
+              value={jurReason}
+              onChange={(e) => setJurReason(e.target.value)}
+            />
+            <Button type="submit" size="sm" disabled={busy}>
+              保存地区策略
+            </Button>
+          </form>
 
-        {jurisdictionList.length === 0 ? (
-          <p className="text-[11px] text-neutral-500">
-            暂未配置任何开放国家/地区，所有国家默认拒绝商家入驻。
-          </p>
-        ) : (
-          <div className="space-y-1">
-            {jurisdictionList.map((item) => (
-              <div
-                key={item.countryCode}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-100 px-2.5 py-1.5 text-[11px] dark:border-neutral-800"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono font-semibold">{item.countryCode}</span>
-                  <span>个人商家：{item.individualMerchantEnabled ? "开" : "关"}</span>
-                  <span>企业商家：{item.businessMerchantEnabled ? "开" : "关"}</span>
-                  <span>交易：{item.tradeEnabled ? "开" : "关"}</span>
-                  {item.minimumAge !== null ? <span>最小年龄：{item.minimumAge}</span> : null}
-                  {item.privacyRequestSlaDays !== null ? (
-                    <span>隐私 SLA：{item.privacyRequestSlaDays}天</span>
+          {jurisdictionList.length === 0 ? (
+            <EmptyState
+              compact
+              title="暂未配置任何开放国家/地区"
+              description="所有国家默认拒绝商家入驻。"
+            />
+          ) : (
+            <List>
+              {jurisdictionList.map((item) => (
+                <ListItem
+                  key={item.countryCode}
+                  className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 text-[11px]"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-semibold text-[var(--hp-text-primary)]">
+                      {item.countryCode}
+                    </span>
+                    <Badge variant={item.individualMerchantEnabled ? "success" : "subtle"}>
+                      个人商家：{item.individualMerchantEnabled ? "开" : "关"}
+                    </Badge>
+                    <Badge variant={item.businessMerchantEnabled ? "success" : "subtle"}>
+                      企业商家：{item.businessMerchantEnabled ? "开" : "关"}
+                    </Badge>
+                    <Badge variant={item.tradeEnabled ? "trade" : "subtle"}>
+                      交易：{item.tradeEnabled ? "开" : "关"}
+                    </Badge>
+                    {item.minimumAge !== null ? <span>最小年龄：{item.minimumAge}</span> : null}
+                    {item.privacyRequestSlaDays !== null ? (
+                      <span>隐私 SLA：{item.privacyRequestSlaDays}天</span>
+                    ) : null}
+                  </div>
+                  {item.notes ? (
+                    <span className="text-[var(--hp-text-muted)]">{item.notes}</span>
                   ) : null}
-                </div>
-                {item.notes ? <span className="text-neutral-400">{item.notes}</span> : null}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+                </ListItem>
+              ))}
+            </List>
+          )}
+        </CardContent>
+      </Card>
 
       {/* 隐私权利请求队列（V2-T06） */}
-      <section
-        id="admin-privacy-requests"
-        className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800"
-      >
-        <div>
-          <h2 className="text-sm font-semibold text-[var(--hp-text)]">
-            隐私权利请求处理队列
-          </h2>
-          <p className="mt-0.5 text-[11px] text-[var(--hp-text-muted)]">
+      <Card id="admin-privacy-requests">
+        <CardHeader>
+          <CardTitle>隐私权利请求处理队列</CardTitle>
+          <CardDescription>
             支持审批数据导出、更正与删除请求，并记录人工合规交付与审计依据。
-          </p>
-        </div>
-
-        <form
-          onSubmit={async (e: FormEvent) => {
-            e.preventDefault();
-            clearFeedback();
-            setBusy(true);
-            try {
-              const target = privacyActionTarget.trim();
-              if (!target) {
-                setError("请输入需要处置的隐私请求单号 Public ID");
-                return;
-              }
-              const res = await fetch(
-                `/api/v1/admin/privacy-requests/${encodeURIComponent(target)}`,
-                {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    status: privacyActionStatus,
-                    resolutionSummary: privacyResolutionSummary.trim(),
-                    internalNotes: privacyInternalNotes.trim(),
-                    reason: privacyReason.trim(),
-                  }),
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <form
+            onSubmit={async (e: FormEvent) => {
+              e.preventDefault();
+              clearFeedback();
+              setBusy(true);
+              try {
+                const target = privacyActionTarget.trim();
+                if (!target) {
+                  setError("请输入需要处置的隐私请求单号 Public ID");
+                  return;
                 }
-              );
-              const data = (await res.json().catch(() => ({}))) as {
-                ok?: boolean;
-                error?: { message?: string };
-              };
-              if (!res.ok || !data.ok) {
-                setError(data.error?.message ?? "更新隐私请求状态失败");
-                return;
-              }
-              const listRes = await fetch("/api/v1/admin/privacy-requests");
-              if (listRes.ok) {
-                const listData = (await listRes.json()) as {
-                  requests: AdminPrivacyRequestView[];
+                const res = await fetch(
+                  `/api/v1/admin/privacy-requests/${encodeURIComponent(target)}`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      status: privacyActionStatus,
+                      resolutionSummary: privacyResolutionSummary.trim(),
+                      internalNotes: privacyInternalNotes.trim(),
+                      reason: privacyReason.trim(),
+                    }),
+                  }
+                );
+                const data = (await res.json().catch(() => ({}))) as {
+                  ok?: boolean;
+                  error?: { message?: string };
                 };
-                setPrivacyList(listData.requests);
+                if (!res.ok || !data.ok) {
+                  setError(data.error?.message ?? "更新隐私请求状态失败");
+                  return;
+                }
+                const listRes = await fetch("/api/v1/admin/privacy-requests");
+                if (listRes.ok) {
+                  const listData = (await listRes.json()) as {
+                    requests: AdminPrivacyRequestView[];
+                  };
+                  setPrivacyList(listData.requests);
+                }
+                setNotice(`已处置隐私请求 ${target} -> ${privacyActionStatus}`);
+                router.refresh();
+              } finally {
+                setBusy(false);
               }
-              setNotice(`已处置隐私请求 ${target} -> ${privacyActionStatus}`);
-              router.refresh();
-            } finally {
-              setBusy(false);
-            }
-          }}
-          className="grid grid-cols-1 gap-2 sm:grid-cols-3"
-        >
-          <input
-            type="text"
-            required
-            placeholder="请求单号 Public ID"
-            value={privacyActionTarget}
-            onChange={(e) => setPrivacyActionTarget(e.target.value)}
-            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
-          />
-          <select
-            value={privacyActionStatus}
-            onChange={(e) => setPrivacyActionStatus(e.target.value as PrivacyRequestStatus)}
-            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+            }}
+            className="grid grid-cols-1 gap-2 sm:grid-cols-3"
           >
-            <option value="under_review">under_review（审核中）</option>
-            <option value="in_progress">in_progress（处理中）</option>
-            <option value="completed">completed（完成 / 执行删除）</option>
-            <option value="rejected">rejected（驳回）</option>
-          </select>
-          <input
-            type="text"
-            required
-            placeholder="审核操作审计理由（必填）"
-            value={privacyReason}
-            onChange={(e) => setPrivacyReason(e.target.value)}
-            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
-          />
-          <input
-            type="text"
-            placeholder="对申请人展示的结果摘要（不含内部备注）"
-            value={privacyResolutionSummary}
-            onChange={(e) => setPrivacyResolutionSummary(e.target.value)}
-            className="rounded border border-neutral-300 bg-white px-2.5 py-1 sm:col-span-2 dark:border-neutral-700 dark:bg-neutral-950"
-          />
-          <input
-            type="text"
-            placeholder="内部合规备注（不对外导出）"
-            value={privacyInternalNotes}
-            onChange={(e) => setPrivacyInternalNotes(e.target.value)}
-            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
-          />
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 sm:w-fit dark:bg-neutral-100 dark:text-neutral-900"
-          >
-            提交隐私处置
-          </button>
-        </form>
+            <Input
+              size="sm"
+              type="text"
+              required
+              placeholder="请求单号 Public ID"
+              value={privacyActionTarget}
+              onChange={(e) => setPrivacyActionTarget(e.target.value)}
+            />
+            <NativeSelect
+              selectSize="sm"
+              value={privacyActionStatus}
+              onChange={(e) => setPrivacyActionStatus(e.target.value as PrivacyRequestStatus)}
+            >
+              <option value="under_review">under_review（审核中）</option>
+              <option value="in_progress">in_progress（处理中）</option>
+              <option value="completed">completed（完成 / 执行删除）</option>
+              <option value="rejected">rejected（驳回）</option>
+            </NativeSelect>
+            <Input
+              size="sm"
+              type="text"
+              required
+              placeholder="审核操作审计理由（必填）"
+              value={privacyReason}
+              onChange={(e) => setPrivacyReason(e.target.value)}
+            />
+            <Input
+              size="sm"
+              type="text"
+              placeholder="对申请人展示的结果摘要（不含内部备注）"
+              value={privacyResolutionSummary}
+              onChange={(e) => setPrivacyResolutionSummary(e.target.value)}
+              className="sm:col-span-2"
+            />
+            <Input
+              size="sm"
+              type="text"
+              placeholder="内部合规备注（不对外导出）"
+              value={privacyInternalNotes}
+              onChange={(e) => setPrivacyInternalNotes(e.target.value)}
+            />
+            <Button type="submit" size="sm" disabled={busy} className="sm:w-fit">
+              提交隐私处置
+            </Button>
+          </form>
 
-        {privacyList.length === 0 ? (
-          <p className="text-[11px] text-neutral-500">当前暂无待处置隐私请求。</p>
-        ) : (
-          <div className="space-y-1">
-            {privacyList.map((item) => (
-              <div
-                key={item.publicId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-100 px-2.5 py-1.5 text-[11px] dark:border-neutral-800"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono font-semibold">{item.publicId}</span>
-                  <span>{item.requestType}</span>
-                  <span className="rounded bg-[var(--hp-surface-muted)] px-1.5 py-0.5 text-[var(--hp-text)]">
-                    {formatPrivacyRequestStatus(item.status)}
-                  </span>
-                  <span>{item.requesterEmailMasked}</span>
-                  <span>{item.deliveryChannel}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPrivacyActionTarget(item.publicId)}
-                  className="text-neutral-600 hover:underline dark:text-neutral-300"
+          {privacyList.length === 0 ? (
+            <EmptyState compact title="当前暂无待处置隐私请求" />
+          ) : (
+            <List>
+              {privacyList.map((item) => (
+                <ListItem
+                  key={item.publicId}
+                  className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 text-[11px]"
                 >
-                  选中处置
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-semibold text-[var(--hp-text-primary)]">
+                      {item.publicId}
+                    </span>
+                    <span>{item.requestType}</span>
+                    <Badge variant="subtle">{formatPrivacyRequestStatus(item.status)}</Badge>
+                    <span>{item.requesterEmailMasked}</span>
+                    <span className="text-[var(--hp-text-muted)]">{item.deliveryChannel}</span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="xs"
+                    onClick={() => setPrivacyActionTarget(item.publicId)}
+                  >
+                    选中处置
+                  </Button>
+                </ListItem>
+              ))}
+            </List>
+          )}
+        </CardContent>
+      </Card>
 
       {/* 商家主体认证审核（V2-T10） */}
-      <section
-        id="admin-merchant-applications"
-        className="space-y-3 rounded border border-neutral-200 p-4 dark:border-neutral-800"
-      >
-        <div>
-          <h2 className="text-sm font-semibold text-[var(--hp-text)]">
-            商家认证审核队列
-          </h2>
-          <p className="mt-0.5 text-[11px] text-[var(--hp-text-muted)]">
+      <Card id="admin-merchant-applications">
+        <CardHeader>
+          <CardTitle>商家认证审核队列</CardTitle>
+          <CardDescription>
             核验通过仅将商家经营态更新为已认证，绝不自动提升关联账号的社区信任等级。
-          </p>
-        </div>
-
-        <form
-          onSubmit={async (e: FormEvent) => {
-            e.preventDefault();
-            clearFeedback();
-            setBusy(true);
-            try {
-              const target = appTargetId.trim();
-              if (!target) {
-                setError("请输入认证申请编号");
-                return;
-              }
-              const res = await fetch(
-                `/api/v1/admin/merchant-applications/${encodeURIComponent(target)}/decision`,
-                {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    decision: appDecision,
-                    notes: appNotes.trim(),
-                  }),
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <form
+            onSubmit={async (e: FormEvent) => {
+              e.preventDefault();
+              clearFeedback();
+              setBusy(true);
+              try {
+                const target = appTargetId.trim();
+                if (!target) {
+                  setError("请输入认证申请编号");
+                  return;
                 }
-              );
-              const data = (await res.json().catch(() => ({}))) as {
-                ok?: boolean;
-                error?: { message?: string };
-              };
-              if (!res.ok || !data.ok) {
-                setError(data.error?.message ?? "商家审核操作失败");
-                return;
-              }
-              const listRes = await fetch("/api/v1/admin/merchant-applications");
-              if (listRes.ok) {
-                const listData = (await listRes.json()) as {
-                  applications: MerchantApplicationView[];
+                const res = await fetch(
+                  `/api/v1/admin/merchant-applications/${encodeURIComponent(target)}/decision`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      decision: appDecision,
+                      notes: appNotes.trim(),
+                    }),
+                  }
+                );
+                const data = (await res.json().catch(() => ({}))) as {
+                  ok?: boolean;
+                  error?: { message?: string };
                 };
-                setMerchantAppList(listData.applications);
+                if (!res.ok || !data.ok) {
+                  setError(data.error?.message ?? "商家审核操作失败");
+                  return;
+                }
+                const listRes = await fetch("/api/v1/admin/merchant-applications");
+                if (listRes.ok) {
+                  const listData = (await listRes.json()) as {
+                    applications: MerchantApplicationView[];
+                  };
+                  setMerchantAppList(listData.applications);
+                }
+                setNotice(`已审核商家申请 ${target} -> ${appDecision}`);
+                router.refresh();
+              } finally {
+                setBusy(false);
               }
-              setNotice(`已审核商家申请 ${target} -> ${appDecision}`);
-              router.refresh();
-            } finally {
-              setBusy(false);
-            }
-          }}
-          className="grid grid-cols-1 gap-2 sm:grid-cols-3"
-        >
-          <input
-            type="text"
-            required
-            placeholder="申请单号 Public ID"
-            value={appTargetId}
-            onChange={(e) => setAppTargetId(e.target.value)}
-            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
-          />
-          <select
-            value={appDecision}
-            onChange={(e) => setAppDecision(e.target.value as MerchantVerificationDecision)}
-            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+            }}
+            className="grid grid-cols-1 gap-2 sm:grid-cols-3"
           >
-            <option value="under_review">under_review（标记审核中）</option>
-            <option value="needs_information">needs_information（退回补件）</option>
-            <option value="verified">verified（核验通过）</option>
-            <option value="rejected">rejected（拒绝申请）</option>
-          </select>
-          <input
-            type="text"
-            required
-            placeholder="审核决定及理由说明（必填）"
-            value={appNotes}
-            onChange={(e) => setAppNotes(e.target.value)}
-            className="rounded border border-neutral-300 bg-white px-2.5 py-1 dark:border-neutral-700 dark:bg-neutral-950"
-          />
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded bg-neutral-900 px-3 py-1 font-medium text-white hover:bg-neutral-800 disabled:opacity-50 sm:w-fit dark:bg-neutral-100 dark:text-neutral-900"
-          >
-            提交商家审核结论
-          </button>
-        </form>
+            <Input
+              size="sm"
+              type="text"
+              required
+              placeholder="申请单号 Public ID"
+              value={appTargetId}
+              onChange={(e) => setAppTargetId(e.target.value)}
+            />
+            <NativeSelect
+              selectSize="sm"
+              value={appDecision}
+              onChange={(e) => setAppDecision(e.target.value as MerchantVerificationDecision)}
+            >
+              <option value="under_review">under_review（标记审核中）</option>
+              <option value="needs_information">needs_information（退回补件）</option>
+              <option value="verified">verified（核验通过）</option>
+              <option value="rejected">rejected（拒绝申请）</option>
+            </NativeSelect>
+            <Input
+              size="sm"
+              type="text"
+              required
+              placeholder="审核决定及理由说明（必填）"
+              value={appNotes}
+              onChange={(e) => setAppNotes(e.target.value)}
+            />
+            <Button type="submit" size="sm" disabled={busy} className="sm:w-fit">
+              提交商家审核结论
+            </Button>
+          </form>
 
-        {merchantAppList.length === 0 ? (
-          <p className="text-[11px] text-neutral-500">当前暂无商家认证申请记录。</p>
-        ) : (
-          <div className="space-y-1">
-            {merchantAppList.map((app) => (
-              <div
-                key={app.publicId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-100 px-2.5 py-1.5 text-[11px] dark:border-neutral-800"
-              >
-                <span>
-                  {app.publicId} · {app.merchantDisplayName}（{formatMerchantType(app.merchantType)}）· 申请状态：
-                  {formatMerchantApplicationStatus(app.status)} · 经营态：
-                  {formatMerchantOperatingStatus(app.operatingStatus)} · 证明件数：{app.evidenceCount}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setAppTargetId(app.publicId)}
-                  className="text-neutral-600 hover:underline dark:text-neutral-300"
+          {merchantAppList.length === 0 ? (
+            <EmptyState compact title="当前暂无商家认证申请记录" />
+          ) : (
+            <List>
+              {merchantAppList.map((app) => (
+                <ListItem
+                  key={app.publicId}
+                  className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 text-[11px]"
                 >
-                  选中审核
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+                  <span>
+                    <span className="font-mono">{app.publicId}</span> · {app.merchantDisplayName}（
+                    {formatMerchantType(app.merchantType)}）· 申请状态：
+                    {formatMerchantApplicationStatus(app.status)} · 经营态：
+                    {formatMerchantOperatingStatus(app.operatingStatus)} · 证明件数：
+                    {app.evidenceCount}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="xs"
+                    onClick={() => setAppTargetId(app.publicId)}
+                  >
+                    选中审核
+                  </Button>
+                </ListItem>
+              ))}
+            </List>
+          )}
+        </CardContent>
+      </Card>
 
       <AdminV2GovernancePanels
         initialReauthenticated={initialReauthenticated}

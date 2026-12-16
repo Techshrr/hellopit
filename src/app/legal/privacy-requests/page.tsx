@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { PrivacyRequestsClient } from "@/components/legal/PrivacyRequestsClient";
+import { buttonVariants, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
+import { cn } from "@/design-system";
 import { listMyPrivacyRequests } from "@/modules/legal";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
@@ -38,30 +40,27 @@ export default async function PrivacyRequestsPage({
       nodes={nodes}
       viewer={isVerifiedViewer ? access.auth.user : null}
     >
-      <section className="space-y-4 rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3 dark:border-neutral-800">
+      <Card>
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-              隐私权利请求与个人数据导出中心
-            </h1>
-            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+            <CardTitle as="h1" className="text-base">隐私权利请求与个人数据导出中心</CardTitle>
+            <CardDescription>
               支持访问、脱敏导出、更正、删除/注销与申诉；严禁向非白名单域名外发自动邮件。
-            </p>
+            </CardDescription>
           </div>
-          <Link
-            href="/legal"
-            className="text-xs text-neutral-600 hover:underline dark:text-neutral-300"
-          >
+          <Link href="/legal" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
             ← 返回法律政策中心
           </Link>
-        </header>
+        </CardHeader>
 
-        <PrivacyRequestsClient
-          isAuthenticated={isVerifiedViewer}
-          initialRequests={initialRequests}
-          initialVerifyToken={verifyToken ?? null}
-        />
-      </section>
+        <CardContent>
+          <PrivacyRequestsClient
+            isAuthenticated={isVerifiedViewer}
+            initialRequests={initialRequests}
+            initialVerifyToken={verifyToken ?? null}
+          />
+        </CardContent>
+      </Card>
     </SiteShell>
   );
 }

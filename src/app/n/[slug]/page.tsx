@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { TopicListRows, TopicSortBar } from "@/components/discussion/TopicListRows";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { Badge, Breadcrumb, Button, buttonVariants, Card, NativeSelect } from "@/components/ui";
+import { cn } from "@/design-system";
 import {
   listTopics,
   TRADE_KINDS,
@@ -120,65 +122,58 @@ export default async function NodePage({ params, searchParams }: NodePageProps) 
       activeNodeSlug={node.slug}
       viewer={viewer}
     >
-      <section className="rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)]">
-        <header className="border-b border-[var(--hp-border-soft)] px-4 py-3">
+      <Card>
+        <header className="border-b border-[var(--hp-divider)] px-4 py-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Link
-                href={`/?tab=${encodeURIComponent(node.tabSlug)}`}
-                className="text-xs text-[var(--hp-text-muted)] transition-colors hover:text-[var(--hp-text)]"
-              >
-                {node.tabName}
-              </Link>
-              <span className="text-xs text-[var(--hp-text-subtle)]">/</span>
-              <h1 className="text-base font-semibold text-[var(--hp-text)]">
-                {node.name}
-              </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <Breadcrumb
+                items={[
+                  { label: "首页", href: "/" },
+                  { label: node.tabName, href: `/?tab=${encodeURIComponent(node.tabSlug)}` },
+                  { label: node.name },
+                ]}
+              />
               {node.isTradeEnabled ? (
-                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-                  {zhCN.taxonomy.tradeEnabledBadge}
-                </span>
+                <Badge variant="trade">{zhCN.taxonomy.tradeEnabledBadge}</Badge>
               ) : null}
             </div>
             <div className="flex items-center gap-2">
               <TopicSortBar baseHref={baseHref} activeSort={sort} />
-              <Link
-                href="/"
-                className="hp-btn hp-btn-secondary hp-btn-sm"
-              >
+              <Link href="/" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
                 {zhCN.taxonomy.backHome}
               </Link>
             </div>
           </div>
+          <h1 className="text-base font-semibold text-[var(--hp-text-primary)]">{node.name}</h1>
           {node.description ? (
-            <p className="mt-1.5 text-xs text-[var(--hp-text-muted)]">
-              {node.description}
-            </p>
+            <p className="text-xs text-[var(--hp-text-muted)]">{node.description}</p>
           ) : null}
           {node.isTradeEnabled ? (
             <form
               action={`/n/${encodeURIComponent(node.slug)}`}
               method="GET"
-              className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[var(--hp-border-soft)] pt-2.5 text-xs"
+              className="flex flex-wrap items-center gap-2 border-t border-[var(--hp-divider)] pt-2.5 text-xs"
             >
               {sort !== "active" ? <input type="hidden" name="sort" value={sort} /> : null}
-              <select
+              <NativeSelect
+                selectSize="sm"
                 name="tradeKind"
                 defaultValue={tradeKind ?? ""}
                 aria-label="交易类型筛选"
-                className="hp-input h-8 px-2.5 text-xs"
+                className="w-auto"
               >
                 <option value="">全部交易类型</option>
                 <option value="sell">出售</option>
                 <option value="buy">求购</option>
                 <option value="service">服务</option>
                 <option value="deal">优惠情报</option>
-              </select>
-              <select
+              </NativeSelect>
+              <NativeSelect
+                selectSize="sm"
                 name="tradeStatus"
                 defaultValue={tradeStatus ?? ""}
                 aria-label="交易状态筛选"
-                className="hp-input h-8 px-2.5 text-xs"
+                className="w-auto"
               >
                 <option value="">全部状态</option>
                 <option value="Active">进行中</option>
@@ -186,19 +181,16 @@ export default async function NodePage({ params, searchParams }: NodePageProps) 
                 <option value="Closed">已关闭</option>
                 <option value="Expired">已过期</option>
                 <option value="Disputed">争议冻结</option>
-              </select>
-              <button
-                type="submit"
-                className="hp-btn hp-btn-primary hp-btn-sm"
-              >
+              </NativeSelect>
+              <Button type="submit" size="sm">
                 筛选
-              </button>
+              </Button>
             </form>
           ) : null}
         </header>
 
         <TopicListRows items={topicFeed.items} showNodeBadge={false} />
-      </section>
+      </Card>
     </SiteShell>
   );
 }

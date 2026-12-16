@@ -2,10 +2,8 @@ import type { Metadata } from "next";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { EmailUnsubscribeClient } from "@/components/notification/EmailUnsubscribeClient";
-import {
-  inspectUnsubscribeTokenReadOnly,
-  NotificationError,
-} from "@/modules/notification";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
+import { inspectUnsubscribeTokenReadOnly, NotificationError } from "@/modules/notification";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -37,7 +35,6 @@ export default async function EmailUnsubscribePage({
   let errorMessage: string | undefined;
 
   try {
-    // 严格只读：GET 页面渲染绝不修改任何偏好设置
     const info = await inspectUnsubscribeTokenReadOnly(db, rawToken);
     valid = true;
     category = info.category;
@@ -55,24 +52,21 @@ export default async function EmailUnsubscribePage({
       nodes={nodes}
       viewer={access.state === "verified" ? access.auth.user : null}
     >
-      <section className="space-y-4 rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="border-b border-neutral-100 pb-3 dark:border-neutral-800">
-          <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-            邮件通知退订确认
-          </h1>
-          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-            免登录单向安全退订通道。
-          </p>
-        </header>
-
-        <EmailUnsubscribeClient
-          token={rawToken}
-          valid={valid}
-          category={category}
-          alreadyUnsubscribed={alreadyUnsubscribed}
-          errorMessage={errorMessage}
-        />
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle as="h1" className="text-base">邮件通知退订确认</CardTitle>
+          <CardDescription>免登录单向安全退订通道。</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <EmailUnsubscribeClient
+            token={rawToken}
+            valid={valid}
+            category={category}
+            alreadyUnsubscribed={alreadyUnsubscribed}
+            errorMessage={errorMessage}
+          />
+        </CardContent>
+      </Card>
     </SiteShell>
   );
 }

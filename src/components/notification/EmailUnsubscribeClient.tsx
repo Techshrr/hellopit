@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Alert, Button, buttonVariants, Card, toast } from "@/components/ui";
+import { cn } from "@/design-system";
 import type { UnsubscribeScope } from "@/modules/notification";
 
 interface EmailUnsubscribeClientProps {
@@ -50,6 +52,7 @@ export function EmailUnsubscribeClient({
         return;
       }
       setDone(true);
+      toast.success("邮件退订已生效");
     } catch {
       setStatusError("网络请求异常，请稍后重试");
     } finally {
@@ -60,13 +63,13 @@ export function EmailUnsubscribeClient({
   if (!valid || !category) {
     return (
       <div className="space-y-3 text-sm">
-        <p className="text-red-600 dark:text-red-400">
+        <Alert variant="error" className="text-xs">
           {statusError ?? "退订链接无效或已过期，请登录后前往邮件偏好中心管理通知设置。"}
-        </p>
+        </Alert>
         <div>
           <Link
             href="/settings/notifications/email"
-            className="inline-block rounded bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-neutral-100 dark:text-neutral-900"
+            className={cn(buttonVariants({ variant: "primary", size: "sm" }))}
           >
             前往邮件通知偏好中心
           </Link>
@@ -77,39 +80,38 @@ export function EmailUnsubscribeClient({
 
   return (
     <div className="space-y-4 text-sm">
-      <div className="rounded border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700 dark:border-neutral-800 dark:bg-neutral-800/40 dark:text-neutral-300">
-        待退订邮件类别：<strong>{CATEGORY_LABELS[category]}</strong>
-      </div>
+      <Card variant="sunken" className="p-3.5 text-xs text-[var(--hp-text-secondary)]">
+        待退订邮件类别：<strong className="text-[var(--hp-text-primary)]">{CATEGORY_LABELS[category]}</strong>
+      </Card>
 
       {done ? (
-        <div className="space-y-2 rounded border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
-          <p>已完成退订生效！后续将不再向您发送该类别可选邮件（您的站内通知与重要安全邮件不受影响）。</p>
-          <p>
-            需要精细调整？可随时登录后前往{" "}
-            <Link href="/settings/notifications/email" className="underline">
-              邮件通知偏好中心
-            </Link>
-            。
-          </p>
-        </div>
+        <Alert variant="success" className="text-xs">
+          <div className="space-y-1.5">
+            <p>已完成退订生效！后续将不再向您发送该类别可选邮件（您的站内通知与重要安全邮件不受影响）。</p>
+            <p>
+              需要精细调整？可随时登录后前往{" "}
+              <Link href="/settings/notifications/email" className="font-medium underline">
+                邮件通知偏好中心
+              </Link>
+              。
+            </p>
+          </div>
+        </Alert>
       ) : (
         <div className="space-y-3">
-          <p className="text-xs text-neutral-600 dark:text-neutral-400">
+          <p className="text-xs text-[var(--hp-text-muted)]">
             为避免邮件安全扫描器预加载误操作，退订仅在您点击下方确认按钮后正式生效。
           </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void confirmUnsubscribe()}
-            className="rounded bg-neutral-900 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
-          >
+          <Button type="button" size="md" loading={busy} onClick={() => void confirmUnsubscribe()}>
             {busy ? "正在处理..." : "确认退订此类邮件"}
-          </button>
+          </Button>
         </div>
       )}
 
       {statusError ? (
-        <p className="text-xs text-red-600 dark:text-red-400">{statusError}</p>
+        <Alert variant="error" className="text-xs">
+          {statusError}
+        </Alert>
       ) : null}
     </div>
   );

@@ -269,7 +269,7 @@ test.describe("UI/UX 全站整改专项 Playwright E2E 验收", () => {
     await expect(page).toHaveURL(`${server.baseUrl}/`);
 
     await page.goto(`${server.baseUrl}/t/${encodeURIComponent(codeTopicPublicId)}`);
-    await expect(page.locator("pre.hp-code .hp-tok-kw").first()).toBeVisible();
+    await expect(page.locator("pre.hp-code .hljs-keyword").first()).toBeVisible();
     await expect(page.locator(".hp-code-toolbar")).toContainText("TypeScript");
     await expect(page.getByRole("button", { name: "复制代码" })).toBeVisible();
 

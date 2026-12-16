@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { getServerLocale, getServerViewerAccess } from "@/app/_lib/viewer";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { LegalAcceptButton } from "@/components/legal/LegalAcceptButton";
+import { Alert, buttonVariants, Card, CardContent, CardHeader, CardTitle, InlineCode } from "@/components/ui";
+import { cn } from "@/design-system";
 import { getPublicLegalDocumentBySlug, LegalError } from "@/modules/legal";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
@@ -48,54 +50,54 @@ export default async function LegalDocumentDetailPage({
       nodes={nodes}
       viewer={access.state === "verified" ? access.auth.user : null}
     >
-      <article className="space-y-4 rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="space-y-1 border-b border-neutral-100 pb-3 dark:border-neutral-800">
-          <div className="flex items-center justify-between gap-2">
-            <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-              {doc.activeVersion?.title ?? doc.defaultTitleZhCn}
-            </h1>
-            <Link
-              href="/legal"
-              className="text-xs text-neutral-500 underline hover:text-neutral-900 dark:text-neutral-400"
-            >
-              返回目录
-            </Link>
-          </div>
-          {doc.activeVersion ? (
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              版本 {doc.activeVersion.version} · 语言 {doc.activeVersion.effectiveLocale} · SHA-256{" "}
-              <code className="font-mono">{doc.activeVersion.contentSha256.slice(0, 12)}...</code>
-            </p>
-          ) : null}
-        </header>
-
-        {doc.activeVersion ? (
-          <>
-            {doc.activeVersion.summary ? (
-              <div className="rounded border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700 dark:border-neutral-800 dark:bg-neutral-800/40 dark:text-neutral-300">
-                <strong>修订摘要：</strong>
-                {doc.activeVersion.summary}
-              </div>
+      <Card>
+        <article>
+          <CardHeader className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle as="h1" className="text-base">
+                {doc.activeVersion?.title ?? doc.defaultTitleZhCn}
+              </CardTitle>
+              <Link href="/legal" className={cn(buttonVariants({ variant: "ghost", size: "xs" }))}>
+                返回目录
+              </Link>
+            </div>
+            {doc.activeVersion ? (
+              <p className="text-xs text-[var(--hp-text-muted)]">
+                版本 {doc.activeVersion.version} · 语言 {doc.activeVersion.effectiveLocale} · SHA-256{" "}
+                <InlineCode>{doc.activeVersion.contentSha256.slice(0, 12)}...</InlineCode>
+              </p>
             ) : null}
-            <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-neutral-800 dark:text-neutral-200">
-              {doc.activeVersion.bodyMarkdown}
-            </pre>
+          </CardHeader>
 
-            {access.state === "verified" ? (
-              <div className="border-t border-neutral-100 pt-4 dark:border-neutral-800">
-                <LegalAcceptButton
-                  slug={doc.slug}
-                  version={doc.activeVersion.version}
-                  locale={doc.activeVersion.effectiveLocale}
-                  initialAccepted={Boolean(doc.acceptedByViewer)}
-                />
-              </div>
-            ) : null}
-          </>
-        ) : (
-          <p className="text-xs text-neutral-500">暂无已生效版本。</p>
-        )}
-      </article>
+          <CardContent className="space-y-4">
+            {doc.activeVersion ? (
+              <>
+                {doc.activeVersion.summary ? (
+                  <Alert variant="neutral" title="修订摘要" className="text-xs">
+                    {doc.activeVersion.summary}
+                  </Alert>
+                ) : null}
+                <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-[var(--hp-text-secondary)]">
+                  {doc.activeVersion.bodyMarkdown}
+                </pre>
+
+                {access.state === "verified" ? (
+                  <div className="border-t border-[var(--hp-divider)] pt-4">
+                    <LegalAcceptButton
+                      slug={doc.slug}
+                      version={doc.activeVersion.version}
+                      locale={doc.activeVersion.effectiveLocale}
+                      initialAccepted={Boolean(doc.acceptedByViewer)}
+                    />
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <p className="text-xs text-[var(--hp-text-muted)]">暂无已生效版本。</p>
+            )}
+          </CardContent>
+        </article>
+      </Card>
     </SiteShell>
   );
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Flag } from "lucide-react";
+import { Button, PromptDialog, toast } from "@/components/ui";
 
 export function ReportButton({
   targetType,
@@ -9,16 +11,12 @@ export function ReportButton({
   targetType: "topic" | "reply";
   targetPublicId: string;
 }) {
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
 
-  async function handleReport() {
+  async function handleReportSubmit(reason: string) {
     if (busy) return;
-    const reason = window.prompt("请输入举报原因（2–500 字符）：");
-    if (!reason || reason.trim().length < 2) return;
-
     setBusy(true);
-    setMessage(null);
     try {
       const res = await fetch("/api/v1/moderation/reports", {
         method: "POST",
@@ -33,32 +31,46 @@ export function ReportButton({
         error?: { message?: string };
       };
       if (!res.ok) {
-        setMessage(json.error?.message ?? "提交举报失败");
+        toast.error(json.error?.message ?? "提交举报失败");
         return;
       }
-      setMessage("已提交举报");
+      setOpen(false);
+      toast.success("已提交举报，治理团队将尽快核查处理");
     } catch {
-      setMessage("网络错误");
+      toast.error("网络请求失败，请稍后重试");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <button
+    <>
+      <Button
         type="button"
-        onClick={() => void handleReport()}
+        variant="ghost"
+        size="xs"
+        onClick={() => setOpen(true)}
         disabled={busy}
-        className="rounded border border-neutral-200 px-2 py-0.5 text-[11px] text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800 dark:border-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-800"
+        className="text-[var(--hp-text-muted)] hover:text-[var(--hp-error-fg)]"
       >
-        {busy ? "举报中…" : "举报"}
-      </button>
-      {message ? (
-        <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
-          {message}
-        </span>
-      ) : null}
-    </span>
+        <Flag className="h-3 w-3" aria-hidden="true" />
+        <span>举报</span>
+      </Button>
+
+      <PromptDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={targetType === "topic" ? "举报主题" : "举报回复"}
+        description="请客观说明违规事实或风险情况，治理记录将受到隐私隔离保护。"
+        label="举报原因"
+        placeholder="请输入举报原因（2–500 字符）"
+        minLength={2}
+        maxLength={500}
+        multiline
+        confirmText="提交举报"
+        loading={busy}
+        onSubmit={handleReportSubmit}
+      />
+    </>
   );
 }

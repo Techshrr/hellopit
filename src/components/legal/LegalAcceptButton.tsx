@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Alert, Button, toast } from "@/components/ui";
 
 interface LegalAcceptButtonProps {
   slug: string;
@@ -37,6 +38,7 @@ export function LegalAcceptButton({
         return;
       }
       setAccepted(true);
+      toast.success(`已确认接受条款版本 ${version}`);
     } catch {
       setError("网络请求异常，请稍后重试");
     } finally {
@@ -46,23 +48,22 @@ export function LegalAcceptButton({
 
   if (accepted) {
     return (
-      <div className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-300">
+      <Alert variant="success" className="text-xs">
         您已确认接受当前版本（{version}）。
-      </div>
+      </Alert>
     );
   }
 
   return (
     <div className="space-y-2">
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => void acceptNow()}
-        className="rounded bg-neutral-900 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
-      >
+      <Button type="button" size="md" loading={busy} onClick={() => void acceptNow()}>
         {busy ? "提交中..." : `我已阅读并确认接受（${version}）`}
-      </button>
-      {error ? <p className="text-xs text-red-600 dark:text-red-400">{error}</p> : null}
+      </Button>
+      {error ? (
+        <Alert variant="error" className="text-xs">
+          {error}
+        </Alert>
+      ) : null}
     </div>
   );
 }

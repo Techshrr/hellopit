@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Alert, Button, ConfirmDialog, Input, Textarea, toast } from "@/components/ui";
 import type { PublicAppendItem } from "@/modules/discussion";
 import { formatDateTimeCn } from "@/shared/copy/labels";
 import { MarkdownContent } from "./MarkdownContent";
@@ -10,17 +11,19 @@ export function AppendTimeline({ appends }: { appends: PublicAppendItem[] }) {
   if (appends.length === 0) return null;
 
   return (
-    <div className="mt-3 space-y-2 border-t border-[var(--hp-border)] pt-3">
+    <div className="mt-3 space-y-2 border-t border-[var(--hp-divider)] pt-3">
       {appends.map((item) => (
         <div
           key={item.publicId}
-          className="rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface-subtle)] px-3.5 py-2.5 text-xs"
+          className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-3.5 py-2.5 text-xs"
         >
           <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--hp-text-muted)]">
             <span className="font-semibold text-[var(--hp-text-secondary)]">
               {`附言 #${item.seq}`}
             </span>
-            <time dateTime={item.createdAt}>{formatDateTimeCn(item.createdAt)}</time>
+            <time dateTime={item.createdAt} className="tabular-nums">
+              {formatDateTimeCn(item.createdAt)}
+            </time>
           </div>
           <MarkdownContent html={item.bodyHtml} className="text-xs" />
         </div>
@@ -51,6 +54,7 @@ export function TopicAuthorControls({
   const [appendMarkdown, setAppendMarkdown] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
 
   if (!isAuthor || !isActive || isLocked) {
     return null;
@@ -72,6 +76,7 @@ export function TopicAuthorControls({
         return;
       }
       setMode("idle");
+      toast.success("已保存主题修改");
       router.refresh();
     } finally {
       setBusy(false);
@@ -89,9 +94,13 @@ export function TopicAuthorControls({
       });
       const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
       if (!res.ok) {
-        setError(data.error?.message ?? "撤回失败");
+        const msg = data.error?.message ?? "撤回失败";
+        setError(msg);
+        toast.error(msg);
         return;
       }
+      setWithdrawOpen(false);
+      toast.success("主题已撤回并保留历史占位");
       router.refresh();
     } finally {
       setBusy(false);
@@ -115,6 +124,7 @@ export function TopicAuthorControls({
       }
       setAppendMarkdown("");
       setMode("idle");
+      toast.success("补充说明已发布");
       router.refresh();
     } finally {
       setBusy(false);
@@ -122,79 +132,90 @@ export function TopicAuthorControls({
   }
 
   return (
-    <div className="mt-3 border-t border-[var(--hp-border)] pt-3 text-xs">
+    <div className="mt-3 border-t border-[var(--hp-divider)] pt-3 text-xs">
       {error ? (
-        <div
-          role="alert"
-          className="mb-2 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300"
-        >
+        <Alert variant="error" className="mb-2.5 text-xs">
           {error}
-        </div>
+        </Alert>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={() => setMode(mode === "edit" ? "idle" : "edit")}
-          className="hp-btn hp-btn-secondary hp-btn-sm"
         >
           限时编辑
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={() => setMode(mode === "append" ? "idle" : "append")}
-          className="hp-btn hp-btn-secondary hp-btn-sm"
         >
           补充说明
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="destructive"
+          size="sm"
           disabled={busy}
-          onClick={() => void handleWithdraw()}
-          className="hp-btn hp-btn-sm border border-red-300 bg-transparent text-red-700 hover:bg-red-50 dark:border-red-800/70 dark:text-red-300 dark:hover:bg-red-950/40"
+          onClick={() => setWithdrawOpen(true)}
         >
           撤回主题
-        </button>
+        </Button>
       </div>
 
       {mode === "edit" ? (
         <form onSubmit={handleEditSubmit} className="mt-3 space-y-2.5">
-          <input
+          <Input
             type="text"
+            size="md"
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="hp-input h-9 px-3 text-xs"
           />
-          <textarea
+          <Textarea
             rows={5}
             required
             value={bodyMarkdown}
             onChange={(e) => setBodyMarkdown(e.target.value)}
-            className="hp-input p-2.5 font-mono text-xs"
+            className="font-mono text-xs"
           />
-          <button type="submit" disabled={busy} className="hp-btn hp-btn-primary hp-btn-sm">
-            {busy ? "保存中..." : "保存修改"}
-          </button>
+          <Button type="submit" size="sm" loading={busy}>
+            保存修改
+          </Button>
         </form>
       ) : null}
 
       {mode === "append" ? (
         <form onSubmit={handleAppendSubmit} className="mt-3 space-y-2.5">
-          <textarea
+          <Textarea
             rows={3}
             required
             maxLength={2000}
             value={appendMarkdown}
             onChange={(e) => setAppendMarkdown(e.target.value)}
             placeholder="发布不可修改的补充说明（最多 2,000 字符，不改变主题原有排序）"
-            className="hp-input p-2.5 font-mono text-xs"
+            className="font-mono text-xs"
           />
-          <button type="submit" disabled={busy} className="hp-btn hp-btn-primary hp-btn-sm">
-            {busy ? "提交中..." : "发布补充说明"}
-          </button>
+          <Button type="submit" size="sm" loading={busy}>
+            发布补充说明
+          </Button>
         </form>
       ) : null}
+
+      <ConfirmDialog
+        open={withdrawOpen}
+        onOpenChange={setWithdrawOpen}
+        title="确认撤回主题"
+        description="仅在可配置编辑窗口内且尚无回复时允许撤回；撤回后保留必要的历史占位记录且不可恢复。"
+        confirmText="确认撤回"
+        destructive
+        loading={busy}
+        onConfirm={handleWithdraw}
+      />
     </div>
   );
 }

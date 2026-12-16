@@ -352,7 +352,7 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
     await expect(page).toHaveURL(`${server.baseUrl}/`);
 
     await page.goto(`${server.baseUrl}/settings/notifications/email`);
-    const communityBox = page.locator('input[type="checkbox"]').first();
+    const communityBox = page.getByRole("switch").first();
     await expect(communityBox).toBeChecked();
     await communityBox.uncheck();
     await expect(page.getByText(/邮件通知偏好已保存/)).toBeVisible({ timeout: 10_000 });

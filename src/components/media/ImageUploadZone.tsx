@@ -1,6 +1,9 @@
 "use client";
 
 import { useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { ImagePlus } from "lucide-react";
+import { Alert, Button, toast } from "@/components/ui";
+import { cn } from "@/design-system";
 
 export interface UploadedImageInfo {
   publicId: string;
@@ -35,9 +38,12 @@ export function ImageUploadZone({
         error?: { message?: string };
       };
       if (!res.ok || !payload.asset) {
-        setError(payload.error?.message ?? "图片上传失败，请确认格式与大小限制");
+        const msg = payload.error?.message ?? "图片上传失败，请确认格式与大小限制";
+        setError(msg);
+        toast.error(msg);
         return;
       }
+      toast.success("图片已上传并转码插入");
       onUploaded(payload.asset);
     } catch {
       setError("图片上传网络异常，请稍后重试");
@@ -79,24 +85,27 @@ export function ImageUploadZone({
       }}
       onDragLeave={() => setDragging(false)}
       onPaste={handlePaste}
-      className={`rounded border border-dashed p-3 text-xs transition ${
+      className={cn(
+        "rounded-[var(--hp-radius-md)] border border-dashed p-3 text-xs transition-colors",
         dragging
-          ? "border-neutral-900 bg-neutral-100 dark:border-neutral-100 dark:bg-neutral-800"
-          : "border-neutral-300 bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-800/40"
-      }`}
+          ? "border-[var(--hp-accent)] bg-[var(--hp-accent-soft)]/50"
+          : "border-[var(--hp-border-strong)] bg-[var(--hp-surface-sunken)]/70"
+      )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-neutral-600 dark:text-neutral-400">
+        <span className="text-[var(--hp-text-muted)]">
           支持拖拽、粘贴截图或点击选择图片（仅 PNG/JPEG/WebP/GIF，服务端自动转码 WebP 并清除 EXIF）
         </span>
-        <button
+        <Button
           type="button"
-          disabled={uploading}
+          variant="outline"
+          size="xs"
+          loading={uploading}
           onClick={() => fileInputRef.current?.click()}
-          className="rounded border border-neutral-300 bg-white px-2.5 py-1 font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-60 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-200"
         >
-          {uploading ? "上传处理中..." : "上传图片"}
-        </button>
+          <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{uploading ? "上传处理中..." : "上传图片"}</span>
+        </Button>
       </div>
 
       <input
@@ -114,9 +123,9 @@ export function ImageUploadZone({
       />
 
       {error ? (
-        <p role="alert" className="mt-2 text-red-600 dark:text-red-400">
+        <Alert variant="error" className="mt-2 text-xs">
           {error}
-        </p>
+        </Alert>
       ) : null}
     </div>
   );

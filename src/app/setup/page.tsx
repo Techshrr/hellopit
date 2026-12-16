@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { SetupWizardClient } from "@/components/auth/SetupWizardClient";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
 import { getIdentityDeps, getSystemInitializationStatus } from "@/modules/identity";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
@@ -25,17 +26,19 @@ export default async function SetupPage() {
 
   return (
     <SiteShell tabs={tabs} nodes={nodes}>
-      <section className="mx-auto max-w-lg space-y-4 rounded border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <header className="border-b border-neutral-100 pb-3 dark:border-neutral-800">
-          <h1 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+      <Card variant="elevated" className="mx-auto max-w-lg">
+        <CardHeader className="border-b border-[var(--hp-divider)] pb-3">
+          <CardTitle as="h1" className="text-base">
             HelloPit 系统首次安装与 Super Admin 初始化
-          </h1>
-          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+          </CardTitle>
+          <CardDescription>
             使用一次性初始化凭证创建首位超级管理员，随后登录后台完成中央邮箱域名白名单配置。
-          </p>
-        </header>
-        <SetupWizardClient hasPendingSetupToken={status.hasPendingSetupToken} />
-      </section>
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-4">
+          <SetupWizardClient hasPendingSetupToken={status.hasPendingSetupToken} />
+        </CardContent>
+      </Card>
     </SiteShell>
   );
 }

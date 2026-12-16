@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Alert, Button, FormField, Input } from "@/components/ui";
 
 export function AdminLoginForm({ systemInitialized = true }: { systemInitialized?: boolean }) {
   const router = useRouter();
@@ -55,77 +56,58 @@ export function AdminLoginForm({ systemInitialized = true }: { systemInitialized
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {!systemInitialized ? (
-        <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
+        <Alert variant="warning" className="text-xs">
           尚未创建首位超级管理员，请先访问
           <Link href="/setup" className="ml-1 font-semibold underline">
             系统初始化向导
           </Link>
           。
-        </div>
+        </Alert>
       ) : null}
 
       {error ? (
-        <div
-          role="alert"
-          className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-300"
-        >
+        <Alert variant="error" className="text-xs">
           {error}
-        </div>
+        </Alert>
       ) : null}
 
-      <div>
-        <label
-          htmlFor="admin-login-identifier"
-          className="block text-xs font-medium text-[var(--hp-text-secondary)]"
-        >
-          管理员用户名或邮箱
-        </label>
-        <input
+      <FormField label="管理员用户名或邮箱" htmlFor="admin-login-identifier" required>
+        <Input
           id="admin-login-identifier"
           name="identifier"
           type="text"
+          size="lg"
           required
           autoComplete="username"
           placeholder="请输入管理员用户名或绑定的邮箱"
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
-          className="hp-input mt-1.5 h-10 px-3"
         />
-      </div>
+      </FormField>
 
-      <div>
-        <label
-          htmlFor="admin-login-password"
-          className="block text-xs font-medium text-[var(--hp-text-secondary)]"
-        >
-          管理员密码
-        </label>
-        <input
+      <FormField label="管理员密码" htmlFor="admin-login-password" required>
+        <Input
           id="admin-login-password"
           name="password"
           type="password"
+          size="lg"
           required
           autoComplete="current-password"
           placeholder="请输入管理员登录密码"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="hp-input mt-1.5 h-10 px-3"
         />
-      </div>
+      </FormField>
 
-      <button
-        type="submit"
-        disabled={submitting}
-        className="hp-btn hp-btn-primary h-10 w-full text-sm"
-      >
+      <Button type="submit" size="lg" loading={submitting} className="w-full">
         {submitting ? "验证中..." : "登录管理后台"}
-      </button>
+      </Button>
 
       <div className="flex items-center justify-between pt-1 text-xs text-[var(--hp-text-muted)]">
-        <Link href="/login" className="hover:text-[var(--hp-text)] hover:underline">
+        <Link href="/login" className="hover:text-[var(--hp-text-primary)] hover:underline">
           前往普通用户登录
         </Link>
-        <Link href="/reset-password" className="hover:text-[var(--hp-text)] hover:underline">
+        <Link href="/reset-password" className="hover:text-[var(--hp-text-primary)] hover:underline">
           忘记密码
         </Link>
       </div>

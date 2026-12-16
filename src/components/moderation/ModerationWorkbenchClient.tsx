@@ -2,10 +2,55 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import type {
-  PublicModerationLogItem,
-  PublicReportItem,
-} from "@/modules/moderation";
+import { Shield } from "lucide-react";
+import { AuditLogViewer } from "@/components/business";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  FormError,
+  FormField,
+  Input,
+  List,
+  ListItem,
+  NativeSelect,
+  Textarea,
+  toast,
+} from "@/components/ui";
+import type { PublicModerationLogItem, PublicReportItem } from "@/modules/moderation";
+import { formatReportStatus } from "@/shared/copy/labels";
+
+type ActiveReportModalState =
+  | {
+      kind: "progress";
+      reportPublicId: string;
+      action: "under_review" | "needs_info";
+      internalNote: string;
+      publicText: string;
+      error: string | null;
+      busy: boolean;
+    }
+  | {
+      kind: "resolve";
+      reportPublicId: string;
+      resolutionStatus: "resolved" | "dismissed";
+      internalNote: string;
+      publicText: string;
+      error: string | null;
+      busy: boolean;
+    }
+  | null;
 
 export function ModerationWorkbenchClient({
   initialReports,
@@ -18,355 +63,473 @@ export function ModerationWorkbenchClient({
   const [reports, setReports] = useState(initialReports);
   const [logs] = useState(initialLogs);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [modal, setModal] = useState<ActiveReportModalState>(null);
 
   const [topicId, setTopicId] = useState("");
   const [topicAction, setTopicAction] = useState("pin");
   const [targetNodeSlug, setTargetNodeSlug] = useState("");
   const [topicReason, setTopicReason] = useState("");
+  const [topicBusy, setTopicBusy] = useState(false);
 
   const [muteAccountId, setMuteAccountId] = useState("");
   const [muteHours, setMuteHours] = useState("24");
   const [muteReason, setMuteReason] = useState("");
+  const [muteBusy, setMuteBusy] = useState(false);
 
-  async function handleProgressAction(
-    reportPublicId: string,
-    action: "under_review" | "needs_info"
-  ) {
-    const internalNote = window.prompt("填写内部审核记录（仅治理人员可见，绝不透传举报人）：") ?? "";
-    if (!internalNote.trim()) return;
-    let publicPrompt = "";
-    if (action === "needs_info") {
-      publicPrompt = window.prompt("填写面向举报人的补充说明要求：") ?? "";
-      if (publicPrompt.trim().length < 2) return;
-    }
-    setFeedback(null);
+  async function handleModalSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!modal || modal.busy) return;
 
-    const res = await fetch(
-      `/api/v1/moderation/reports/${encodeURIComponent(reportPublicId)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action,
-          internalNote: internalNote.trim(),
-          publicPrompt: publicPrompt.trim() || undefined,
-        }),
-      }
-    );
-    const json = (await res.json().catch(() => ({}))) as {
-      error?: { message?: string };
-    };
-    if (!res.ok) {
-      setFeedback(json.error?.message ?? "更新举报状态失败");
+    const note = modal.internalNote.trim();
+    const pubText = modal.publicText.trim();
+
+    if (!note) {
+      setModal({ ...modal, error: "请填写内部审核记录或结论（仅治理团队可见）" });
       return;
     }
-    setReports((prev) =>
-      prev.map((r) =>
-        r.publicId === reportPublicId
+    if (modal.kind === "progress" && modal.action === "needs_info" && pubText.length < 2) {
+      setModal({ ...modal, error: "要求补证时需填写面向举报人的补充说明要求（至少 2 字）" });
+      return;
+    }
+
+    setModal({ ...modal, busy: true, error: null });
+    setFeedback(null);
+
+    try {
+      const url = `/api/v1/moderation/reports/${encodeURIComponent(modal.reportPublicId)}`;
+      const body =
+        modal.kind === "progress"
           ? {
-              ...r,
-              status: action,
-              reporterVisibleStatus: action,
-              publicSummary: publicPrompt.trim() || r.publicSummary,
+              action: modal.action,
+              internalNote: note,
+              publicPrompt: pubText || undefined,
             }
-          : r
-      )
-    );
-    setFeedback(`举报 ${reportPublicId} 已推进为 ${action}`);
-    router.refresh();
-  }
+          : {
+              resolutionStatus: modal.resolutionStatus,
+              note,
+              publicSummary: pubText || undefined,
+            };
 
-  async function handleResolve(
-    reportPublicId: string,
-    resolutionStatus: "resolved" | "dismissed"
-  ) {
-    const note = window.prompt("填写内部审核结论（仅治理团队可见）：") ?? "";
-    if (!note.trim()) return;
-    const publicSummary =
-      window.prompt("填写面向举报人的公开处置摘要（留空则使用标准脱敏文案）：") ?? "";
-    setFeedback(null);
-
-    const res = await fetch(
-      `/api/v1/moderation/reports/${encodeURIComponent(reportPublicId)}`,
-      {
+      const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          resolutionStatus,
-          note: note.trim(),
-          publicSummary: publicSummary.trim() || undefined,
-        }),
+        body: JSON.stringify(body),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      if (!res.ok) {
+        const msg = json.error?.message ?? "处理举报失败";
+        setModal({ ...modal, busy: false, error: msg });
+        return;
       }
-    );
-    const json = (await res.json().catch(() => ({}))) as {
-      error?: { message?: string };
-    };
-    if (!res.ok) {
-      setFeedback(json.error?.message ?? "处理举报失败");
-      return;
+
+      if (modal.kind === "progress") {
+        setReports((prev) =>
+          prev.map((r) =>
+            r.publicId === modal.reportPublicId
+              ? {
+                  ...r,
+                  status: modal.action,
+                  reporterVisibleStatus: modal.action,
+                  publicSummary: pubText || r.publicSummary,
+                }
+              : r
+          )
+        );
+        const text = `举报 ${modal.reportPublicId} 已推进为「${formatReportStatus(modal.action)}」`;
+        setFeedback(text);
+        toast.success(text);
+      } else {
+        setReports((prev) =>
+          prev.map((r) =>
+            r.publicId === modal.reportPublicId ? { ...r, status: modal.resolutionStatus } : r
+          )
+        );
+        const text = `举报 ${modal.reportPublicId} 已更新为「${formatReportStatus(modal.resolutionStatus)}」`;
+        setFeedback(text);
+        toast.success(text);
+      }
+
+      setModal(null);
+      router.refresh();
+    } catch {
+      setModal({ ...modal, busy: false, error: "网络请求失败" });
     }
-    setReports((prev) =>
-      prev.map((r) =>
-        r.publicId === reportPublicId ? { ...r, status: resolutionStatus } : r
-      )
-    );
-    setFeedback(`举报 ${reportPublicId} 已更新为 ${resolutionStatus}`);
-    router.refresh();
   }
 
   async function handleTopicSubmit(e: FormEvent) {
     e.preventDefault();
+    if (topicBusy) return;
+    setTopicBusy(true);
     setFeedback(null);
-    const res = await fetch(
-      `/api/v1/moderation/topics/${encodeURIComponent(topicId.trim())}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: topicAction,
-          targetNodeSlug:
-            topicAction === "move" ? targetNodeSlug.trim() : undefined,
-          reason: topicReason.trim(),
-        }),
+    try {
+      const res = await fetch(
+        `/api/v1/moderation/topics/${encodeURIComponent(topicId.trim())}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: topicAction,
+            targetNodeSlug: topicAction === "move" ? targetNodeSlug.trim() : undefined,
+            reason: topicReason.trim(),
+          }),
+        }
+      );
+      const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      if (!res.ok) {
+        const msg = json.error?.message ?? "执行主题治理失败";
+        setFeedback(msg);
+        toast.error(msg);
+        return;
       }
-    );
-    const json = (await res.json().catch(() => ({}))) as {
-      error?: { message?: string };
-    };
-    if (!res.ok) {
-      setFeedback(json.error?.message ?? "执行主题治理失败");
-      return;
+      const msg = `已执行主题治理 ${topicAction}：${topicId}`;
+      setFeedback(msg);
+      toast.success(msg);
+      router.refresh();
+    } finally {
+      setTopicBusy(false);
     }
-    setFeedback(`已执行 ${topicAction}：${topicId}`);
-    router.refresh();
   }
 
   async function handleMuteSubmit(e: FormEvent) {
     e.preventDefault();
+    if (muteBusy) return;
+    setMuteBusy(true);
     setFeedback(null);
-    const res = await fetch(
-      `/api/v1/moderation/accounts/${encodeURIComponent(muteAccountId.trim())}/mute`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          durationHours: Number(muteHours),
-          reason: muteReason.trim(),
-        }),
+    try {
+      const res = await fetch(
+        `/api/v1/moderation/accounts/${encodeURIComponent(muteAccountId.trim())}/mute`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            durationHours: Number(muteHours),
+            reason: muteReason.trim(),
+          }),
+        }
+      );
+      const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      if (!res.ok) {
+        const msg = json.error?.message ?? "禁言操作失败";
+        setFeedback(msg);
+        toast.error(msg);
+        return;
       }
-    );
-    const json = (await res.json().catch(() => ({}))) as {
-      error?: { message?: string };
-    };
-    if (!res.ok) {
-      setFeedback(json.error?.message ?? "禁言操作失败");
-      return;
+      const msg = `账号 ${muteAccountId} 禁言状态已更新`;
+      setFeedback(msg);
+      toast.success(msg);
+      router.refresh();
+    } finally {
+      setMuteBusy(false);
     }
-    setFeedback(`账号 ${muteAccountId} 禁言状态已更新`);
-    router.refresh();
   }
 
   return (
-    <div className="space-y-6 text-xs">
-      {feedback ? (
-        <div className="rounded border border-sky-200 bg-sky-50 px-3 py-2 text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
-          {feedback}
-        </div>
-      ) : null}
+    <div className="space-y-6">
+      {feedback ? <Alert variant="info">{feedback}</Alert> : null}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <form
-          onSubmit={(e) => void handleTopicSubmit(e)}
-          className="space-y-2 rounded border border-neutral-200 p-3 dark:border-neutral-800"
-        >
-          <h2 className="text-sm font-semibold">Topic 治理与节点移动</h2>
-          <input
-            required
-            value={topicId}
-            onChange={(e) => setTopicId(e.target.value)}
-            placeholder="Topic Public ID"
-            className="h-8 w-full rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-800"
-          />
-          <select
-            value={topicAction}
-            onChange={(e) => setTopicAction(e.target.value)}
-            className="h-8 w-full rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-800"
-          >
-            <option value="pin">置顶 (pin)</option>
-            <option value="unpin">取消置顶 (unpin)</option>
-            <option value="sink">下沉 (sink)</option>
-            <option value="unsink">取消下沉 (unsink)</option>
-            <option value="lock">锁定回复 (lock)</option>
-            <option value="unlock">解除锁定 (unlock)</option>
-            <option value="move">移动 Node (move)</option>
-          </select>
-          {topicAction === "move" ? (
-            <input
-              required
-              value={targetNodeSlug}
-              onChange={(e) => setTargetNodeSlug(e.target.value)}
-              placeholder="目标 Node Slug"
-              className="h-8 w-full rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-800"
-            />
-          ) : null}
-          <input
-            required
-            value={topicReason}
-            onChange={(e) => setTopicReason(e.target.value)}
-            placeholder="治理理由"
-            className="h-8 w-full rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-800"
-          />
-          <button
-            type="submit"
-            className="rounded bg-neutral-900 px-3 py-1.5 font-medium text-white dark:bg-neutral-100 dark:text-neutral-900"
-          >
-            执行 Topic 治理
-          </button>
-        </form>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-1.5">
+              <Shield className="h-4 w-4 text-[var(--hp-accent)]" aria-hidden="true" />
+              <span>Topic 治理与节点移动</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={(e) => void handleTopicSubmit(e)} className="space-y-3">
+              <FormField label="主题公开 ID" required>
+                <Input
+                  size="sm"
+                  required
+                  value={topicId}
+                  onChange={(e) => setTopicId(e.target.value)}
+                  placeholder="Topic Public ID"
+                />
+              </FormField>
+              <FormField label="治理动作" required>
+                <NativeSelect
+                  selectSize="sm"
+                  value={topicAction}
+                  onChange={(e) => setTopicAction(e.target.value)}
+                >
+                  <option value="pin">置顶 (pin)</option>
+                  <option value="unpin">取消置顶 (unpin)</option>
+                  <option value="sink">下沉 (sink)</option>
+                  <option value="unsink">取消下沉 (unsink)</option>
+                  <option value="lock">锁定回复 (lock)</option>
+                  <option value="unlock">解除锁定 (unlock)</option>
+                  <option value="move">移动 Node (move)</option>
+                </NativeSelect>
+              </FormField>
+              {topicAction === "move" ? (
+                <FormField label="目标 Node Slug" required>
+                  <Input
+                    size="sm"
+                    required
+                    value={targetNodeSlug}
+                    onChange={(e) => setTargetNodeSlug(e.target.value)}
+                    placeholder="目标 Node Slug"
+                  />
+                </FormField>
+              ) : null}
+              <FormField label="治理理由" required>
+                <Input
+                  size="sm"
+                  required
+                  value={topicReason}
+                  onChange={(e) => setTopicReason(e.target.value)}
+                  placeholder="填写操作依据与公开理由"
+                />
+              </FormField>
+              <Button type="submit" size="sm" loading={topicBusy}>
+                执行 Topic 治理
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
 
-        <form
-          onSubmit={(e) => void handleMuteSubmit(e)}
-          className="space-y-2 rounded border border-neutral-200 p-3 dark:border-neutral-800"
-        >
-          <h2 className="text-sm font-semibold">Member 限时禁言</h2>
-          <input
-            required
-            value={muteAccountId}
-            onChange={(e) => setMuteAccountId(e.target.value)}
-            placeholder="目标用户 Public ID"
-            className="h-8 w-full rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-800"
-          />
-          <input
-            required
-            type="number"
-            min={0}
-            value={muteHours}
-            onChange={(e) => setMuteHours(e.target.value)}
-            placeholder="禁言小时数（0 表示解除）"
-            className="h-8 w-full rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-800"
-          />
-          <input
-            required
-            value={muteReason}
-            onChange={(e) => setMuteReason(e.target.value)}
-            placeholder="禁言原因"
-            className="h-8 w-full rounded border border-neutral-300 px-2 dark:border-neutral-700 dark:bg-neutral-800"
-          />
-          <button
-            type="submit"
-            className="rounded bg-neutral-900 px-3 py-1.5 font-medium text-white dark:bg-neutral-100 dark:text-neutral-900"
-          >
-            执行禁言操作
-          </button>
-        </form>
+        <Card>
+          <CardHeader>
+            <CardTitle>Member 限时禁言</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={(e) => void handleMuteSubmit(e)} className="space-y-3">
+              <FormField label="目标用户公开 ID" required>
+                <Input
+                  size="sm"
+                  required
+                  value={muteAccountId}
+                  onChange={(e) => setMuteAccountId(e.target.value)}
+                  placeholder="目标用户 Public ID"
+                />
+              </FormField>
+              <FormField label="禁言时长（小时）" description="填写 0 表示立即解除禁言" required>
+                <Input
+                  size="sm"
+                  required
+                  type="number"
+                  min={0}
+                  value={muteHours}
+                  onChange={(e) => setMuteHours(e.target.value)}
+                />
+              </FormField>
+              <FormField label="禁言原因" required>
+                <Input
+                  size="sm"
+                  required
+                  value={muteReason}
+                  onChange={(e) => setMuteReason(e.target.value)}
+                  placeholder="填写治理依据"
+                />
+              </FormField>
+              <Button type="submit" size="sm" loading={muteBusy}>
+                执行禁言操作
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
       </div>
 
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold">{`举报队列（${reports.length}）`}</h2>
-        {reports.length === 0 ? (
-          <p className="text-neutral-500">暂无举报记录。</p>
-        ) : (
-          <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
-            {reports.map((r) => (
-              <li key={r.publicId} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <div className="space-y-0.5">
-                  <div>
-                    <span className="font-mono font-medium">{`[${r.status}] ${r.targetType}:${r.targetPublicId}`}</span>
-                    {r.category ? (
-                      <span className="ml-2 rounded bg-amber-100 px-1 py-0.5 text-[10px] text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-                        {r.category}
-                      </span>
-                    ) : null}
-                    {r.relatedTopicPublicId ? (
-                      <span className="ml-2 font-mono text-[10px] text-neutral-500">
-                        {`topic:${r.relatedTopicPublicId}`}
-                      </span>
-                    ) : null}
-                    {r.relatedMerchantPublicId ? (
-                      <span className="ml-2 font-mono text-[10px] text-neutral-500">
-                        {`merchant:${r.relatedMerchantPublicId}`}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="text-neutral-600 dark:text-neutral-400">
-                    {`${r.reporterDisplayName}：${r.reason}`}
-                  </div>
-                </div>
-                {r.status === "pending" ||
-                r.status === "under_review" ||
-                r.status === "needs_info" ? (
-                  <div className="flex shrink-0 flex-wrap gap-1.5">
-                    {r.status === "pending" ? (
-                      <button
-                        type="button"
-                        onClick={() => void handleProgressAction(r.publicId, "under_review")}
-                        className="rounded border border-sky-300 px-2 py-0.5 text-sky-700"
+      <Card>
+        <CardHeader>
+          <CardTitle>{`举报队列（${reports.length}）`}</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {reports.length === 0 ? (
+            <div className="p-4">
+              <EmptyState compact title="暂无待处理举报" description="当前队列清空。" />
+            </div>
+          ) : (
+            <List>
+              {reports.map((r) => (
+                <ListItem key={r.publicId} className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <Badge
+                        variant={
+                          r.status === "resolved"
+                            ? "success"
+                            : r.status === "dismissed"
+                              ? "neutral"
+                              : "warning"
+                        }
                       >
-                        受理核查
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => void handleProgressAction(r.publicId, "needs_info")}
-                      className="rounded border border-amber-300 px-2 py-0.5 text-amber-700"
-                    >
-                      要求补证
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleResolve(r.publicId, "resolved")}
-                      className="rounded border border-emerald-300 px-2 py-0.5 text-emerald-700"
-                    >
-                      采纳处置
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleResolve(r.publicId, "dismissed")}
-                      className="rounded border border-neutral-300 px-2 py-0.5 text-neutral-600"
-                    >
-                      驳回
-                    </button>
+                        {formatReportStatus(r.status)}
+                      </Badge>
+                      <span className="font-mono font-medium text-[var(--hp-text-primary)]">
+                        {`${r.targetType}:${r.targetPublicId}`}
+                      </span>
+                      {r.category ? <Badge variant="warning">{r.category}</Badge> : null}
+                      {r.relatedTopicPublicId ? (
+                        <Badge variant="subtle" className="font-mono">{`topic:${r.relatedTopicPublicId}`}</Badge>
+                      ) : null}
+                      {r.relatedMerchantPublicId ? (
+                        <Badge variant="subtle" className="font-mono">{`merchant:${r.relatedMerchantPublicId}`}</Badge>
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-[var(--hp-text-secondary)]">
+                      {`${r.reporterDisplayName}：${r.reason}`}
+                    </p>
                   </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
+
+                  {r.status === "pending" || r.status === "under_review" || r.status === "needs_info" ? (
+                    <div className="flex shrink-0 flex-wrap gap-1.5">
+                      {r.status === "pending" ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          onClick={() =>
+                            setModal({
+                              kind: "progress",
+                              reportPublicId: r.publicId,
+                              action: "under_review",
+                              internalNote: "",
+                              publicText: "",
+                              error: null,
+                              busy: false,
+                            })
+                          }
+                        >
+                          受理核查
+                        </Button>
+                      ) : null}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() =>
+                          setModal({
+                            kind: "progress",
+                            reportPublicId: r.publicId,
+                            action: "needs_info",
+                            internalNote: "",
+                            publicText: "",
+                            error: null,
+                            busy: false,
+                          })
+                        }
+                      >
+                        要求补证
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="xs"
+                        onClick={() =>
+                          setModal({
+                            kind: "resolve",
+                            reportPublicId: r.publicId,
+                            resolutionStatus: "resolved",
+                            internalNote: "",
+                            publicText: "",
+                            error: null,
+                            busy: false,
+                          })
+                        }
+                      >
+                        采纳处置
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        onClick={() =>
+                          setModal({
+                            kind: "resolve",
+                            reportPublicId: r.publicId,
+                            resolutionStatus: "dismissed",
+                            internalNote: "",
+                            publicText: "",
+                            error: null,
+                            busy: false,
+                          })
+                        }
+                      >
+                        驳回
+                      </Button>
+                    </div>
+                  ) : null}
+                </ListItem>
+              ))}
+            </List>
+          )}
+        </CardContent>
+      </Card>
+
+      <section className="space-y-2.5">
+        <h2 className="text-sm font-semibold text-[var(--hp-text-primary)]">
+          {`不可篡改 Moderation Log（最近 ${logs.length} 条）`}
+        </h2>
+        <AuditLogViewer logs={logs} />
       </section>
 
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold">{`不可篡改 Moderation Log（最近 ${logs.length} 条）`}</h2>
-        {logs.length === 0 ? (
-          <p className="text-neutral-500">暂无治理审计日志。</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-neutral-200 text-neutral-500 dark:border-neutral-800">
-                  <th className="py-1.5 pr-3">时间</th>
-                  <th className="py-1.5 pr-3">操作人</th>
-                  <th className="py-1.5 pr-3">动作</th>
-                  <th className="py-1.5 pr-3">对象</th>
-                  <th className="py-1.5">原因</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-                {logs.map((log) => (
-                  <tr key={log.publicId}>
-                    <td className="py-1.5 pr-3">
-                      {log.createdAt.slice(0, 16).replace("T", " ")}
-                    </td>
-                    <td className="py-1.5 pr-3">{`${log.actorRole}(${log.actorDisplayName})`}</td>
-                    <td className="py-1.5 pr-3 font-mono">{log.action}</td>
-                    <td className="py-1.5 pr-3 font-mono">{`${log.targetType}:${log.targetPublicId}`}</td>
-                    <td className="py-1.5">{log.reason}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      <Dialog open={modal !== null} onOpenChange={(next) => !next && setModal(null)}>
+        <DialogContent className="max-w-md">
+          {modal ? (
+            <form onSubmit={(e) => void handleModalSubmit(e)} className="space-y-4">
+              <DialogHeader>
+                <DialogTitle>
+                  {modal.kind === "progress"
+                    ? modal.action === "under_review"
+                      ? "受理举报核查"
+                      : "要求举报人补充说明"
+                    : modal.resolutionStatus === "resolved"
+                      ? "采纳举报并完成处置"
+                      : "驳回该条举报"}
+                </DialogTitle>
+                <DialogDescription>
+                  内部审核记录仅治理团队可见，绝不会透传给举报人；公开摘要将展示在用户的举报记录状态页。
+                </DialogDescription>
+              </DialogHeader>
+
+              <FormField label="内部审核记录 / 结论" required>
+                <Textarea
+                  rows={3}
+                  required
+                  value={modal.internalNote}
+                  onChange={(e) => setModal({ ...modal, internalNote: e.target.value, error: null })}
+                  placeholder="填写内部审核记录（仅治理人员可见）"
+                  autoFocus
+                />
+              </FormField>
+
+              {modal.kind === "resolve" || modal.action === "needs_info" ? (
+                <FormField
+                  label={modal.kind === "progress" ? "面向举报人的补充说明要求" : "面向举报人的公开处置摘要"}
+                  required={modal.kind === "progress" && modal.action === "needs_info"}
+                  description={
+                    modal.kind === "resolve" ? "留空则向举报人展示标准脱敏状态文案。" : undefined
+                  }
+                >
+                  <Textarea
+                    rows={2}
+                    required={modal.kind === "progress" && modal.action === "needs_info"}
+                    value={modal.publicText}
+                    onChange={(e) => setModal({ ...modal, publicText: e.target.value, error: null })}
+                    placeholder={
+                      modal.kind === "progress"
+                        ? "请说明需进一步核实的细节（至少 2 字符）"
+                        : "可选公开处理说明"
+                    }
+                  />
+                </FormField>
+              ) : null}
+
+              <FormError>{modal.error}</FormError>
+
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setModal(null)} disabled={modal.busy}>
+                  取消
+                </Button>
+                <Button type="submit" loading={modal.busy}>
+                  确认提交
+                </Button>
+              </DialogFooter>
+            </form>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

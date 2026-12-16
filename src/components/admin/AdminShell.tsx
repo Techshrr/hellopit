@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { Badge, Button, buttonVariants, HelloPitLogoMark, MobileNavigation } from "@/components/ui";
+import { cn } from "@/design-system";
 
 export interface AdminViewerInfo {
   publicId: string;
@@ -19,7 +22,6 @@ export interface AdminShellProps {
 interface AdminNavItem {
   href: string;
   label: string;
-  badge?: string;
 }
 
 const ADMIN_NAV_GROUPS: Array<{ title: string; items: AdminNavItem[] }> = [
@@ -80,115 +82,134 @@ export function AdminShell({ viewer, activePath, children }: AdminShellProps) {
     }
   }
 
+  const mobileLinks = ADMIN_NAV_GROUPS.flatMap((group) =>
+    group.items.map((item) => ({
+      key: item.href,
+      label: item.label,
+      href: item.href,
+      active:
+        item.href === "/admin/updates"
+          ? activePath === "/admin/updates"
+          : activePath === "/admin" && item.href === "/admin#admin-overview",
+    }))
+  );
+
   return (
-    <div className="min-h-screen bg-[var(--hp-bg)] text-[var(--hp-text)]">
-      {/* 独立管理后台顶栏 */}
-      <header className="sticky top-0 z-30 border-b border-[var(--hp-border)] bg-[var(--hp-surface)]">
+    <div className="min-h-screen bg-[var(--hp-bg)] text-[var(--hp-text-primary)]">
+      <header className="sticky top-0 z-30 border-b border-[var(--hp-border)] bg-[var(--hp-surface)]/95 backdrop-blur-sm">
         <div className="mx-auto flex h-12 max-w-[1360px] items-center justify-between gap-3 px-4">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
+          <div className="flex min-w-0 items-center gap-2.5">
+            <MobileNavigation title="管理后台导航" links={mobileLinks} className="lg:hidden" />
+
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => setSidebarOpen((v) => !v)}
               aria-label="切换后台导航栏"
-              className="hp-btn hp-btn-secondary hp-btn-sm hidden lg:inline-flex"
+              className="hidden lg:inline-flex"
             >
-              {sidebarOpen ? "收起菜单" : "展开菜单"}
-            </button>
+              {sidebarOpen ? (
+                <PanelLeftClose className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <PanelLeftOpen className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{sidebarOpen ? "收起菜单" : "展开菜单"}</span>
+            </Button>
+
             <Link
               href="/admin"
-              className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm font-bold tracking-tight text-[var(--hp-text)]"
+              className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm font-bold tracking-tight text-[var(--hp-text-primary)] no-underline"
             >
+              <HelloPitLogoMark size={24} />
               <span>HelloPit</span>
-              <span className="shrink-0 whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">
-                管理后台
-              </span>
+              <Badge variant="warning">管理后台</Badge>
             </Link>
             <span className="hidden truncate text-xs text-[var(--hp-text-muted)] sm:inline">
               · {activePath === "/admin/updates" ? "在线更新中心" : "全站运营与风控控制台"}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
             <span className="hidden text-xs text-[var(--hp-text-muted)] md:inline">
               管理员：@{viewer.username}
             </span>
             <ThemeToggle />
-            <Link href="/" className="hp-btn hp-btn-secondary hp-btn-sm whitespace-nowrap">
+            <Link
+              href="/"
+              className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "whitespace-nowrap")}
+            >
               <span className="sm:hidden">前台</span>
               <span className="hidden sm:inline">返回前台社区</span>
             </Link>
-            <button
+            <Button
               type="button"
-              disabled={loggingOut}
+              variant="destructive"
+              size="sm"
+              loading={loggingOut}
               onClick={() => void handleLogout()}
-              className="hp-btn hp-btn-danger hp-btn-sm whitespace-nowrap disabled:opacity-50"
+              className="whitespace-nowrap"
             >
-              {loggingOut ? "退出中…" : (
-                <>
-                  <span className="sm:hidden">退出</span>
-                  <span className="hidden sm:inline">退出登录</span>
-                </>
-              )}
-            </button>
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sm:hidden">退出</span>
+              <span className="hidden sm:inline">退出登录</span>
+            </Button>
           </div>
         </div>
       </header>
 
-      {/* 移动端快捷横向导航 */}
       <nav
         aria-label="后台移动导航"
-        className="border-b border-[var(--hp-border)] bg-[var(--hp-surface-subtle)] px-4 py-2 lg:hidden"
+        className="border-b border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-4 py-2 lg:hidden"
       >
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs">
           <Link
             href="/admin"
-            className={`shrink-0 rounded px-2.5 py-1 font-medium ${
+            className={cn(
+              "shrink-0 rounded-[var(--hp-radius-sm)] px-2.5 py-1 font-medium no-underline",
               activePath === "/admin"
-                ? "bg-[var(--hp-accent)] text-white"
+                ? "bg-[var(--hp-primary)] text-[var(--hp-primary-fg)]"
                 : "border border-[var(--hp-border)] bg-[var(--hp-surface)] text-[var(--hp-text-muted)]"
-            }`}
+            )}
           >
             治理总览
           </Link>
           <Link
             href="/admin#admin-merchant-applications"
-            className="shrink-0 rounded border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2.5 py-1 text-[var(--hp-text-muted)]"
+            className="shrink-0 rounded-[var(--hp-radius-sm)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2.5 py-1 text-[var(--hp-text-muted)] no-underline"
           >
             商家审核
           </Link>
           <Link
             href="/admin#admin-email-allowlist"
-            className="shrink-0 rounded border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2.5 py-1 text-[var(--hp-text-muted)]"
+            className="shrink-0 rounded-[var(--hp-radius-sm)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2.5 py-1 text-[var(--hp-text-muted)] no-underline"
           >
             邮箱白名单
           </Link>
           <Link
             href="/admin#admin-trade-governance"
-            className="shrink-0 rounded border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2.5 py-1 text-[var(--hp-text-muted)]"
+            className="shrink-0 rounded-[var(--hp-radius-sm)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2.5 py-1 text-[var(--hp-text-muted)] no-underline"
           >
             交易治理
           </Link>
           <Link
             href="/admin/updates"
-            className={`shrink-0 rounded px-2.5 py-1 font-medium ${
+            className={cn(
+              "shrink-0 rounded-[var(--hp-radius-sm)] px-2.5 py-1 font-medium no-underline",
               activePath === "/admin/updates"
-                ? "bg-[var(--hp-accent)] text-white"
+                ? "bg-[var(--hp-primary)] text-[var(--hp-primary-fg)]"
                 : "border border-[var(--hp-border)] bg-[var(--hp-surface)] text-[var(--hp-text-muted)]"
-            }`}
+            )}
           >
             系统更新中心
           </Link>
         </div>
       </nav>
 
-      {/* 独立后台两栏容器（左导航 + 右工作区） */}
       <div className="mx-auto flex w-full max-w-[1360px] gap-5 px-4 py-5">
         {sidebarOpen ? (
-          <aside
-            aria-label="管理后台侧边栏"
-            className="hidden w-56 shrink-0 lg:block"
-          >
-            <div className="sticky top-16 space-y-4 rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)] p-3 text-xs">
+          <aside aria-label="管理后台侧边栏" className="hidden w-56 shrink-0 lg:block">
+            <div className="sticky top-16 space-y-4 rounded-[var(--hp-radius-lg)] border border-[var(--hp-border)] bg-[var(--hp-surface)] p-3 text-xs">
               {ADMIN_NAV_GROUPS.map((group) => (
                 <div key={group.title} className="space-y-1">
                   <div className="px-2 text-[11px] font-semibold text-[var(--hp-text-subtle)]">
@@ -204,11 +225,12 @@ export function AdminShell({ viewer, activePath, children }: AdminShellProps) {
                         <li key={item.href}>
                           <Link
                             href={item.href}
-                            className={`flex items-center justify-between rounded px-2 py-1.5 transition-colors ${
+                            className={cn(
+                              "flex items-center justify-between rounded-[var(--hp-radius-sm)] px-2 py-1.5 transition-colors no-underline",
                               isActive
                                 ? "bg-[var(--hp-accent-soft)] font-semibold text-[var(--hp-accent)]"
-                                : "text-[var(--hp-text-muted)] hover:bg-[var(--hp-surface-subtle)] hover:text-[var(--hp-text)]"
-                            }`}
+                                : "text-[var(--hp-text-muted)] hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text-primary)]"
+                            )}
                           >
                             <span>{item.label}</span>
                           </Link>

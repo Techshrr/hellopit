@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronUp } from "lucide-react";
+import { Button } from "@/components/ui";
+import { cn } from "@/design-system";
 
 export interface UpvoteButtonProps {
   targetType: "topic" | "reply";
@@ -69,24 +72,24 @@ export function UpvoteButton({
 
   return (
     <span className="inline-flex items-center gap-1.5">
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="xs"
         onClick={() => void handleToggle()}
         disabled={!canVote || isOwnContent || pending}
         aria-pressed={upvoted}
         title={title}
-        className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition ${
-          upvoted
-            ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-            : "border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
-        } disabled:cursor-not-allowed disabled:opacity-60`}
+        className={cn(
+          "tabular-nums",
+          upvoted &&
+            "border-[var(--hp-success-border)] bg-[var(--hp-success-bg)] text-[var(--hp-success-fg)] hover:brightness-95"
+        )}
       >
-        <span aria-hidden="true">▲</span>
+        <ChevronUp className="h-3 w-3" aria-hidden="true" />
         <span>{`赞同 ${count}`}</span>
-      </button>
-      {error ? (
-        <span className="text-[11px] text-red-600 dark:text-red-400">{error}</span>
-      ) : null}
+      </Button>
+      {error ? <span className="text-[11px] text-[var(--hp-error-fg)]">{error}</span> : null}
     </span>
   );
 }

@@ -3,9 +3,21 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ImageUploadZone, type UploadedImageInfo } from "@/components/media/ImageUploadZone";
+import {
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  FormField,
+  Input,
+  NativeSelect,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  Textarea,
+  toast,
+} from "@/components/ui";
 import type { PublicNode } from "@/modules/taxonomy";
-import { formatMerchantRole } from "@/shared/copy/labels";
-import { MarkdownContent } from "./MarkdownContent";
 import {
   CONTACT_VISIBILITIES,
   TRADE_CURRENCIES,
@@ -14,6 +26,8 @@ import {
   type TradeCurrency,
   type TradeKind,
 } from "@/shared/config/v1-defaults";
+import { formatMerchantRole } from "@/shared/copy/labels";
+import { MarkdownContent } from "./MarkdownContent";
 
 const TRADE_KIND_OPTIONS: Array<{ value: TradeKind; label: string }> = [
   { value: "sell", label: "出售" },
@@ -41,13 +55,10 @@ export function TopicComposer({
   eligibleMerchants?: EligibleMerchantOption[];
 }) {
   const router = useRouter();
-  const [nodeSlug, setNodeSlug] = useState(
-    initialNodeSlug || nodes[0]?.slug || ""
-  );
+  const [nodeSlug, setNodeSlug] = useState(initialNodeSlug || nodes[0]?.slug || "");
   const selectedNode = nodes.find((n) => n.slug === nodeSlug) ?? null;
   const [selectedMerchantPublicId, setSelectedMerchantPublicId] = useState<string>("");
-  const canPublishTrade =
-    viewerTrustLevel >= 3 || selectedMerchantPublicId.length > 0;
+  const canPublishTrade = viewerTrustLevel >= 3 || selectedMerchantPublicId.length > 0;
   const [publishAsTrade, setPublishAsTrade] = useState(
     Boolean(selectedNode?.isTradeEnabled && viewerTrustLevel >= 3)
   );
@@ -128,10 +139,13 @@ export function TopicComposer({
         error?: { message?: string };
       };
       if (!res.ok || !data.topic) {
-        setError(data.error?.message ?? "发布 Topic 失败，请检查内容后重试");
+        const msg = data.error?.message ?? "发布 Topic 失败，请检查内容后重试";
+        setError(msg);
+        toast.error(msg);
         return;
       }
 
+      toast.success("主题发布成功");
       router.push(`/t/${encodeURIComponent(data.topic.publicId)}`);
       router.refresh();
     } catch {
@@ -144,23 +158,14 @@ export function TopicComposer({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error ? (
-        <div
-          role="alert"
-          className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
-        >
+        <Alert variant="error" className="text-xs">
           {error}
-        </div>
+        </Alert>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[200px_1fr]">
-        <div>
-          <label
-            htmlFor="topic-node"
-            className="block text-xs font-medium text-[var(--hp-text-secondary)]"
-          >
-            所属版块节点
-          </label>
-          <select
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[210px_1fr]">
+        <FormField label="所属版块节点" htmlFor="topic-node" required>
+          <NativeSelect
             id="topic-node"
             value={nodeSlug}
             required
@@ -170,24 +175,17 @@ export function TopicComposer({
               const nextNode = nodes.find((n) => n.slug === nextSlug);
               setPublishAsTrade(Boolean(nextNode?.isTradeEnabled && viewerTrustLevel >= 3));
             }}
-            className="hp-input mt-1 h-9 px-2 text-xs"
           >
             {nodes.map((node) => (
               <option key={node.slug} value={node.slug}>
                 {node.tabName} / {node.name}
               </option>
             ))}
-          </select>
-        </div>
+          </NativeSelect>
+        </FormField>
 
-        <div>
-          <label
-            htmlFor="topic-title"
-            className="block text-xs font-medium text-[var(--hp-text-secondary)]"
-          >
-            主题标题（3–160 字符）
-          </label>
-          <input
+        <FormField label="主题标题（3–160 字符）" htmlFor="topic-title" required>
+          <Input
             id="topic-title"
             type="text"
             required
@@ -196,19 +194,16 @@ export function TopicComposer({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="简洁准确地概括讨论问题或交易内容"
-            className="hp-input mt-1 h-9 px-3 text-sm"
           />
-        </div>
+        </FormField>
       </div>
 
       {selectedNode?.isTradeEnabled ? (
-        <div className="space-y-3 rounded-lg border border-amber-300/80 bg-amber-50/50 p-3.5 text-xs dark:border-amber-800/60 dark:bg-amber-950/30">
+        <Card className="border-[var(--hp-warning-border)] bg-[var(--hp-warning-bg)]/45 p-3.5 text-xs space-y-3">
           {eligibleMerchants.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="font-medium text-[var(--hp-text-secondary)]">
-                发布身份：
-              </label>
-              <select
+            <FormField label="发布身份">
+              <NativeSelect
+                selectSize="sm"
                 value={selectedMerchantPublicId}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -217,7 +212,6 @@ export function TopicComposer({
                     setPublishAsTrade(false);
                   }
                 }}
-                className="hp-input h-8 w-auto px-2 text-xs"
               >
                 <option value="">个人社区账号（TL{viewerTrustLevel}）</option>
                 {eligibleMerchants.map((m) => (
@@ -225,158 +219,150 @@ export function TopicComposer({
                     认证商家：{m.displayName}（{formatMerchantRole(m.role)}，豁免 TL0–TL2 门槛）
                   </option>
                 ))}
-              </select>
-            </div>
+              </NativeSelect>
+            </FormField>
           ) : null}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="inline-flex items-center gap-2 font-medium text-[var(--hp-text)]">
-              <input
-                type="checkbox"
+            <label
+              htmlFor="topic-publish-trade"
+              className="inline-flex cursor-pointer items-center gap-2 font-medium text-[var(--hp-text-primary)]"
+            >
+              <Checkbox
+                id="topic-publish-trade"
                 checked={publishAsTrade}
                 disabled={!canPublishTrade}
-                onChange={(e) => setPublishAsTrade(e.target.checked)}
+                onCheckedChange={(checked) => setPublishAsTrade(checked === true)}
               />
               <span>作为交易主题发布</span>
             </label>
             {!canPublishTrade ? (
-              <span className="text-[11px] text-amber-800 dark:text-amber-300">
+              <span className="text-[11px] text-[var(--hp-warning-fg)]">
                 当前信任等级 TL{viewerTrustLevel}，需达到 TL3 或代表已认证商家才可发布交易主题
               </span>
             ) : null}
           </div>
 
           {publishAsTrade ? (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <div>
-                <label className="block text-[11px] text-neutral-600 dark:text-neutral-400">
-                  交易类型
-                </label>
-                <select
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <FormField label="交易类型">
+                <NativeSelect
+                  selectSize="sm"
                   value={tradeKind}
                   onChange={(e) => setTradeKind(e.target.value as TradeKind)}
-                  className="mt-1 h-8 w-full rounded border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
                 >
                   {TRADE_KIND_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
                     </option>
                   ))}
-                </select>
-              </div>
+                </NativeSelect>
+              </FormField>
 
-              <div>
-                <label className="block text-[11px] text-neutral-600 dark:text-neutral-400">
-                  价格与币种
-                </label>
-                <div className="mt-1 flex gap-1.5">
-                  <input
+              <FormField label="价格与币种">
+                <div className="flex gap-1.5">
+                  <Input
+                    size="sm"
                     type="text"
                     value={priceAmount}
                     onChange={(e) => setPriceAmount(e.target.value)}
                     placeholder="如 199.00"
-                    className="h-8 min-w-0 flex-1 rounded border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+                    className="min-w-0 flex-1"
                   />
-                  <select
+                  <NativeSelect
+                    selectSize="sm"
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value as TradeCurrency)}
-                    className="h-8 rounded border border-neutral-300 bg-white px-1.5 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+                    className="w-24"
                   >
                     {TRADE_CURRENCIES.map((cur) => (
                       <option key={cur} value={cur}>
                         {cur}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
-              </div>
+              </FormField>
 
-              <div className="flex items-end pb-1">
-                <label className="inline-flex items-center gap-1.5 text-xs text-neutral-700 dark:text-neutral-300">
-                  <input
-                    type="checkbox"
+              <div className="flex items-end pb-1.5">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--hp-text-secondary)]">
+                  <Checkbox
                     checked={isNegotiable}
-                    onChange={(e) => setIsNegotiable(e.target.checked)}
+                    onCheckedChange={(checked) => setIsNegotiable(checked === true)}
                   />
                   <span>支持面议（出售未填金额时必选）</span>
                 </label>
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-[11px] text-neutral-600 dark:text-neutral-400">
-                  可选外部联系方式（绝不写入正文与公开搜索）
-                </label>
-                <input
-                  type="text"
-                  maxLength={300}
-                  value={contactInfo}
-                  onChange={(e) => setContactInfo(e.target.value)}
-                  placeholder="如 Telegram / 邮箱（可选）"
-                  className="mt-1 h-8 w-full rounded border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
-                />
+                <FormField label="可选外部联系方式（绝不写入正文与公开搜索）">
+                  <Input
+                    size="sm"
+                    type="text"
+                    maxLength={300}
+                    value={contactInfo}
+                    onChange={(e) => setContactInfo(e.target.value)}
+                    placeholder="如 Telegram / 邮箱（可选）"
+                  />
+                </FormField>
               </div>
 
-              <div>
-                <label className="block text-[11px] text-neutral-600 dark:text-neutral-400">
-                  联系方式可见门槛
-                </label>
-                <select
+              <FormField label="联系方式可见门槛">
+                <NativeSelect
+                  selectSize="sm"
                   value={contactVisibility}
-                  onChange={(e) =>
-                    setContactVisibility(e.target.value as ContactVisibility)
-                  }
-                  className="mt-1 h-8 w-full rounded border border-neutral-300 bg-white px-2 text-xs dark:border-neutral-700 dark:bg-neutral-800"
+                  onChange={(e) => setContactVisibility(e.target.value as ContactVisibility)}
                 >
                   <option value="member">所有已验证会员</option>
                   <option value="tl1">仅 TL1 及以上会员</option>
-                </select>
-              </div>
+                </NativeSelect>
+              </FormField>
             </div>
           ) : null}
-        </div>
+        </Card>
       ) : null}
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between border-b border-[var(--hp-border)] pb-2">
-          <div className="flex gap-1.5">
-            <button
-              type="button"
-              onClick={() => setActiveTab("edit")}
-              className={`hp-btn hp-btn-sm ${
-                activeTab === "edit" ? "hp-btn-primary" : "hp-btn-ghost"
-              }`}
-            >
-              Markdown 编辑
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleSwitchPreview()}
-              className={`hp-btn hp-btn-sm ${
-                activeTab === "preview" ? "hp-btn-primary" : "hp-btn-ghost"
-              }`}
-            >
-              渲染预览
-            </button>
-          </div>
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Tabs
+            value={activeTab}
+            onValueChange={(val) => {
+              if (val === "preview") {
+                void handleSwitchPreview();
+              } else {
+                setActiveTab("edit");
+              }
+            }}
+          >
+            <TabsList variant="pill">
+              <TabsTrigger variant="pill" value="edit">
+                Markdown 编辑
+              </TabsTrigger>
+              <TabsTrigger variant="pill" value="preview">
+                渲染预览
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
           {uploadedAssetIds.length > 0 ? (
-            <span className="text-[11px] text-[var(--hp-text-muted)]">
+            <span className="text-[11px] text-[var(--hp-text-muted)] tabular-nums">
               已附带 {uploadedAssetIds.length} 张上传图片
             </span>
           ) : null}
         </div>
 
         {activeTab === "edit" ? (
-          <textarea
+          <Textarea
             id="topic-body"
             required
             rows={12}
             value={bodyMarkdown}
             onChange={(e) => setBodyMarkdown(e.target.value)}
             placeholder="支持 GFM 表格、语言标注代码块（如 ```ts）与安全图片粘贴上传，不支持原始 HTML"
-            className="hp-input p-3 font-mono text-xs"
+            className="font-mono text-xs"
           />
         ) : (
-          <div className="min-h-[220px] rounded-md border border-[var(--hp-border)] bg-[var(--hp-surface-subtle)] p-4 text-sm">
+          <div className="min-h-[220px] rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] p-4 text-sm">
             <MarkdownContent html={previewHtml ?? "<p>正在加载预览...</p>"} />
           </div>
         )}
@@ -385,13 +371,9 @@ export function TopicComposer({
       </div>
 
       <div className="flex justify-end">
-        <button
-          type="submit"
-          disabled={submitting || nodes.length === 0}
-          className="hp-btn hp-btn-primary h-10 px-6 text-sm"
-        >
-          {submitting ? "发布中..." : "发布主题"}
-        </button>
+        <Button type="submit" size="lg" loading={submitting} disabled={nodes.length === 0}>
+          发布主题
+        </Button>
       </div>
     </form>
   );

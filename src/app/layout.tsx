@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { getServerLocale } from "@/app/_lib/viewer";
 import { KeyboardShortcuts } from "@/components/layout/KeyboardShortcuts";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
+import { Toaster, TooltipProvider } from "@/components/ui";
 import { t } from "@/shared/i18n";
 import "./globals.css";
 
@@ -13,6 +14,10 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: `${siteName} — ${tagline}`,
     description: tagline,
+    icons: {
+      icon: "/icon.svg",
+      shortcut: "/icon.svg",
+    },
   };
 }
 
@@ -22,7 +27,10 @@ const THEME_INIT_SCRIPT = `
     const stored = localStorage.getItem("hellopit:theme");
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     const isDark = stored === "dark" || (stored !== "light" && prefersDark);
-    document.documentElement.classList.toggle("dark", isDark);
+    const root = document.documentElement;
+    root.classList.toggle("dark", isDark);
+    root.dataset.theme = isDark ? "dark" : "light";
+    root.style.colorScheme = isDark ? "dark" : "light";
   } catch {}
 })();
 `.trim();
@@ -37,10 +45,13 @@ export default async function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-[var(--hp-bg)] text-[var(--hp-text)] antialiased">
+      <body className="min-h-screen bg-[var(--hp-bg)] text-[var(--hp-text-primary)] antialiased">
         <ThemeProvider>
-          <KeyboardShortcuts />
-          {children}
+          <TooltipProvider delayDuration={250}>
+            <KeyboardShortcuts />
+            {children}
+            <Toaster />
+          </TooltipProvider>
         </ThemeProvider>
       </body>
     </html>

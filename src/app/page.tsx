@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { TopicListRows, TopicSortBar } from "@/components/discussion/TopicListRows";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { Badge, buttonVariants, Card } from "@/components/ui";
+import { cn } from "@/design-system";
 import { listTopics, type TopicSortMode } from "@/modules/discussion";
 import { listIgnoredTopicIds } from "@/modules/engagement";
 import { getTabBySlug, listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
@@ -86,10 +88,10 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
   return (
     <SiteShell tabs={tabs} nodes={nodes} activeTabSlug={effectiveTabSlug} viewer={viewer}>
-      <section className="rounded-lg border border-[var(--hp-border)] bg-[var(--hp-surface)]">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hp-border-soft)] px-4 py-3">
+      <Card>
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hp-divider)] px-4 py-3">
           <div>
-            <h1 className="text-sm font-semibold text-[var(--hp-text)]">
+            <h1 className="text-sm font-semibold text-[var(--hp-text-primary)]">
               {activeTab ? activeTab.name : zhCN.taxonomy.topicListPlaceholderTitle}
             </h1>
             <p className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
@@ -99,10 +101,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           <div className="flex items-center gap-2">
             <TopicSortBar baseHref={baseHref} activeSort={sort} />
             {activeTab ? (
-              <Link
-                href="/"
-                className="hp-btn hp-btn-secondary hp-btn-sm"
-              >
+              <Link href="/" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
                 {zhCN.taxonomy.backHome}
               </Link>
             ) : null}
@@ -110,13 +109,13 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         </header>
 
         {/* 紧凑节点子栏 */}
-        <div className="border-b border-[var(--hp-border-soft)] bg-[var(--hp-surface-subtle)] px-4 py-2">
+        <div className="border-b border-[var(--hp-divider)] bg-[var(--hp-surface-sunken)] px-4 py-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-medium text-[var(--hp-text-muted)]">
               {zhCN.taxonomy.allNodesInTab}:
             </span>
             {nodes.length === 0 ? (
-              <span className="text-xs text-[var(--hp-text-subtle)]">
+              <span className="text-xs text-[var(--hp-text-muted)]">
                 {zhCN.taxonomy.emptyTabs}
               </span>
             ) : (
@@ -124,13 +123,13 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                 <Link
                   key={node.slug}
                   href={`/n/${encodeURIComponent(node.slug)}`}
-                  className="inline-flex items-center gap-1 rounded border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2 py-0.5 text-xs text-[var(--hp-text)] transition-colors hover:border-[var(--hp-accent)] hover:text-[var(--hp-accent)]"
+                  className="inline-flex items-center gap-1 rounded-[var(--hp-radius-sm)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2 py-0.5 text-xs text-[var(--hp-text-primary)] transition-colors hover:border-[var(--hp-accent)] hover:text-[var(--hp-accent)] no-underline"
                 >
                   <span>{node.name}</span>
                   {node.isTradeEnabled ? (
-                    <span className="rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                    <Badge variant="trade" className="px-1 py-0 text-[10px]">
                       {zhCN.taxonomy.tradeEnabledBadge}
-                    </span>
+                    </Badge>
                   ) : null}
                 </Link>
               ))
@@ -139,7 +138,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         </div>
 
         <TopicListRows items={topicFeed.items} />
-      </section>
+      </Card>
     </SiteShell>
   );
 }
