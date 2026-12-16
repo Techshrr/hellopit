@@ -29,7 +29,7 @@
   /* 文字层级 */
   --hp-text-primary: #111827;
   --hp-text-secondary: #374151;
-  --hp-text-muted: #6b7280;
+  --hp-text-muted: #596270;
   --hp-text-subtle: var(--hp-text-muted);
   --hp-text-disabled: var(--hp-disabled-fg);
   --hp-text: var(--hp-text-primary);

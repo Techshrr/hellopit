@@ -40,18 +40,22 @@ export function AppHeader({
           maxWidthClass
         )}
       >
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3.5">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3.5">
           {mobileNavTrigger}
 
           <Link
             href="/"
+            aria-label={settings.siteName}
             className="inline-flex shrink-0 items-center gap-2 text-sm font-bold tracking-tight text-[var(--hp-text-primary)] no-underline sm:text-base"
           >
             <SiteBrandMark
               branding={branding}
               siteName={settings.siteName}
               size={26}
-              labelClassName="text-sm sm:text-base"
+              labelClassName={cn(
+                "text-sm sm:text-base",
+                viewer ? "hidden min-[440px]:inline" : undefined
+              )}
             />
           </Link>
 
@@ -94,7 +98,7 @@ export function AppHeader({
                 href="/new"
                 className={cn(
                   buttonVariants({ variant: "primary", size: "sm" }),
-                  "whitespace-nowrap px-2.5 sm:px-3"
+                  "h-10 whitespace-nowrap px-2.5 md:h-8 sm:px-3"
                 )}
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />

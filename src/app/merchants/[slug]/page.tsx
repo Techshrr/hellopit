@@ -26,6 +26,7 @@ import {
   MerchantError,
 } from "@/modules/merchant";
 import { formatDateTimeCn, formatMerchantType, formatReviewSentiment, formatTradeTopicStatus } from "@/shared/copy/labels";
+import { formatCountryNameCn } from "@/shared/copy/locale-selectors";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -103,10 +104,10 @@ export default async function PublicMerchantProfilePage({
 
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--hp-text-muted)]">
               {profile.registrationCountryCode ? (
-                <span>注册国家/地区：{profile.registrationCountryCode}</span>
+                <span>注册国家/地区：{formatCountryNameCn(profile.registrationCountryCode)}</span>
               ) : null}
               {profile.operatingCountryCode ? (
-                <span>运营地区：{profile.operatingCountryCode}</span>
+                <span>运营地区：{formatCountryNameCn(profile.operatingCountryCode)}</span>
               ) : null}
               {profile.publicWebsiteUrl ? <span>官网：{profile.publicWebsiteUrl}</span> : null}
               {profile.publicSupportUrl ? <span>支持：{profile.publicSupportUrl}</span> : null}

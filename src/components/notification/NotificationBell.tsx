@@ -71,13 +71,13 @@ export function NotificationBell() {
       aria-label={unreadCount > 0 ? `通知（${unreadCount} 条未读）` : "通知"}
       className={cn(
         buttonVariants({ variant: "secondary", size: "sm" }),
-        "h-10 min-w-10 shrink-0 whitespace-nowrap px-2.5 md:h-8 md:min-w-0 lg:px-2.5"
+        "relative h-10 w-10 shrink-0 whitespace-nowrap px-0 md:h-8 md:w-auto md:px-2.5"
       )}
     >
       <Bell className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
       <span className="hidden lg:inline">通知</span>
       {unreadCount > 0 ? (
-        <span className="rounded-full bg-[var(--hp-badge-danger-bg)] px-1.5 py-0.5 text-[11px] leading-none font-semibold text-[var(--hp-badge-danger-fg)] tabular-nums">
+        <span className="absolute -top-1 -right-1 rounded-full bg-[var(--hp-badge-danger-bg)] px-1.5 py-0.5 text-[11px] leading-none font-semibold text-[var(--hp-badge-danger-fg)] tabular-nums md:static">
           {unreadCount > 99 ? "99+" : unreadCount}
         </span>
       ) : null}

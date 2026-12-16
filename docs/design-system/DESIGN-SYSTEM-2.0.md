@@ -26,7 +26,7 @@ HelloPit Design System 2.0 面向「严谨技术讨论 + 轻量交易协作」�
 | Sunken Surface | `--hp-surface-sunken` | `#f3f4f6` | `#171b22` | 表单内置块、空状态底色与代码底色 |
 | Primary Text | `--hp-text-primary` | `#111827` | `#f3f4f6` | 标题、正文与关键内容（> 14:1） |
 | Secondary Text | `--hp-text-secondary` | `#4b5563` | `#d1d5db` | 副文本、按钮次要文字与导航项（> 7:1） |
-| Muted Text | `--hp-text-muted` | `#6b7280` | `#9ca3af` | 时间、楼层、占位符与辅助提示（> 4.8:1） |
+| Muted Text | `--hp-text-muted` | `#596270` | `#8b94a3` | 时间、楼层、占位符与辅助提示（> 5.5:1） |
 | Border / Divider | `--hp-border` / `--hp-divider` | `#e5e7eb` / `#f0f2f5` | `#252b36` / `#1e232c` | 外框描边与列表行内分割线 |
 | Primary / Accent | `--hp-primary` / `--hp-accent` | `#111827` / `#2563eb` | `#f3f4f6` / `#60a5fa` | 主操作按钮与克制交互蓝焦点高亮 |
 | 状态语义与警示 | `--hp-{success,warning,error,info,trade,badge-danger}-*` | 高对比语义色（`Warning` `#9a4109`、`Badge Danger` `#dc2626`） | 暗色高可读配比（`Warning` `#fcd34d` 等） | 审批态、交易态、未读角标与表单校验 |

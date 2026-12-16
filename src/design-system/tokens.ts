@@ -18,7 +18,7 @@ export const COLOR_TOKENS: readonly ColorTokenSpec[] = [
   { name: "Elevated Surface", cssVar: "--hp-surface-elevated", light: "#FFFFFF", dark: "#1C2129", usage: "弹窗、下拉菜单、浮层、抽屉" },
   { name: "Primary Text", cssVar: "--hp-text-primary", light: "#111827", dark: "#F3F4F6", usage: "标题、正文主文字（对比度 > 14:1）" },
   { name: "Secondary Text", cssVar: "--hp-text-secondary", light: "#374151", dark: "#C5CBD6", usage: "次要说明、卡片副内容（对比度 > 7:1）" },
-  { name: "Muted Text", cssVar: "--hp-text-muted", light: "#6B7280", dark: "#8B94A3", usage: "相对时间、占位提示、元信息（对比度 >= 4.8:1）" },
+  { name: "Muted Text", cssVar: "--hp-text-muted", light: "#596270", dark: "#8B94A3", usage: "相对时间、占位提示、元信息（对比度 >= 5.5:1）" },
   { name: "Border", cssVar: "--hp-border", light: "#E5E7EB", dark: "#262C36", usage: "容器主边框与表单描边" },
   { name: "Divider", cssVar: "--hp-divider", light: "#EEF0F3", dark: "#1F252E", usage: "列表行与模块内部分割线" },
   { name: "Primary", cssVar: "--hp-primary", light: "#111827", dark: "#F3F4F6", usage: "极简碳黑主行动按钮背景" },
