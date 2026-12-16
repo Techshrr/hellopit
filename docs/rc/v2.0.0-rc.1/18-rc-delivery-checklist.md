@@ -28,14 +28,14 @@
 | 验证维度 | 实测覆盖情况 | 结果 |
 | :--- | :--- | :--- |
 | 静态校验与构建 | `pnpm i18n:check`、`pnpm typecheck`、`pnpm lint`、`pnpm build` | 全部通过（0 错误） |
-| 单元 / 集成 / HTTP 全量测试 | `pnpm test`（真实隔离 PostgreSQL 17 + Redis 7） | **97/97 文件、192/192 用例通过**（0 失败/0 跳过） |
+| 单元 / 集成 / HTTP 全量测试 | `pnpm test`（真实隔离 PostgreSQL 17 + Redis 7；基线 `01f8518`）及 `8aa4b89` 单元测试回归 | **98/98 文件、196/196 用例通过**（`8aa4b89` 复跑 `18/18` 单测文件 / `65/65` 用例通过） |
 | 端到端浏览器回归 | `pnpm exec playwright test`（双主题、390px/1440px、OAuth 同意、置顶轮播、实时通知） | **19/19 用例通过**（0 失败/0 跳过） |
 | 全局安全响应头 | `next.config.ts` + Caddy HSTS 核验（`/`、`/login`、`/register`、`/api/health` 无重复头、无 `X-Powered-By`） | 已实测通过 |
 | Google OIDC & GitHub OAuth | `/start` 302 PKCE+Nonce 跳转核验 + 浏览器真人授权回调落库（`huohailei` 双绑定 `oauth_identities`） | 已实测通过 |
 | Cloudflare Turnstile 真人校验 | `TURNSTILE_MODE=cloudflare` 后端 `400 TURNSTILE_FAILED` 真实拒绝 + 前端真组件加载 + 浏览器真人通过注册 | 已实测通过 |
 | 64 邮件模板与真实 SMTP | 64 唯一模板 × 2 语种（128 次渲染）全通过 + `/legal/*` 死链修复 + `zh-CN` 英文枚举防回归单测 + Gmail SMTP 抽样实发 + RFC 8058 退订 | 已实测通过 |
 | 5 维灾难恢复演练 | PG 独立 R2 备份恢复（SHA-256 一致、8 表全匹配）、`purge_tombstones` 回放、Redis `FLUSHALL` 自愈、R2 公开/AES-256-GCM 敏件/品牌核查、`docker compose down` 冷重建 | 全部 5 维实测通过 |
-| 视觉设计与无障碍质量 | `/impeccable critique` 双视角审查与整改；纯净中性极简品牌视觉与 6 套独立布局壳层上线；Impeccable Detector 最新全路由复测验证 | 已整改并待复测核验 |
+| 视觉设计与无障碍质量 | `/impeccable critique` 双视角审查（视角 A `41/50`，视角 B `44/50`，P0/P1 清零）；纯净中性极简视觉 + 6 套独立布局壳层；Impeccable Detector 桌面 `29→1`、移动 `23→2`（对比度/字阶/侧签误报清零）；20 页实机零横向溢出 | **已整改并实测验证** |
 | 简体中文唯一产品语言 | 全站 UI、`labels.ts`、`TradeIntents`/`TransactionDetail`/`Moderation`/`Admin` 审计日志摘要及 64 封邮件完成中文自然化整改（含 `pending_verification` 补全） | 已整改并通过单测 |
 | 8 份法律政策正文与阅读器 | 已交付 8 份完整中文政策草案（`0.9.0-draft`，无虚构主体/管辖），升级 `/legal` 分类导航与三栏阅读器；**尚未经执业律师终审及正式定稿** | **草案已完成，待法务终审** |
 | 社区核心链路与在线更新 | `/setup` 初始化、双轨 SSE 无损草稿、`session.revoked`、TL0 商家交易闭环、`updater.cjs` 演练 | 已实测通过 |

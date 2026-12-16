@@ -30,12 +30,8 @@
 3. **全局安全响应头硬化（Next.js + Caddy 双层）**：在 [next.config.ts](file:///D:/Project/www.hellopit.com/next.config.ts) 下发 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin`、`Permissions-Policy: camera=(), microphone=(), geolocation=()` 并关闭 `poweredByHeader`；Caddy 层追加 `Strict-Transport-Security "max-age=31536000; includeSubDomains"` 及 `?` 条件安全头兜底，确保无重复响应头。
 4. **全站简体中文唯一产品语言彻底收口**：扩充 [labels.ts](file:///D:/Project/www.hellopit.com/src/shared/copy/labels.ts) 字典，修复积分流水 `daily_checkin` / `checkin`、举报目标与类别、交易声明完成状态、在线更新检查/步骤日志及管理端 `Tab`/`Node` 默认审计文案等暴露点，并新增 [labels-zh-cn.unit.test.ts](file:///D:/Project/www.hellopit.com/tests/unit/labels-zh-cn.unit.test.ts)。
 5. **本地冻结隔离验证结果**（隔离 Docker PG 17 / Redis 7 测试容器，`0` 跳过 / `0` 失败）：
-   - `pnpm i18n:check`：通过（48 个基础文案键校验通过）
-   - `pnpm typecheck`：通过（0 错误）
-   - `pnpm lint`：通过（0 错误，0 警告）
-   - `pnpm build`：通过
-   - `pnpm test`：**97/97 测试文件、192/192 用例全部通过**
-   - `pnpm exec playwright test`：**19/19 E2E 用例全部通过**
+   - 全量基线门禁（提交 `01f8518`）：`pnpm i18n:check`（48 键）、`pnpm typecheck`、`pnpm lint`、`pnpm build`、`pnpm test`（**98/98 测试文件、196/196 用例全部通过**）、`pnpm exec playwright test`（**19/19 E2E 用例全部通过**）。
+   - 对比度与移动顶栏收口打磨（提交 `8aa4b89`）：已复跑 `pnpm i18n:check`、`pnpm typecheck`、`pnpm lint`、`pnpm build` 与单元测试全集 `tests/unit/`（**18/18 文件、65/65 用例全部通过**），并在 Staging 完成真实构建与复扫验证。
 
 ---
 
@@ -81,16 +77,17 @@
 - TL0 认证商家双轨发布与 `Trade Intent -> InProgress -> CompletionPending -> Completed -> 双盲互评` 全链路闭环实测通过；
 - 宿主机隔离 `dist/updater.cjs` 已实测 SHA-256 篡改拦截（`failed`）、坏版本健康超时自动回滚（`rolled_back`）与在线增量升级（`succeeded`）并完整还原。
 
-### 3.6 `/impeccable critique` 专项视觉质量、中文产品语言与法律中心复测
+### 3.6 `/impeccable critique` 全站视觉架构重构、中文体验净化与 Staging 复测
 
-在工程基线验收完成后，对全站执行了双视角 `/impeccable critique` 审查，落地品牌重塑、对比度修复、字阶修正、防错重排、64 封邮件模板净化及 8 份法律政策草案与三栏阅读器：
+在工程基线验收完成后，对全站执行了多轮双视角 `/impeccable critique` 审查并落地根本性结构重构：
 
-1. **Staging 线上品牌与法律中心核验**：清理 Staging PG `system_configs` 中测试蓝块 `logo_light` 与 Redis 缓存后，首页恢复展示纯净中性极简 `HelloPitLogoMark` + 站点名称；访问 `https://staging.hellopit.com/legal/terms-of-service` 自动升级为 `0.9.0-draft` 完整 Markdown 正文与三栏目录导航（不覆盖管理员手工发布版本）。
-2. **Impeccable Detector URL 后置复测（9 条 Staging 公开路由 × 桌面/移动双视口）**：
-   - 桌面 `1440×900`：问题由 **29 条（21 Primary / 8 Advisory）** 降至 **4 条（4 Primary / 0 Advisory）**；
-   - 移动 `390×844`：问题由 **23 条（15 Primary / 8 Advisory）** 降至 **5 条（5 Primary / 0 Advisory）**；
-   - `low-contrast`（15→0）、`undersized-ui-text`（7→0）、`tiny-text`（3→0）、`flat-type-hierarchy`（1→0）全部清零；残余项仅包含代码块 `div.hp-code-block` 误报、Card 内嵌 `Alert` 与法律文档 `blockquote` 左竖线。
-3. **16 张全角色 `after_shots/` 对比实测**：全部页面零横向溢出（`0/16`），详情见 [19-impeccable-critique-and-remediation-report.md](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/19-impeccable-critique-and-remediation-report.md)。
+1. **纯净中性视觉系统与 6 套独立页面布局壳层**：确立「纯净中性灰白 × 极简炭黑 + 克制交互蓝」（`--hp-text-muted: #596270`，对比度 `>= 5.5:1`），彻底清除任何外部参考站布局依赖；独立拆分为 `CommunityShell`、`ReadingShell`、`ProfileShell`、`WorkspaceShell`、`DocsShell` 与 `AdminShell`；用户空间严格区分为公开个人主页 `/u/[username]`、个人中心 `/center` 与 8 子页账号设置 `/settings/*`。
+2. **关键交互缺陷清零与 Staging 脏数据清洗**：修复搜索框全局 `:focus-visible` 与输入环冲突（回归单层蓝环）、`DocsShell` 法律页页眉与正文等宽对齐并去除论坛导航条与五层套框、390px 已登录移动顶栏零挤压、Staging 清洗 `[Staging]` 测试帖及测试环境说明、上线自然开发者交流与交易内容，并保持 `huohailei` 账号绑定与登录凭据零改动。
+3. **Impeccable Detector URL 最新复测（提交 `8aa4b89`，9 条 Staging 公开路由 × 双视口）**：
+   - 桌面 `1440×900`：问题由最初 **29 条（21 Primary / 8 Advisory）** 降至 **1 条（1 Primary / 0 Advisory）**（仅剩帖子详情 SQL 代码块 `div.hp-code-block` 合理功能容器误报）；
+   - 移动 `390×844`：问题由最初 **23 条（15 Primary / 8 Advisory）** 降至 **2 条（2 Primary / 0 Advisory）**（`div.hp-code-block` 与商家主页列表卡片）；
+   - `low-contrast`（15→0）、`undersized-ui-text`（7→0）、`tiny-text`（3→0）、`flat-type-hierarchy`（1→0）、`side-tab` 全部 **100% 清零**。
+4. **20 张全角色 `after_shots_v2/` 实机核验与双视角独立最终评审**：全部 20 个页面零横向溢出（`0/20`），`h1` 严格大于 `h2`；视角 A（41/50）与视角 B（44/50）独立交叉确认 **P0/P1 阻断项归零**，详情见 [19-impeccable-critique-and-remediation-report.md](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/19-impeccable-critique-and-remediation-report.md)。
 
 ---
 
