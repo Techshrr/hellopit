@@ -106,7 +106,7 @@ export function TopicPreferenceBar({
         aria-pressed={ignored}
       >
         <EyeOff className="h-3 w-3" aria-hidden="true" />
-        <span>{ignored ? "取消忽略" : "忽略此主题"}</span>
+        <span>{ignored ? "取消忽略" : "忽略帖子"}</span>
       </Button>
 
       {error ? <span className="text-[11px] text-[var(--hp-error-fg)]">{error}</span> : null}

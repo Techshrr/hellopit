@@ -9,7 +9,10 @@ import {
   MIGRATION_ADVISORY_LOCK_ID,
   runMigrationsWithLock,
 } from "@/shared/db/migrate";
-import type { OnlineMigrationStep } from "@/shared/db/online-migrations";
+import {
+  DEFAULT_ONLINE_MIGRATIONS,
+  type OnlineMigrationStep,
+} from "@/shared/db/online-migrations";
 import { assertIsolatedTestEnv } from "../helpers/env-guard";
 
 const { databaseUrl: BASE_TEST_DB_URL } = assertIsolatedTestEnv();
@@ -61,7 +64,9 @@ describe("V2-T01 two-phase PostgreSQL migration runner & 11-module ESLint guard"
       const first = await runMigrationsWithLock(pool, {
         migrationsFolder: FULL_DRIZZLE_DIR,
       });
-      expect(first.onlineOutcomes.map((o) => o.action)).toEqual(["applied", "applied"]);
+      expect(first.onlineOutcomes.map((o) => o.action)).toEqual(
+        DEFAULT_ONLINE_MIGRATIONS.map(() => "applied")
+      );
 
       const idxRes = await pool.query<{ indisvalid: boolean }>(
         `SELECT i.indisvalid
@@ -71,18 +76,30 @@ describe("V2-T01 two-phase PostgreSQL migration runner & 11-module ESLint guard"
       );
       expect(idxRes.rows[0]?.indisvalid).toBe(true);
 
+      const pinnedIdxRes = await pool.query<{ indisvalid: boolean }>(
+        `SELECT i.indisvalid
+         FROM pg_class c
+         JOIN pg_index i ON i.indexrelid = c.oid
+         WHERE c.relname = 'topics_active_pinned_idx'`
+      );
+      expect(pinnedIdxRes.rows[0]?.indisvalid).toBe(true);
+
       const chkRes = await pool.query<{ convalidated: boolean }>(
         `SELECT convalidated FROM pg_constraint WHERE conname = 'topics_author_party_consistency_chk'`
       );
       expect(chkRes.rows[0]?.convalidated).toBe(true);
 
+      const pinChkRes = await pool.query<{ convalidated: boolean }>(
+        `SELECT convalidated FROM pg_constraint WHERE conname = 'topics_pin_scope_chk'`
+      );
+      expect(pinChkRes.rows[0]?.convalidated).toBe(true);
+
       const second = await runMigrationsWithLock(pool, {
         migrationsFolder: FULL_DRIZZLE_DIR,
       });
-      expect(second.onlineOutcomes.map((o) => o.action)).toEqual([
-        "skipped_already_applied",
-        "skipped_already_applied",
-      ]);
+      expect(second.onlineOutcomes.map((o) => o.action)).toEqual(
+        DEFAULT_ONLINE_MIGRATIONS.map(() => "skipped_already_applied")
+      );
     } finally {
       await pool.end();
     }
@@ -131,11 +148,13 @@ describe("V2-T01 two-phase PostgreSQL migration runner & 11-module ESLint guard"
          VALUES ('repv10000001', 1, 'topic', 'topv10000001', 'spam')`
       );
 
-      // 升级至 V2 0020 + 阶段 B
+      // 升级至 V2 0020+ + 阶段 B
       const upgraded = await runMigrationsWithLock(pool, {
         migrationsFolder: FULL_DRIZZLE_DIR,
       });
-      expect(upgraded.onlineOutcomes.map((o) => o.action)).toEqual(["applied", "applied"]);
+      expect(upgraded.onlineOutcomes.map((o) => o.action)).toEqual(
+        DEFAULT_ONLINE_MIGRATIONS.map(() => "applied")
+      );
 
       const acct = await pool.query<{
         locale: string;
@@ -229,13 +248,11 @@ describe("V2-T01 two-phase PostgreSQL migration runner & 11-module ESLint guard"
 
       releaseFirstStageB();
       const runner2Result = await runner2Promise;
-      expect(runner2Result.onlineOutcomes.map((o) => o.action)).toEqual([
-        "skipped_already_applied",
-        "skipped_already_applied",
-      ]);
-      const r1LastStageBIdx = timeline.indexOf(
-        "runner1:stageB:20261214_02_validate_topics_author_party_chk"
+      expect(runner2Result.onlineOutcomes.map((o) => o.action)).toEqual(
+        DEFAULT_ONLINE_MIGRATIONS.map(() => "skipped_already_applied")
       );
+      const lastStepId = DEFAULT_ONLINE_MIGRATIONS.at(-1)!.id;
+      const r1LastStageBIdx = timeline.indexOf(`runner1:stageB:${lastStepId}`);
       const r2FinishIdx = timeline.indexOf("runner2:finished");
       expect(r1LastStageBIdx).toBeGreaterThan(-1);
       expect(r2FinishIdx).toBeGreaterThan(r1LastStageBIdx);
@@ -389,7 +406,9 @@ describe("V2-T01 two-phase PostgreSQL migration runner & 11-module ESLint guard"
       const recoverRes = await runMigrationsWithLock(pool, {
         migrationsFolder: FULL_DRIZZLE_DIR,
       });
-      expect(recoverRes.onlineOutcomes.map((o) => o.action)).toEqual(["applied", "applied"]);
+      expect(recoverRes.onlineOutcomes.map((o) => o.action)).toEqual(
+        DEFAULT_ONLINE_MIGRATIONS.map(() => "applied")
+      );
     } finally {
       await fs.rm(tempV1Migrations, { recursive: true, force: true });
       await pool.end();

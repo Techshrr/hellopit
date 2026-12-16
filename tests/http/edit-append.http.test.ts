@@ -199,7 +199,7 @@ describe("T11 真实 Next.js HTTP 限时编辑、撤回占位与 Append 渲染�
     expect(ssrRes.status).toBe(200);
     const html = await ssrRes.text();
     expect(html).toContain("[HTTP_T11] 修订标题");
-    expect(html).toContain("附言 #1");
+    expect(html).toContain("补充内容 #1");
     expect(html).toContain("主楼最新进展 Append");
     expect(html).toContain("该楼层内容已被作者撤回");
     expect(html).toContain('id="reply-2"');

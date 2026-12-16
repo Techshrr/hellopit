@@ -254,7 +254,7 @@ describe("T12 真实 Next.js HTTP Upvote、每日签到与积分账本测试", (
         headers: { Cookie: voter.cookie },
       })
     ).text();
-    expect(detailHtml).toContain("赞同 1");
+    expect(detailHtml).toContain("点赞 1");
     expect(detailHtml).toContain("每日签到");
 
     const settingsHtml = await (

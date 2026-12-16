@@ -2,9 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { UpvoteButton } from "@/components/engagement/UpvoteButton";
 import { ImageUploadZone, type UploadedImageInfo } from "@/components/media/ImageUploadZone";
+import {
+  useRealtimeStream,
+  type IncomingStreamEvent,
+} from "@/components/realtime/useRealtimeStream";
 import {
   Alert,
   Avatar,
@@ -17,7 +21,6 @@ import {
 } from "@/components/ui";
 import { cn } from "@/design-system";
 import type { PublicReplyItem } from "@/modules/discussion";
-import type { NotificationStreamSignal } from "@/modules/notification";
 import { formatDateTimeCn } from "@/shared/copy/labels";
 import { MarkdownContent } from "./MarkdownContent";
 import { AppendTimeline } from "./TopicAuthorControls";
@@ -41,6 +44,14 @@ type PreviewPopoverState =
   | { kind: "mention"; username: string; loading: boolean; trustLevel?: number; deleted?: boolean; error?: string }
   | null;
 
+const TOPIC_STREAM_KINDS = [
+  "topic.reply_created",
+  "topic.updated",
+  "topic.appended",
+  "topic.moderated",
+  "topic.engagement_changed",
+] as const;
+
 export function TopicThreadClient({
   topicPublicId,
   topicAuthorUsername,
@@ -57,6 +68,9 @@ export function TopicThreadClient({
   const router = useRouter();
   const replyInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [replies, setReplies] = useState(initialReplies);
+  const [isLocked, setIsLocked] = useState(topicIsLocked);
+  const [liveTotalFloors, setLiveTotalFloors] = useState(totalFloors);
+  const [liveTotalPages, setLiveTotalPages] = useState(totalPages);
   const [highlightFloor, setHighlightFloor] = useState<number | null>(null);
   const [popover, setPopover] = useState<PreviewPopoverState>(null);
 
@@ -70,6 +84,8 @@ export function TopicThreadClient({
   const [withdrawTargetId, setWithdrawTargetId] = useState<string | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
 
+  const knownReplyIdsRef = useRef<Set<string>>(new Set(initialReplies.map((r) => r.publicId)));
+
   const [activeReplyAction, setActiveReplyAction] = useState<{
     replyPublicId: string;
     mode: "edit" | "append";
@@ -78,40 +94,96 @@ export function TopicThreadClient({
     error: string | null;
   } | null>(null);
 
-  useEffect(() => {
-    if (!canReply) return;
-    const es = new EventSource(
-      `/api/v1/notifications/stream?topicPublicId=${encodeURIComponent(topicPublicId)}`
+  const syncRepliesInPlace = useCallback(async () => {
+    const res = await fetch(
+      `/api/v1/topics/${encodeURIComponent(topicPublicId)}/replies?page=${page}&pageSize=${pageSize}`,
+      { cache: "no-store" }
     );
-    const onTopicReply = (evt: MessageEvent) => {
-      try {
-        const signal = JSON.parse(String(evt.data)) as NotificationStreamSignal;
-        if (signal.topicPublicId === topicPublicId) {
-          setPendingNewReplyCount((prev) => prev + 1);
-        }
-      } catch {
-        // ignore
+    if (!res.ok) return;
+    const json = (await res.json()) as {
+      items?: PublicReplyItem[];
+      totalFloors?: number;
+      totalPages?: number;
+    };
+    if (Array.isArray(json.items)) {
+      setReplies(json.items);
+      for (const item of json.items) {
+        knownReplyIdsRef.current.add(item.publicId);
       }
-    };
-    es.addEventListener("topic_reply", onTopicReply as EventListener);
-    return () => {
-      es.removeEventListener("topic_reply", onTopicReply as EventListener);
-      es.close();
-    };
-  }, [canReply, topicPublicId]);
+    }
+    if (typeof json.totalFloors === "number") {
+      setLiveTotalFloors(json.totalFloors);
+    }
+    if (typeof json.totalPages === "number") {
+      setLiveTotalPages(json.totalPages);
+    }
+  }, [topicPublicId, page, pageSize]);
+
+  const handleTopicStreamEvent = useCallback(
+    (evt: IncomingStreamEvent) => {
+      if (!("payload" in evt)) return;
+      const payload = evt.payload as Record<string, unknown>;
+      if (payload.topicPublicId && payload.topicPublicId !== topicPublicId) return;
+
+      if (evt.kind === "topic.reply_created") {
+        const replyId = typeof payload.replyPublicId === "string" ? payload.replyPublicId : "";
+        if (replyId && knownReplyIdsRef.current.has(replyId)) {
+          return;
+        }
+        if (replyId) knownReplyIdsRef.current.add(replyId);
+        if (typeof payload.replyCount === "number") {
+          setLiveTotalFloors((prev) => Math.max(prev, payload.replyCount as number));
+        }
+        setPendingNewReplyCount((prev) => prev + 1);
+        return;
+      }
+
+      if (evt.kind === "topic.moderated") {
+        if (typeof payload.isLocked === "boolean") {
+          setIsLocked(payload.isLocked);
+        }
+        if (payload.action === "reply_hidden" || payload.action === "reply_purged") {
+          void syncRepliesInPlace();
+        }
+        return;
+      }
+
+      if (evt.kind === "topic.updated") {
+        if (payload.action === "reply_edited" || payload.action === "reply_withdrawn") {
+          void syncRepliesInPlace();
+        }
+        return;
+      }
+
+      if (evt.kind === "topic.appended") {
+        if (payload.targetType === "reply") {
+          void syncRepliesInPlace();
+        }
+        return;
+      }
+
+      if (evt.kind === "topic.engagement_changed" && payload.targetType === "reply") {
+        const targetId = typeof payload.targetPublicId === "string" ? payload.targetPublicId : "";
+        const upvoteCount = typeof payload.upvoteCount === "number" ? payload.upvoteCount : undefined;
+        if (!targetId || upvoteCount === undefined) return;
+        setReplies((prev) =>
+          prev.map((r) => (r.publicId === targetId ? { ...r, upvoteCount } : r))
+        );
+      }
+    },
+    [topicPublicId, syncRepliesInPlace]
+  );
+
+  useRealtimeStream({
+    url: `/api/v1/stream/community?topicPublicId=${encodeURIComponent(topicPublicId)}`,
+    eventKinds: TOPIC_STREAM_KINDS,
+    onEvent: handleTopicStreamEvent,
+    onFallbackPoll: syncRepliesInPlace,
+  });
 
   async function handleLoadNewReplies() {
     setPendingNewReplyCount(0);
-    const res = await fetch(
-      `/api/v1/topics/${encodeURIComponent(topicPublicId)}/replies?page=${page}&pageSize=${pageSize}`
-    );
-    if (res.ok) {
-      const json = (await res.json()) as { items: PublicReplyItem[] };
-      if (Array.isArray(json.items)) {
-        setReplies(json.items);
-      }
-    }
-    router.refresh();
+    await syncRepliesInPlace();
   }
 
   useEffect(() => {
@@ -301,11 +373,12 @@ export function TopicThreadClient({
       setBodyMarkdown("");
       setReplyTarget(null);
       setUploadedAssetIds([]);
+      knownReplyIdsRef.current.add(data.reply.publicId);
+      setLiveTotalFloors((prev) => Math.max(prev, data.reply!.floor));
       toast.success(`回复 #${data.reply.floor} 已发送`);
       const targetPage = Math.max(1, Math.ceil(data.reply.floor / pageSize));
       if (targetPage === page) {
         setReplies((prev) => [...prev, data.reply!]);
-        router.refresh();
       } else {
         router.push(
           `/t/${encodeURIComponent(topicPublicId)}?page=${targetPage}&pageSize=${pageSize}#reply-${data.reply.floor}`
@@ -436,11 +509,11 @@ export function TopicThreadClient({
       <Card>
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hp-divider)] px-4 py-2.5 text-xs text-[var(--hp-text-muted)]">
           <span className="font-medium text-[var(--hp-text-secondary)] tabular-nums">
-            共 {totalFloors} 条回复
+            共 {liveTotalFloors} 条回复
           </span>
-          {totalPages > 1 ? (
+          {liveTotalPages > 1 ? (
             <div className="flex items-center gap-1">
-              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((p) => (
+              {Array.from({ length: liveTotalPages }, (_, idx) => idx + 1).map((p) => (
                 <Link
                   key={p}
                   href={`/t/${encodeURIComponent(topicPublicId)}?page=${p}&pageSize=${pageSize}`}
@@ -459,7 +532,11 @@ export function TopicThreadClient({
         </header>
 
         {pendingNewReplyCount > 0 ? (
-          <div className="border-b border-[var(--hp-info-border)] bg-[var(--hp-info-bg)] px-4 py-2 text-xs text-[var(--hp-info-fg)]">
+          <div
+            role="status"
+            data-testid="live-new-replies-banner"
+            className="flex items-center justify-between border-b border-[var(--hp-info-border)] bg-[var(--hp-info-bg)] px-4 py-2 text-xs text-[var(--hp-info-fg)]"
+          >
             <button
               type="button"
               onClick={() => void handleLoadNewReplies()}
@@ -467,6 +544,14 @@ export function TopicThreadClient({
             >
               {`有 ${pendingNewReplyCount} 条新回复，点击加载`}
             </button>
+            {liveTotalPages > page ? (
+              <Link
+                href={`/t/${encodeURIComponent(topicPublicId)}?page=${liveTotalPages}&pageSize=${pageSize}`}
+                className="font-medium underline hover:opacity-80"
+              >
+                {`查看第 ${liveTotalPages} 页`}
+              </Link>
+            ) : null}
           </div>
         ) : null}
 
@@ -542,7 +627,7 @@ export function TopicThreadClient({
                           isOwnContent={Boolean(viewerPublicId && viewerPublicId === reply.author.publicId)}
                         />
 
-                        {canReply && !topicIsLocked ? (
+                        {canReply && !isLocked ? (
                           <button
                             type="button"
                             onClick={() => handleQuoteReply(reply.floor, reply.author.username)}
@@ -554,7 +639,7 @@ export function TopicThreadClient({
 
                         {viewerPublicId &&
                         viewerPublicId === reply.author.publicId &&
-                        !topicIsLocked ? (
+                        !isLocked ? (
                           <>
                             <button
                               type="button"
@@ -614,7 +699,7 @@ export function TopicThreadClient({
                         <div className="font-medium text-[var(--hp-text-primary)]">
                           {activeReplyAction.mode === "edit"
                             ? "限时编辑回复正文"
-                            : "添加不可变补充说明（最多 2,000 字）"}
+                            : "添加不可变补充内容（最多 2,000 字）"}
                         </div>
                         {activeReplyAction.error ? (
                           <Alert variant="error" className="text-xs">
@@ -654,9 +739,9 @@ export function TopicThreadClient({
       </Card>
 
       <Card className="p-4">
-        {topicIsLocked ? (
+        {isLocked ? (
           <p className="text-xs text-[var(--hp-text-muted)]">
-            该主题已被锁定，暂停接收新回复。
+            该帖子已被锁定，暂停接收新回复。
           </p>
         ) : !canReply ? (
           <p className="text-xs text-[var(--hp-text-secondary)]">
@@ -670,7 +755,7 @@ export function TopicThreadClient({
           <form onSubmit={handleReplySubmit} className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <label htmlFor="reply-markdown" className="font-semibold text-[var(--hp-text-primary)]">
-                {replyTarget ? "回复指定楼层" : "回复主题"}
+                {replyTarget ? "回复指定楼层" : "发表回复"}
                 <span className="ml-2 font-normal text-[var(--hp-text-muted)]">
                   按 r 快速聚焦，支持 Markdown 代码块、@提及 与 #楼层引用
                 </span>
@@ -687,7 +772,7 @@ export function TopicThreadClient({
                     onClick={() => setReplyTarget(null)}
                     className="underline hover:opacity-80 cursor-pointer"
                   >
-                    改为回复主帖
+                    改为回复帖子
                   </button>
                 </Badge>
               ) : null}
@@ -710,7 +795,7 @@ export function TopicThreadClient({
               placeholder={
                 replyTarget
                   ? `回复 #${replyTarget.floor} 楼的观点...`
-                  : "针对本主题发表你的见解（支持 GFM Markdown 代码块与安全图片）"
+                  : "针对本帖发表你的见解（支持 GFM Markdown 代码块与安全图片）"
               }
               className="font-mono text-xs"
             />

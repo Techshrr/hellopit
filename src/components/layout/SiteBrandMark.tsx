@@ -4,6 +4,7 @@ import type { PublicSiteBranding } from "@/shared/branding/specs";
 
 export interface SiteBrandMarkProps {
   branding?: PublicSiteBranding | null;
+  siteName?: string;
   size?: number;
   labelClassName?: string;
   showLabelWithCustomLogo?: boolean;
@@ -11,11 +12,12 @@ export interface SiteBrandMarkProps {
 
 /**
  * 全站统一品牌标识渲染器：
- * - 未配置自定义品牌资源时，展示默认几何徽标与 HelloPit 字标；
+ * - 未配置自定义品牌资源时，展示默认几何徽标与动态站点名称；
  * - 管理员上传亮/暗主题 LOGO 后，按当前主题无闪烁自动切换展示。
  */
 export function SiteBrandMark({
   branding,
+  siteName = "HelloPit",
   size = 26,
   labelClassName,
   showLabelWithCustomLogo = false,
@@ -29,7 +31,7 @@ export function SiteBrandMark({
       <span className="inline-flex items-center gap-2" data-testid="site-brand-default">
         <HelloPitLogoMark size={size} />
         <span className={cn("font-bold tracking-tight text-[var(--hp-text-primary)]", labelClassName)}>
-          HelloPit
+          {siteName}
         </span>
       </span>
     );
@@ -41,7 +43,7 @@ export function SiteBrandMark({
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={lightLogo.url}
-          alt="HelloPit"
+          alt={siteName}
           style={heightStyle}
           data-testid="site-brand-logo-light"
           className={cn(
@@ -53,7 +55,7 @@ export function SiteBrandMark({
         <span className="inline-flex items-center gap-2 dark:hidden">
           <HelloPitLogoMark size={size} />
           <span className={cn("font-bold tracking-tight text-[var(--hp-text-primary)]", labelClassName)}>
-            HelloPit
+            {siteName}
           </span>
         </span>
       )}
@@ -62,7 +64,7 @@ export function SiteBrandMark({
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={darkLogo.url}
-          alt="HelloPit"
+          alt={siteName}
           style={heightStyle}
           data-testid="site-brand-logo-dark"
           className="hidden w-auto max-w-[160px] object-contain dark:block"
@@ -71,7 +73,7 @@ export function SiteBrandMark({
 
       {showLabelWithCustomLogo ? (
         <span className={cn("font-bold tracking-tight text-[var(--hp-text-primary)]", labelClassName)}>
-          HelloPit
+          {siteName}
         </span>
       ) : null}
     </span>

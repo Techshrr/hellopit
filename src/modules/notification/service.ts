@@ -123,8 +123,8 @@ export async function handleReplyCreatedNotification(
         type === "mention"
           ? `在「${payload.topicTitle}」#${payload.floor} 中 @提到了你`
           : type === "reply"
-            ? `回复了你的主题「${payload.topicTitle}」#${payload.floor}`
-            : `你关注的主题「${payload.topicTitle}」新增回复 #${payload.floor}`;
+            ? `回复了你的帖子「${payload.topicTitle}」#${payload.floor}`
+            : `你关注的帖子「${payload.topicTitle}」新增回复 #${payload.floor}`;
 
       const rows = await deps.db
         .insert(notifications)
@@ -272,8 +272,8 @@ export async function handleUpvoteNotification(
     if (row) {
       const nextCount = row.aggregateCount + 1;
       const targetLabel =
-        payload.targetType === "topic" ? "主题" : `回复 #${payload.floor ?? ""}`;
-      const title = `${nextCount} 次赞同了你的${targetLabel}「${payload.titleExcerpt}」`.slice(
+        payload.targetType === "topic" ? "帖子" : `回复 #${payload.floor ?? ""}`;
+      const title = `${nextCount} 次点赞了你的${targetLabel}「${payload.titleExcerpt}」`.slice(
         0,
         200
       );
@@ -294,8 +294,8 @@ export async function handleUpvoteNotification(
 
     const inserted = await withPublicIdCollisionRetry(async (publicId) => {
       const targetLabel =
-        payload.targetType === "topic" ? "主题" : `回复 #${payload.floor ?? ""}`;
-      const title = `赞同了你的${targetLabel}「${payload.titleExcerpt}」`.slice(0, 200);
+        payload.targetType === "topic" ? "帖子" : `回复 #${payload.floor ?? ""}`;
+      const title = `点赞了你的${targetLabel}「${payload.titleExcerpt}」`.slice(0, 200);
 
       const rows = await tx
         .insert(notifications)

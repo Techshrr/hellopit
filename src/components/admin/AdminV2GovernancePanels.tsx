@@ -35,6 +35,7 @@ import {
   formatMerchantOperatingStatus,
   formatModerationTargetType,
   formatReportStatus,
+  formatReviewSentiment,
 } from "@/shared/copy/labels";
 import type { AdminSectionKey } from "./admin-sections";
 
@@ -112,9 +113,11 @@ export function AdminV2GovernancePanels({
   const [hideReviewId, setHideReviewId] = useState("");
   const [hideReviewReason, setHideReviewReason] = useState("");
 
-  // 审计日志检索
+  // 审计日志检索与分页
   const [logs, setLogs] = useState(initialLogs);
   const [logTargetFilter, setLogTargetFilter] = useState("");
+  const [logKeyword, setLogKeyword] = useState("");
+  const [logPage, setLogPage] = useState(1);
 
   async function refreshLogs(targetType = logTargetFilter) {
     const qs = targetType ? `?targetType=${encodeURIComponent(targetType)}` : "";
@@ -174,7 +177,7 @@ export function AdminV2GovernancePanels({
   return (
     <div className="space-y-5">
       {/* 顶部高敏身份重验证门禁状态栏 */}
-      {isVisible("overview", "merchants", "settings") ? (
+      {isVisible("overview", "merchants", "settings", "compliance", "audit") ? (
       <Card
         id="admin-reauth"
         className="border-[var(--hp-warning-border)] bg-[var(--hp-warning-bg)]/45 p-4 space-y-3"
@@ -291,7 +294,7 @@ export function AdminV2GovernancePanels({
               type="text"
               size="sm"
               required
-              placeholder="商家公开编号或主页标识"
+              placeholder="商家编号或主页标识"
               value={statusMerchantId}
               onChange={(e) => setStatusMerchantId(e.target.value)}
             />
@@ -364,7 +367,7 @@ export function AdminV2GovernancePanels({
               type="text"
               size="sm"
               required
-              placeholder="企业商家公开编号"
+              placeholder="企业商家编号"
               value={recMerchantId}
               onChange={(e) => setRecMerchantId(e.target.value)}
             />
@@ -372,7 +375,7 @@ export function AdminV2GovernancePanels({
               type="text"
               size="sm"
               required
-              placeholder="新任所有者账号公开编号"
+              placeholder="新任所有者会员编号"
               value={recNewOwnerId}
               onChange={(e) => setRecNewOwnerId(e.target.value)}
             />
@@ -400,7 +403,7 @@ export function AdminV2GovernancePanels({
       ) : null}
 
       {/* 法律政策版本发布与目录 */}
-      {isVisible("settings") ? (
+      {isVisible("compliance") ? (
       <Card id="admin-legal-documents">
         <CardHeader>
           <CardTitle>不可变法律政策版本发布</CardTitle>
@@ -579,7 +582,7 @@ export function AdminV2GovernancePanels({
                         {formatReportStatus(r.status)}
                       </Badge>
                       <span className="font-mono font-semibold text-[var(--hp-text-primary)]">
-                        {r.targetType}:{r.targetPublicId}
+                        {formatModerationTargetType(r.targetType)} · {r.targetPublicId}
                       </span>
                       {r.category ? <Badge variant="subtle">{r.category}</Badge> : null}
                       <span className="text-[var(--hp-text-secondary)]">{r.reason}</span>
@@ -662,7 +665,7 @@ export function AdminV2GovernancePanels({
               type="text"
               size="sm"
               required
-              placeholder="关联交易公开编号"
+              placeholder="关联交易编号"
               value={govTxId}
               onChange={(e) => setGovTxId(e.target.value)}
             />
@@ -678,7 +681,7 @@ export function AdminV2GovernancePanels({
                 )
               }
             >
-              <option value="freeze_topic_dispute">冻结公开主题并展示风险警示</option>
+              <option value="freeze_topic_dispute">冻结公开帖子并展示风险警示</option>
               <option value="suspend_merchant">暂停涉事商家资格</option>
               <option value="mute_party_account">禁言涉事个人账号</option>
             </NativeSelect>
@@ -752,7 +755,7 @@ export function AdminV2GovernancePanels({
                 type="text"
                 size="sm"
                 required
-                placeholder="评价公开编号"
+                placeholder="评价编号"
                 value={hideReviewId}
                 onChange={(e) => setHideReviewId(e.target.value)}
                 className="w-44"
@@ -782,8 +785,9 @@ export function AdminV2GovernancePanels({
                       <span className="font-mono font-semibold text-[var(--hp-text-primary)]">
                         #{rev.publicId}
                       </span>{" "}
-                      · [{rev.visibilityStatus}] {rev.reviewerParty.displayName} →{" "}
-                      {rev.revieweeParty.displayName} ({rev.sentiment})：{rev.comment}
+                      · [{rev.visibilityStatus === "published" ? "已公开" : "已隐藏"}]{" "}
+                      {rev.reviewerParty.displayName} → {rev.revieweeParty.displayName}（
+                      {formatReviewSentiment(rev.sentiment)}）：{rev.comment}
                     </span>
                     {rev.visibilityStatus === "published" ? (
                       <Button
@@ -805,12 +809,23 @@ export function AdminV2GovernancePanels({
       </Card>
       ) : null}
 
-      {/* 全站不可篡改 Moderation Log 审计台 */}
+      {/* 全站不可篡改治理审计日志 */}
       {isVisible("audit") ? (
       <Card id="admin-audit-logs">
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle>全站不可篡改治理审计日志</CardTitle>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              type="search"
+              size="sm"
+              placeholder="按操作人、编号或原因检索..."
+              value={logKeyword}
+              onChange={(e) => {
+                setLogKeyword(e.target.value);
+                setLogPage(1);
+              }}
+              className="w-48"
+            />
             <NativeSelect
               selectSize="sm"
               aria-label="按审计对象类型筛选"
@@ -818,12 +833,15 @@ export function AdminV2GovernancePanels({
               onChange={(e) => {
                 const next = e.target.value;
                 setLogTargetFilter(next);
+                setLogPage(1);
                 void refreshLogs(next);
               }}
-              className="w-44 text-[11px]"
+              className="w-40 text-[11px]"
             >
               <option value="">全部对象类型</option>
               {[
+                "topic",
+                "reply",
                 "merchant",
                 "merchant_application",
                 "email_allowlist",
@@ -846,8 +864,55 @@ export function AdminV2GovernancePanels({
             </Button>
           </div>
         </CardHeader>
-        <CardContent>
-          <AuditLogViewer logs={logs} emptyText="当前筛选下暂无审计记录。" />
+        <CardContent className="space-y-3">
+          {(() => {
+            const kw = logKeyword.trim().toLowerCase();
+            const filteredLogs = kw
+              ? logs.filter(
+                  (l) =>
+                    l.targetPublicId.toLowerCase().includes(kw) ||
+                    (l.actorUsername ?? "").toLowerCase().includes(kw) ||
+                    (l.reason ?? "").toLowerCase().includes(kw) ||
+                    l.action.toLowerCase().includes(kw)
+                )
+              : logs;
+            const perPage = 12;
+            const totalLogPages = Math.max(1, Math.ceil(filteredLogs.length / perPage));
+            const safePage = Math.min(logPage, totalLogPages);
+            const pagedLogs = filteredLogs.slice((safePage - 1) * perPage, safePage * perPage);
+            return (
+              <>
+                <AuditLogViewer logs={pagedLogs} emptyText="当前筛选下暂无审计记录。" />
+                {totalLogPages > 1 ? (
+                  <div className="flex items-center justify-between text-xs text-[var(--hp-text-muted)]">
+                    <span className="tabular-nums">
+                      第 {safePage} / {totalLogPages} 页（共 {filteredLogs.length} 条）
+                    </span>
+                    <div className="flex gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={safePage <= 1}
+                        onClick={() => setLogPage(safePage - 1)}
+                      >
+                        上一页
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={safePage >= totalLogPages}
+                        onClick={() => setLogPage(safePage + 1)}
+                      >
+                        下一页
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            );
+          })()}
         </CardContent>
       </Card>
       ) : null}

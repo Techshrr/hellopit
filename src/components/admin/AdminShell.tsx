@@ -10,6 +10,7 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  Scale,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -21,7 +22,7 @@ import { SiteBrandMark } from "@/components/layout/SiteBrandMark";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Badge, Button, buttonVariants, MobileNavigation } from "@/components/ui";
 import { cn } from "@/design-system";
-import type { PublicSiteBranding } from "@/shared/branding/specs";
+import type { PublicSiteBranding, SiteBasicSettings } from "@/shared/branding/specs";
 import {
   ADMIN_SECTIONS,
   type AdminSectionKey,
@@ -39,6 +40,7 @@ const ADMIN_SECTION_ICONS: Record<AdminSectionMeta["key"], LucideIcon> = {
   community: Layers,
   merchants: Store,
   trade: ShieldCheck,
+  compliance: Scale,
   settings: Settings,
   audit: ScrollText,
   updates: ArrowUpCircle,
@@ -49,6 +51,7 @@ export interface AdminShellProps {
   activePath: "/admin" | "/admin/updates";
   activeSection?: AdminSectionKey;
   branding?: PublicSiteBranding | null;
+  siteSettings?: SiteBasicSettings | null;
   children: ReactNode;
 }
 
@@ -57,6 +60,7 @@ export function AdminShell({
   activePath,
   activeSection = "overview",
   branding,
+  siteSettings,
   children,
 }: AdminShellProps) {
   const router = useRouter();
@@ -128,7 +132,7 @@ export function AdminShell({
               href="/admin?section=overview"
               className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm font-bold tracking-tight text-[var(--hp-text-primary)] no-underline"
             >
-              <SiteBrandMark branding={branding} size={24} />
+              <SiteBrandMark branding={branding} siteName={siteSettings?.siteName} size={24} />
               <Badge variant="warning">管理后台</Badge>
             </Link>
 

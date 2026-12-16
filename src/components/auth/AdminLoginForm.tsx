@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Alert, Button, FormField, Input } from "@/components/ui";
+import { Alert, Button, FormField, Input, PasswordInput } from "@/components/ui";
 
 export function AdminLoginForm({ systemInitialized = true }: { systemInitialized?: boolean }) {
   const router = useRouter();
@@ -86,10 +86,9 @@ export function AdminLoginForm({ systemInitialized = true }: { systemInitialized
       </FormField>
 
       <FormField label="管理员密码" htmlFor="admin-login-password" required>
-        <Input
+        <PasswordInput
           id="admin-login-password"
           name="password"
-          type="password"
           size="lg"
           required
           autoComplete="current-password"

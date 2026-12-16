@@ -67,6 +67,7 @@ export async function GET(request: Request) {
     : undefined;
   const page = Number(searchParams.get("page") ?? "1") || 1;
   const pageSize = Number(searchParams.get("pageSize") ?? "25") || 25;
+  const excludePinned = searchParams.get("excludePinned") === "true";
 
   const db = getDb();
   const rawToken = readSessionTokenFromRequest(request);
@@ -85,6 +86,7 @@ export async function GET(request: Request) {
     tradeKind,
     tradeStatus,
     excludeTopicIds,
+    excludePinned,
     page,
     pageSize,
   });

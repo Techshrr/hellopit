@@ -7,6 +7,7 @@ import { formatDateTimeInZone } from "@/shared/i18n";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { consumeRateLimit } from "@/shared/security";
 import { MarketplaceError } from "./errors";
+import { publishTradeRealtimeEvent } from "./realtime-helper";
 import {
   tradeContactDisclosures,
   tradeProgressUpdates,
@@ -169,7 +170,17 @@ export async function discloseTransactionContact(
       });
     });
 
-    return getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    const detail = await getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    await publishTradeRealtimeEvent(
+      [detail.buyer, detail.seller],
+      "trade.transaction_updated",
+      {
+        action: "contact_disclosed",
+        transactionPublicId: detail.publicId,
+      },
+      deps.redis
+    );
+    return detail;
   } catch (err) {
     rethrowTxError(err);
   }
@@ -265,7 +276,17 @@ export async function revokeTransactionContact(
       });
     });
 
-    return getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    const detail = await getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    await publishTradeRealtimeEvent(
+      [detail.buyer, detail.seller],
+      "trade.transaction_updated",
+      {
+        action: "contact_revoked",
+        transactionPublicId: detail.publicId,
+      },
+      deps.redis
+    );
+    return detail;
   } catch (err) {
     rethrowTxError(err);
   }
@@ -396,7 +417,17 @@ export async function addTransactionProgressUpdate(
       });
     });
 
-    return getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    const detail = await getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    await publishTradeRealtimeEvent(
+      [detail.buyer, detail.seller],
+      "trade.progress_created",
+      {
+        transactionPublicId: detail.publicId,
+        status: detail.status,
+      },
+      deps.redis
+    );
+    return detail;
   } catch (err) {
     rethrowTxError(err);
   }
@@ -499,11 +530,24 @@ export async function expireInactiveTradeTransactions(
         }),
       });
 
-      return true;
+      return {
+        publicId: row.publicId,
+        buyerParty,
+        sellerParty,
+      };
     });
 
     if (processed) {
       expiredCount += 1;
+      await publishTradeRealtimeEvent(
+        [processed.buyerParty, processed.sellerParty],
+        "trade.transaction_updated",
+        {
+          action: "expired",
+          transactionPublicId: processed.publicId,
+          status: "Expired",
+        }
+      );
     }
   }
 

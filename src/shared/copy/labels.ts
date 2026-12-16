@@ -48,7 +48,7 @@ export function formatTradeIntentStatus(status: string): string {
     case "Expired":
       return "已过期";
     case "ClosedByTopic":
-      return "原帖已关闭";
+      return "因帖子关闭而失效";
     default:
       return status;
   }
@@ -59,13 +59,13 @@ export function formatTransactionStatus(status: string): string {
     case "InProgress":
       return "进行中";
     case "CompletionPending":
-      return "待对方确认完成";
+      return "待确认完成";
     case "Completed":
-      return "已完成";
+      return "双方已确认完成";
     case "Cancelled":
-      return "已取消";
+      return "已终止记录";
     case "Expired":
-      return "已过期";
+      return "记录已过期";
     default:
       return status;
   }
@@ -136,7 +136,7 @@ export function formatMerchantRole(role: string): string {
     case "trade_manager":
       return "交易管理员";
     case "editor":
-      return "资料编辑";
+      return "资料编辑员";
     default:
       return role;
   }
@@ -145,11 +145,11 @@ export function formatMerchantRole(role: string): string {
 export function formatAccountRole(role: string): string {
   switch (role) {
     case "admin":
-      return "超级管理员";
+      return "管理员";
     case "moderator":
       return "版主";
     case "member":
-      return "正式会员";
+      return "会员";
     default:
       return role;
   }
@@ -339,7 +339,7 @@ export function formatUpdateSeverity(severity: string): string {
 export function formatModerationTargetType(targetType: string): string {
   switch (targetType) {
     case "topic":
-      return "主题";
+      return "帖子";
     case "reply":
       return "回复";
     case "account":
@@ -359,7 +359,7 @@ export function formatModerationTargetType(targetType: string): string {
     case "jurisdiction":
       return "地区准入策略";
     case "privacy_request":
-      return "隐私权利请求";
+      return "隐私请求";
     case "trade_transaction":
       return "交易记录";
     case "trade_review":
@@ -371,15 +371,15 @@ export function formatModerationTargetType(targetType: string): string {
 
 export function formatModerationAction(action: string): string {
   const map: Record<string, string> = {
-    topic_pin: "置顶主题",
+    topic_pin: "置顶帖子",
     topic_unpin: "取消置顶",
-    topic_sink: "下沉主题",
-    topic_unsink: "取消下沉",
+    topic_sink: "沉底帖子",
+    topic_unsink: "取消沉底",
     topic_lock: "锁定回复",
     topic_unlock: "解除锁定",
-    topic_move: "移动节点",
-    topic_hide: "隐藏主题",
-    topic_unhide: "恢复主题显示",
+    topic_move: "移动版块",
+    topic_hide: "隐藏帖子",
+    topic_unhide: "恢复帖子显示",
     reply_hide: "隐藏回复",
     account_mute: "限时禁言",
     account_unmute: "解除禁言",
@@ -392,6 +392,8 @@ export function formatModerationAction(action: string): string {
     branding_asset_update: "更新网站品牌资产",
     branding_asset_updated: "更新网站品牌资产",
     branding_asset_reset: "重置网站品牌资产",
+    site_settings_update: "更新网站基本信息",
+    site_settings_reset: "恢复默认网站基本信息",
     email_allowlist_add: "添加白名单域名",
     email_allowlist_remove: "移出白名单域名",
     merchant_application_review: "审核商家认证申请",
@@ -402,10 +404,10 @@ export function formatModerationAction(action: string): string {
     merchant_owner_recovery: "失联商家所有者恢复",
     legal_document_publish: "发布法律政策版本",
     jurisdiction_upsert: "更新地区准入策略",
-    privacy_request_process: "处置隐私权利请求",
+    privacy_request_process: "处置隐私请求",
     report_resolve: "采纳并结案举报",
     report_dismiss: "驳回举报",
-    trade_topic_dispute: "冻结交易主题警示",
+    trade_topic_dispute: "冻结交易帖警示",
     trade_review_hide: "隐藏违规交易评价",
     trade_review_restore: "恢复交易评价展示",
   };

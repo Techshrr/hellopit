@@ -16,7 +16,7 @@ export const SelectTrigger = React.forwardRef<
     error?: boolean;
   }
 >(({ className, children, size = "md", error, ...props }, ref) => {
-  const heightCls = size === "sm" ? "h-8 px-2.5 text-xs" : size === "lg" ? "h-10 px-3.5 text-sm" : "h-9 px-3 text-[13px]";
+  const heightCls = size === "sm" ? "h-8 px-2.5 text-[13px]" : size === "lg" ? "h-10.5 px-3.5 text-sm" : "h-9 px-3 text-sm";
   return (
     <SelectPrimitive.Trigger
       ref={ref}
@@ -108,7 +108,7 @@ export interface NativeSelectProps extends React.SelectHTMLAttributes<HTMLSelect
 export const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
   ({ className, selectSize = "md", error, children, ...props }, ref) => {
     const heightCls =
-      selectSize === "sm" ? "h-8 px-2.5 text-xs" : selectSize === "lg" ? "h-10 px-3.5 text-sm" : "h-9 px-3 text-[13px]";
+      selectSize === "sm" ? "h-8 px-2.5 text-[13px]" : selectSize === "lg" ? "h-10.5 px-3.5 text-sm" : "h-9 px-3 text-sm";
     return (
       <select
         ref={ref}

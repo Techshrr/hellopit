@@ -81,7 +81,7 @@ export function EmailPreferencesClient({ initial }: EmailPreferencesClientProps)
               社区互动邮件通知
             </div>
             <div className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
-              包含讨论中提及通知、主题收到新回复、关注动态与赞同聚合提醒。
+              包含讨论中提及通知、帖子收到新回复、关注动态与点赞聚合提醒。
             </div>
           </div>
           <Switch

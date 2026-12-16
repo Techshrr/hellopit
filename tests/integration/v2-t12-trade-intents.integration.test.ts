@@ -721,6 +721,6 @@ describe("V2-T12 Trade Intent 独立聚合、4 层防自买自卖、并发原子
 
     const workerMails = mailAdapter.sentMessages.slice(sentBeforeOutbox).map((m) => m.subject);
     expect(workerMails.some((s) => s.includes("超时自动过期"))).toBe(true);
-    expect(workerMails.some((s) => s.includes("原主题关闭而失效"))).toBe(true);
+    expect(workerMails.some((s) => s.includes("原帖关闭而失效"))).toBe(true);
   });
 });

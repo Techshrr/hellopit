@@ -15,7 +15,7 @@ interface EmailUnsubscribeClientProps {
 }
 
 const CATEGORY_LABELS: Record<UnsubscribeScope, string> = {
-  community_activity: "社区互动邮件通知（@提及、回复、关注主题与赞同聚合）",
+  community_activity: "社区互动邮件通知（@提及、回复、关注帖子与点赞聚合）",
   trade_updates: "非关键交易进度与评价邮件",
   product_updates: "产品更新动态邮件",
   all_optional: "全部可选通知邮件",

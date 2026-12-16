@@ -5,7 +5,7 @@ import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { SiteBrandMark } from "@/components/layout/SiteBrandMark";
 import { Badge, buttonVariants, Card } from "@/components/ui";
 import { cn } from "@/design-system";
-import { safeGetPublicSiteBranding } from "@/shared/branding";
+import { safeGetPublicSiteConfig } from "@/shared/branding";
 
 export interface AuthShellProps {
   title: string;
@@ -15,7 +15,7 @@ export interface AuthShellProps {
 }
 
 export async function AuthShell({ title, description, badgeText, children }: AuthShellProps) {
-  const branding = await safeGetPublicSiteBranding();
+  const { settings, branding } = await safeGetPublicSiteConfig();
 
   return (
     <div className="flex min-h-screen flex-col justify-between bg-[var(--hp-bg)] text-[var(--hp-text-primary)]">
@@ -25,7 +25,12 @@ export async function AuthShell({ title, description, badgeText, children }: Aut
             href="/"
             className="inline-flex items-center text-base font-bold tracking-tight text-[var(--hp-text-primary)] no-underline"
           >
-            <SiteBrandMark branding={branding} size={28} labelClassName="text-base" />
+            <SiteBrandMark
+              branding={branding}
+              siteName={settings.siteName}
+              size={28}
+              labelClassName="text-base"
+            />
           </Link>
 
           <div className="flex items-center gap-2">
@@ -38,16 +43,16 @@ export async function AuthShell({ title, description, badgeText, children }: Aut
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-[456px] flex-1 flex-col justify-center px-4 py-10">
-        <Card variant="elevated" className="p-6 sm:p-7">
-          <header className="mb-5 border-b border-[var(--hp-divider)] pb-4">
+      <main className="mx-auto flex w-full max-w-[472px] flex-1 flex-col justify-center px-4 py-10">
+        <Card variant="elevated" className="p-6 sm:p-8">
+          <header className="mb-6 border-b border-[var(--hp-divider)] pb-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h1 className="text-lg font-semibold tracking-tight text-[var(--hp-text-primary)]">
+              <h1 className="text-xl font-semibold tracking-tight text-[var(--hp-text-primary)]">
                 {title}
               </h1>
               {badgeText ? <Badge variant="accent">{badgeText}</Badge> : null}
             </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-[var(--hp-text-muted)]">
+            <p className="mt-2 text-sm leading-relaxed text-[var(--hp-text-secondary)]">
               {description}
             </p>
           </header>
@@ -70,7 +75,7 @@ export async function AuthShell({ title, description, badgeText, children }: Aut
           <Link href="/help" className="hover:text-[var(--hp-text-primary)] hover:underline">
             帮助中心
           </Link>
-          <span>© 2026 HelloPit</span>
+          <span>{settings.copyright}</span>
         </div>
       </footer>
     </div>

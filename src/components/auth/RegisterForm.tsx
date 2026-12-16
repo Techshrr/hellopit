@@ -2,8 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
-import { Alert, Button, Checkbox, FormField, Input, toast } from "@/components/ui";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  FormError,
+  FormField,
+  Input,
+  PasswordInput,
+  toast,
+} from "@/components/ui";
 import { zhCN } from "@/shared/copy/zh-CN";
 
 export interface RegisterFormProps {
@@ -18,6 +27,7 @@ export function RegisterForm({
   registrationMode = "open",
 }: RegisterFormProps) {
   const router = useRouter();
+  const legalCheckboxRef = useRef<HTMLButtonElement | null>(null);
   const [email, setEmail] = useState("");
   const [emailVerificationCode, setEmailVerificationCode] = useState("");
   const [username, setUsername] = useState("");
@@ -27,8 +37,8 @@ export function RegisterForm({
   const [turnstileToken, setTurnstileToken] = useState(
     turnstileMode === "fake" ? "local-dev-pass" : ""
   );
-  const [acceptTerms, setAcceptTerms] = useState(false);
-  const [acceptPrivacy, setAcceptPrivacy] = useState(false);
+  const [acceptLegal, setAcceptLegal] = useState(false);
+  const [legalError, setLegalError] = useState<string | null>(null);
 
   const [codeCountdown, setCodeCountdown] = useState(0);
   const [sendingCode, setSendingCode] = useState(false);
@@ -66,12 +76,11 @@ export function RegisterForm({
         error?: { message?: string };
       };
       if (!response.ok) {
-        setError(payload.error?.message ?? "验证码发送失败，请检查邮箱域名是否被允许");
+        setError(payload.error?.message ?? "验证码发送失败，请确认邮箱域名在允许范围内");
         return;
       }
       setCodeCountdown(payload.cooldownSeconds ?? 60);
-      const msg = `验证码已发送至邮箱，${payload.expiresInMinutes ?? 10} 分钟内有效。`;
-      setCodeNotice(msg);
+      setCodeNotice(`验证码已发送至邮箱，${payload.expiresInMinutes ?? 10} 分钟内有效。`);
     } catch {
       setError("网络请求失败，请稍后重试");
     } finally {
@@ -82,14 +91,18 @@ export function RegisterForm({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setLegalError(null);
 
     if (password !== confirmPassword) {
       setError("两次输入的密码不一致，请核对后重试");
       return;
     }
 
-    if (!acceptTerms || !acceptPrivacy) {
-      setError("请先阅读并勾选同意《服务条款》与《隐私政策》");
+    if (!acceptLegal) {
+      const msg = "请先阅读并勾选同意《服务条款》与《隐私政策》";
+      setLegalError(msg);
+      setError(msg);
+      legalCheckboxRef.current?.focus();
       return;
     }
 
@@ -110,8 +123,8 @@ export function RegisterForm({
           password,
           turnstileToken,
           requireLegalConsent: true,
-          acceptTermsOfService: acceptTerms,
-          acceptPrivacyPolicy: acceptPrivacy,
+          acceptTermsOfService: acceptLegal,
+          acceptPrivacyPolicy: acceptLegal,
           ...(inviteCode.trim() ? { inviteCode: inviteCode.trim() } : {}),
         }),
       });
@@ -186,7 +199,7 @@ export function RegisterForm({
         </div>
       </FormField>
 
-      <FormField label="邮箱验证码（6 位数字）" htmlFor="reg-email-code" required>
+      <FormField label="邮箱验证码" htmlFor="reg-email-code" required>
         <Input
           id="reg-email-code"
           name="emailVerificationCode"
@@ -195,14 +208,19 @@ export function RegisterForm({
           inputMode="numeric"
           required
           maxLength={8}
-          placeholder="请输入邮箱收到的 6 位验证码"
+          placeholder="6 位数字验证码"
           value={emailVerificationCode}
           onChange={(e) => setEmailVerificationCode(e.target.value)}
           className="font-mono tracking-widest"
         />
       </FormField>
 
-      <FormField label={zhCN.auth.usernameLabel} htmlFor="reg-username" required>
+      <FormField
+        label={zhCN.auth.usernameLabel}
+        htmlFor="reg-username"
+        description="支持 3–20 位字母、数字或下划线"
+        required
+      >
         <Input
           id="reg-username"
           name="username"
@@ -213,18 +231,17 @@ export function RegisterForm({
           maxLength={20}
           pattern="[A-Za-z0-9_]{3,20}"
           autoComplete="username"
-          placeholder="支持 3–20 位字母、数字与下划线"
+          placeholder="如 alice_dev"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
         />
       </FormField>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField label={zhCN.auth.passwordLabel} htmlFor="reg-password" required>
-          <Input
+          <PasswordInput
             id="reg-password"
             name="password"
-            type="password"
             size="lg"
             required
             minLength={8}
@@ -237,16 +254,15 @@ export function RegisterForm({
         </FormField>
 
         <FormField label="确认密码" htmlFor="reg-password-confirm" required>
-          <Input
+          <PasswordInput
             id="reg-password-confirm"
             name="confirmPassword"
-            type="password"
             size="lg"
             required
             minLength={8}
             maxLength={128}
             autoComplete="new-password"
-            placeholder="请再次输入密码"
+            placeholder="再次输入密码"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
           />
@@ -254,7 +270,7 @@ export function RegisterForm({
       </div>
 
       {registrationMode === "invite_only" ? (
-        <FormField label="一次性邀请码（当前仅开放受邀注册）" htmlFor="reg-invite-code" required>
+        <FormField label="注册邀请码" htmlFor="reg-invite-code" description="当前系统仅开放受邀注册" required>
           <Input
             id="reg-invite-code"
             name="inviteCode"
@@ -288,51 +304,52 @@ export function RegisterForm({
         </FormField>
       ) : null}
 
-      <div className="space-y-2.5 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] p-3 text-xs text-[var(--hp-text-secondary)]">
-        <label htmlFor="reg-accept-terms" className="flex cursor-pointer items-center gap-2">
+      <div className="space-y-1.5 pt-1">
+        <div className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[var(--hp-text-secondary)]">
           <Checkbox
-            id="reg-accept-terms"
-            checked={acceptTerms}
-            onCheckedChange={(checked) => setAcceptTerms(checked === true)}
+            ref={legalCheckboxRef}
+            id="reg-accept-legal"
+            checked={acceptLegal}
+            aria-invalid={legalError ? true : undefined}
+            className="mt-1 shrink-0"
+            onCheckedChange={(checked) => {
+              const next = checked === true;
+              setAcceptLegal(next);
+              if (next) setLegalError(null);
+            }}
           />
-          <span>
+          <label htmlFor="reg-accept-legal" className="cursor-pointer select-none">
             我已阅读并同意
             <Link
               href="/legal/terms-of-service"
               target="_blank"
               rel="noopener noreferrer"
-              className="mx-1 font-medium text-[var(--hp-accent)] underline"
+              onClick={(e) => e.stopPropagation()}
+              className="mx-0.5 font-medium text-[var(--hp-accent)] underline underline-offset-2 hover:text-[var(--hp-accent-hover)]"
             >
-              《HelloPit 服务条款》
+              《服务条款》
             </Link>
-          </span>
-        </label>
-
-        <label htmlFor="reg-accept-privacy" className="flex cursor-pointer items-center gap-2">
-          <Checkbox
-            id="reg-accept-privacy"
-            checked={acceptPrivacy}
-            onCheckedChange={(checked) => setAcceptPrivacy(checked === true)}
-          />
-          <span>
-            我已阅读并同意
+            ，并已阅读
             <Link
               href="/legal/privacy-policy"
               target="_blank"
               rel="noopener noreferrer"
-              className="mx-1 font-medium text-[var(--hp-accent)] underline"
+              onClick={(e) => e.stopPropagation()}
+              className="mx-0.5 font-medium text-[var(--hp-accent)] underline underline-offset-2 hover:text-[var(--hp-accent-hover)]"
             >
-              《HelloPit 隐私政策》
+              《隐私政策》
             </Link>
-          </span>
-        </label>
+            。
+          </label>
+        </div>
+        {legalError ? <FormError>{legalError}</FormError> : null}
       </div>
 
       <Button type="submit" size="lg" loading={submitting} className="w-full">
         {submitting ? "正在提交注册..." : zhCN.auth.submitRegister}
       </Button>
 
-      <div className="text-right text-xs text-[var(--hp-text-muted)]">
+      <div className="pt-1 text-right text-xs text-[var(--hp-text-muted)]">
         <Link href="/login" className="text-[var(--hp-accent)] hover:underline">
           {zhCN.auth.goToLogin}
         </Link>

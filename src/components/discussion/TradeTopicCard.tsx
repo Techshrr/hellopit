@@ -125,7 +125,7 @@ export function TradeTopicCard({
     <Card className="mx-4 mt-3 border-[var(--hp-warning-border)] bg-[var(--hp-warning-bg)]/45 p-3.5 text-xs space-y-3">
       {trade.tradeStatus === "Disputed" ? (
         <Alert variant="error" className="text-xs font-medium">
-          争议冻结警示：该交易主题当前处于争议核查冻结状态，回复功能已锁定，作者暂不可修改交易状态，请等待社区版主核查。
+          争议冻结警示：该交易帖当前处于争议核查冻结状态，回复功能已锁定，作者暂不可修改交易状态，请等待社区版主核查。
         </Alert>
       ) : null}
 

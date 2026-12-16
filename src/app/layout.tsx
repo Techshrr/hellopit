@@ -4,23 +4,21 @@ import { getServerLocale } from "@/app/_lib/viewer";
 import { KeyboardShortcuts } from "@/components/layout/KeyboardShortcuts";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { Toaster, TooltipProvider } from "@/components/ui";
-import { safeGetPublicSiteBranding } from "@/shared/branding";
-import { t } from "@/shared/i18n";
+import { safeGetPublicSiteConfig } from "@/shared/branding";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [locale, branding] = await Promise.all([
-    getServerLocale(),
-    safeGetPublicSiteBranding(),
-  ]);
-  const siteName = t(locale, "site.name");
-  const tagline = t(locale, "site.tagline");
+  const { settings, branding } = await safeGetPublicSiteConfig();
+  const siteName = settings.siteName;
+  const tagline = settings.tagline;
+  const description = settings.seoDescription || settings.description || tagline;
   const faviconUrl = branding.assets.favicon?.url ?? "/icon.svg";
   const ogImageUrl = branding.assets.og_image?.url ?? null;
 
   return {
     title: `${siteName} — ${tagline}`,
-    description: tagline,
+    description,
+    ...(settings.seoKeywords ? { keywords: settings.seoKeywords } : {}),
     icons: {
       icon: faviconUrl,
       shortcut: faviconUrl,
@@ -29,13 +27,13 @@ export async function generateMetadata(): Promise<Metadata> {
       ? {
           openGraph: {
             title: `${siteName} — ${tagline}`,
-            description: tagline,
+            description,
             images: [{ url: ogImageUrl }],
           },
           twitter: {
             card: "summary_large_image",
             title: `${siteName} — ${tagline}`,
-            description: tagline,
+            description,
             images: [ogImageUrl],
           },
         }

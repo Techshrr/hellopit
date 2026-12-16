@@ -17,7 +17,7 @@ import { listTopics } from "@/modules/discussion";
 import { listIgnoredTopicIds } from "@/modules/engagement";
 import { resolveAccountIdByPublicId, type PublicSessionUser } from "@/modules/identity";
 import type { PublicNode, PublicTab } from "@/modules/taxonomy";
-import { safeGetPublicSiteBranding } from "@/shared/branding";
+import { safeGetPublicSiteConfig } from "@/shared/branding";
 import { getDb } from "@/shared/db";
 import { t, type LanguageCode } from "@/shared/i18n";
 import { SiteBrandMark } from "./SiteBrandMark";
@@ -65,7 +65,7 @@ export async function SiteShell({
       }).catch(() => ({ items: [] }))
     : { items: [] };
   const hotTopics = hotTopicsResult.items;
-  const branding = await safeGetPublicSiteBranding();
+  const { settings, branding } = await safeGetPublicSiteConfig();
 
   const firstTradeTab = tabs.find((tab) => tab.slug === "trade" || tab.name.includes("交易"));
   const firstTradeNode = nodes.find((node) => node.isTradeEnabled);
@@ -93,13 +93,18 @@ export async function SiteShell({
       <header className="sticky top-0 z-30 border-b border-[var(--hp-border)] bg-[var(--hp-surface)]/95 backdrop-blur-sm">
         <div className="mx-auto flex h-13 max-w-6xl items-center justify-between gap-1.5 px-2.5 sm:gap-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-4">
-            <MobileNavigation title="HelloPit 频道导航" links={mobileLinks} />
+            <MobileNavigation title={`${settings.shortName} 频道导航`} links={mobileLinks} />
 
             <Link
               href="/"
               className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold tracking-tight text-[var(--hp-text-primary)] no-underline sm:gap-2 sm:text-base"
             >
-              <SiteBrandMark branding={branding} size={26} labelClassName="text-sm sm:text-base" />
+              <SiteBrandMark
+                branding={branding}
+                siteName={settings.siteName}
+                size={26}
+                labelClassName="text-sm sm:text-base"
+              />
             </Link>
 
             <form action="/search" method="GET" className="hidden w-44 md:block lg:w-64">
@@ -361,7 +366,7 @@ export async function SiteShell({
         </Sidebar>
       </div>
 
-      <SiteFooter tradeHref={tradeHref} branding={branding} />
+      <SiteFooter tradeHref={tradeHref} branding={branding} settings={settings} />
     </div>
   );
 }

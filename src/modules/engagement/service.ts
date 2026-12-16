@@ -7,6 +7,14 @@ import {
 import { systemClock, type Clock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { enqueueOutboxEvent } from "@/shared/outbox";
+import {
+  privateUserChannel,
+  publicGlobalChannel,
+  publicNodeChannel,
+  publicTabChannel,
+  publicTopicChannel,
+  publishRealtimeEvent,
+} from "@/shared/realtime";
 import { EngagementError } from "./errors";
 import { loadCreditPolicy, type CreditPolicyConfig } from "./policy";
 import { creditLedger, dailyCheckins, upvotes } from "./schema";
@@ -111,7 +119,7 @@ export async function toggleUpvote(
 
   const policy = await loadCreditPolicy(deps.db, deps.creditPolicy);
 
-  return deps.db.transaction(async (tx) => {
+  const result = await deps.db.transaction(async (tx) => {
     const pairKey = `upvote:${input.voterAccountId}:${input.targetType}:${target.internalId}`;
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${pairKey}))`);
 
@@ -265,6 +273,35 @@ export async function toggleUpvote(
       creditDelta: awarded,
     };
   });
+
+  const publicChannels = [
+    publicTopicChannel(target.topicPublicId),
+    publicGlobalChannel(),
+    ...(target.nodeSlug ? [publicNodeChannel(target.nodeSlug)] : []),
+    ...(target.tabSlug ? [publicTabChannel(target.tabSlug)] : []),
+  ];
+  await publishRealtimeEvent(publicChannels, "topic.engagement_changed", "community", {
+    targetType: input.targetType,
+    targetPublicId: input.targetPublicId,
+    topicPublicId: target.topicPublicId,
+    upvoteCount: result.upvoteCount,
+    upvoted: result.upvoted,
+  });
+
+  if (result.creditDelta !== 0) {
+    await publishRealtimeEvent(
+      privateUserChannel(target.authorAccountId),
+      "engagement.credit_updated",
+      "user",
+      {
+        accountId: target.authorAccountId,
+        creditDelta: result.creditDelta,
+        reason: result.upvoted ? "upvote_received" : "upvote_reversed",
+      }
+    );
+  }
+
+  return result;
 }
 
 /**
@@ -287,7 +324,7 @@ export async function performDailyCheckin(
   const now = clock.now();
   const { dateStr, dayStart } = getUtcDayRange(now);
 
-  return deps.db.transaction(async (tx) => {
+  const result = await deps.db.transaction(async (tx) => {
     const checkinLock = `checkin:${input.accountId}:${dateStr}`;
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${checkinLock}))`);
 
@@ -361,6 +398,22 @@ export async function performDailyCheckin(
       creditAwarded: awarded,
     };
   });
+
+  if (result.checkedIn) {
+    await publishRealtimeEvent(
+      privateUserChannel(input.accountId),
+      "engagement.credit_updated",
+      "user",
+      {
+        accountId: input.accountId,
+        creditDelta: result.creditAwarded,
+        reason: "daily_checkin",
+        checkinDate: result.checkinDate,
+      }
+    );
+  }
+
+  return result;
 }
 
 export async function getAccountCreditSummary(

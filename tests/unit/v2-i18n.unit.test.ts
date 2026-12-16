@@ -21,7 +21,7 @@ describe("V2-T02 centralized i18n engine & fallback guards", () => {
     expect(t("zh-CN", "auth.logoutButton")).toBe("退出登录");
 
     // "sidebar.hotTopicsEmpty" 在 en 中特意省略以验证缺失唯一回退 zh-CN
-    expect(t("en", "sidebar.hotTopicsEmpty")).toBe("暂无热议主题，欢迎发布首个讨论");
+    expect(t("en", "sidebar.hotTopicsEmpty")).toBe("暂无热门帖子，欢迎发布首个讨论");
     expect(t("en", "sidebar.hotTopicsEmpty")).not.toContain("sidebar.hotTopicsEmpty");
     expect(t(undefined, "nav.allTabs")).toBe("全部");
   });
@@ -42,13 +42,13 @@ describe("V2-T02 centralized i18n engine & fallback guards", () => {
     expect(mismatch.errors[0]).toContain("占位符不一致");
   });
 
-  it("negotiates locale in strict order: account > cookie > zh-CN, never overwritten by Accept-Language", () => {
+  it("keeps zh-CN as the sole UI locale without Accept-Language override", () => {
     expect(negotiateRequestLocale({})).toBe("zh-CN");
-    expect(negotiateRequestLocale({ cookieLocale: "en" })).toBe("en");
+    expect(negotiateRequestLocale({ cookieLocale: "en" })).toBe("zh-CN");
     expect(negotiateRequestLocale({ accountLocale: "zh-CN", cookieLocale: "en" })).toBe("zh-CN");
-    expect(negotiateRequestLocale({ accountLocale: "en", cookieLocale: "zh-CN" })).toBe("en");
+    expect(negotiateRequestLocale({ accountLocale: "en", cookieLocale: "zh-CN" })).toBe("zh-CN");
 
-    expect(detectSuggestedLocaleFromAcceptLanguage("en-US,en;q=0.9", "zh-CN")).toBe("en");
+    expect(detectSuggestedLocaleFromAcceptLanguage("en-US,en;q=0.9", "zh-CN")).toBeNull();
     expect(detectSuggestedLocaleFromAcceptLanguage("en-US", "en")).toBeNull();
     expect(buildPublicLocaleVaryHeader("RSC")).toContain("Cookie");
   });

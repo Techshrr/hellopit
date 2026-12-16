@@ -17,6 +17,7 @@ import {
 import {
   HOT_SCORE_RECALC_JOB_NAME,
   MEDIA_CLEANUP_JOB_NAME,
+  PIN_EXPIRY_SCAN_JOB_NAME,
   processIdempotentWorkerJob,
   TRADE_AUTO_EXPIRE_JOB_NAME,
   TRUST_LEVEL_EVAL_JOB_NAME,
@@ -26,6 +27,7 @@ import {
 export {
   HOT_SCORE_RECALC_JOB_NAME,
   MEDIA_CLEANUP_JOB_NAME,
+  PIN_EXPIRY_SCAN_JOB_NAME,
   TRADE_AUTO_EXPIRE_JOB_NAME,
   TRADE_COMPLETION_TIMEOUT_JOB_NAME,
   TRADE_INACTIVITY_EXPIRE_JOB_NAME,
@@ -38,6 +40,12 @@ const logger = createLogger("worker");
 
 function getHourlyBucket(now: Date): string {
   return now.toISOString().slice(0, 13);
+}
+
+function getFiveMinuteBucket(now: Date): string {
+  const hour = now.toISOString().slice(0, 13);
+  const bucket = Math.floor(now.getUTCMinutes() / 5);
+  return `${hour}-m${bucket}`;
 }
 
 function getQuarterHourBucket(now: Date): string {
@@ -190,6 +198,11 @@ async function startWorker(): Promise<void> {
         UPDATE_CHECK_JOB_NAME,
         { eventType: UPDATE_CHECK_JOB_NAME },
         { jobId: `sched-update-check-${getHourlyBucket(now)}` }
+      );
+      await queueClient.enqueue(
+        PIN_EXPIRY_SCAN_JOB_NAME,
+        { eventType: PIN_EXPIRY_SCAN_JOB_NAME },
+        { jobId: `sched-pin-expire-${getFiveMinuteBucket(now)}` }
       );
     } catch (error) {
       logger.error("Periodic job scheduling failed", {

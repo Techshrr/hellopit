@@ -60,7 +60,7 @@ export function ReportButton({
       <PromptDialog
         open={open}
         onOpenChange={setOpen}
-        title={targetType === "topic" ? "举报主题" : "举报回复"}
+        title={targetType === "topic" ? "举报帖子" : "举报回复"}
         description="请客观说明违规事实或风险情况，治理记录将受到隐私隔离保护。"
         label="举报原因"
         placeholder="请输入举报原因（2–500 字符）"

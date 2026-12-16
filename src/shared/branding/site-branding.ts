@@ -10,16 +10,21 @@ import {
   BRAND_ASSET_SLOTS,
   BRAND_ASSET_SPECS,
   buildBrandAssetUrl,
+  createDefaultSiteBasicSettings,
   createEmptyPublicSiteBranding,
+  DEFAULT_SITE_BASIC_SETTINGS,
   isBrandAssetSlot,
   type BrandAssetMeta,
   type BrandAssetSlot,
   type PublicSiteBranding,
+  type SiteBasicSettings,
 } from "./specs";
 
 export const SITE_BRANDING_CONFIG_KEY = "site.branding" as const;
 export const SITE_BRANDING_ASSET_KEY_PREFIX = "site.branding.asset." as const;
 export const SITE_BRANDING_REDIS_KEY = "site:branding:meta:v1" as const;
+export const SITE_SETTINGS_CONFIG_KEY = "site.settings" as const;
+export const SITE_SETTINGS_REDIS_KEY = "site:settings:v1" as const;
 
 type AllowedSourceFormat = "png" | "jpeg" | "webp";
 
@@ -455,4 +460,213 @@ export async function getBrandAssetBinary(
     version: raw.version,
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : "",
   };
+}
+
+function readCleanString(
+  value: unknown,
+  fallback: string,
+  maxLength: number,
+  allowEmpty = false
+): string {
+  if (typeof value !== "string") return fallback;
+  const trimmed = value.trim();
+  if (!trimmed && !allowEmpty) return fallback;
+  return trimmed.slice(0, maxLength);
+}
+
+function isSafeContactUrl(raw: string): boolean {
+  if (!raw) return true;
+  if (raw.startsWith("/") && !raw.startsWith("//")) return true;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeSiteSettings(raw: unknown): SiteBasicSettings {
+  const base = createDefaultSiteBasicSettings();
+  if (!raw || typeof raw !== "object") {
+    return base;
+  }
+  const obj = raw as Record<string, unknown>;
+  const contactUrl = readCleanString(obj.contactUrl, base.contactUrl, 240, true);
+  return {
+    siteName: readCleanString(obj.siteName, DEFAULT_SITE_BASIC_SETTINGS.siteName, 40),
+    shortName: readCleanString(obj.shortName, DEFAULT_SITE_BASIC_SETTINGS.shortName, 20),
+    tagline: readCleanString(obj.tagline, DEFAULT_SITE_BASIC_SETTINGS.tagline, 120),
+    description: readCleanString(obj.description, DEFAULT_SITE_BASIC_SETTINGS.description, 320),
+    copyright: readCleanString(obj.copyright, DEFAULT_SITE_BASIC_SETTINGS.copyright, 120),
+    contactEmail: readCleanString(obj.contactEmail, DEFAULT_SITE_BASIC_SETTINGS.contactEmail, 160, true),
+    contactUrl: isSafeContactUrl(contactUrl) ? contactUrl : DEFAULT_SITE_BASIC_SETTINGS.contactUrl,
+    seoTitleTemplate: readCleanString(
+      obj.seoTitleTemplate,
+      DEFAULT_SITE_BASIC_SETTINGS.seoTitleTemplate,
+      80
+    ),
+    seoKeywords: readCleanString(obj.seoKeywords, DEFAULT_SITE_BASIC_SETTINGS.seoKeywords, 240, true),
+    seoDescription: readCleanString(
+      obj.seoDescription,
+      DEFAULT_SITE_BASIC_SETTINGS.seoDescription,
+      320,
+      true
+    ),
+    updatedAt: typeof obj.updatedAt === "string" ? obj.updatedAt : null,
+  };
+}
+
+async function readSiteSettingsFromRedis(redis?: Redis): Promise<SiteBasicSettings | null> {
+  if (!redis) return null;
+  try {
+    if (redis.status === "wait") {
+      await redis.connect();
+    }
+    const cached = await redis.get(SITE_SETTINGS_REDIS_KEY);
+    if (!cached) return null;
+    return normalizeSiteSettings(JSON.parse(cached));
+  } catch {
+    return null;
+  }
+}
+
+async function writeSiteSettingsToRedis(
+  settings: SiteBasicSettings,
+  redis?: Redis
+): Promise<void> {
+  if (!redis) return;
+  try {
+    if (redis.status === "wait") {
+      await redis.connect();
+    }
+    await redis.set(SITE_SETTINGS_REDIS_KEY, JSON.stringify(settings), "EX", 300);
+  } catch {
+    // 忽略缓存写入异常
+  }
+}
+
+async function invalidateSiteSettingsRedis(redis?: Redis): Promise<void> {
+  if (!redis) return;
+  try {
+    if (redis.status === "wait") {
+      await redis.connect();
+    }
+    await redis.del(SITE_SETTINGS_REDIS_KEY);
+  } catch {
+    // 忽略缓存清理异常
+  }
+}
+
+export async function getPublicSiteSettings(
+  db: Pick<Database, "select">,
+  redis?: Redis
+): Promise<SiteBasicSettings> {
+  const cached = await readSiteSettingsFromRedis(redis);
+  if (cached) return cached;
+
+  const raw = await getSystemConfig<SiteBasicSettings>(db, SITE_SETTINGS_CONFIG_KEY);
+  const normalized = normalizeSiteSettings(raw);
+  await writeSiteSettingsToRedis(normalized, redis);
+  return normalized;
+}
+
+export async function safeGetPublicSiteSettings(): Promise<SiteBasicSettings> {
+  try {
+    return await getPublicSiteSettings(getDb(), getRedis());
+  } catch {
+    return createDefaultSiteBasicSettings();
+  }
+}
+
+export async function safeGetPublicSiteConfig(): Promise<{
+  settings: SiteBasicSettings;
+  branding: PublicSiteBranding;
+}> {
+  const [settings, branding] = await Promise.all([
+    safeGetPublicSiteSettings(),
+    safeGetPublicSiteBranding(),
+  ]);
+  return { settings, branding };
+}
+
+export interface UpdateSiteSettingsInput {
+  siteName?: string;
+  shortName?: string;
+  tagline?: string;
+  description?: string;
+  copyright?: string;
+  contactEmail?: string;
+  contactUrl?: string;
+  seoTitleTemplate?: string;
+  seoKeywords?: string;
+  seoDescription?: string;
+}
+
+export async function upsertSiteSettings(
+  deps: { db: Database; redis?: Redis },
+  input: UpdateSiteSettingsInput
+): Promise<SiteBasicSettings> {
+  const contactEmail =
+    input.contactEmail !== undefined ? input.contactEmail.trim() : undefined;
+  if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+    throw new BrandAssetError("INVALID_CONTACT_EMAIL", 400, "官方联系邮箱格式不正确");
+  }
+
+  const contactUrl = input.contactUrl !== undefined ? input.contactUrl.trim() : undefined;
+  if (contactUrl !== undefined && !isSafeContactUrl(contactUrl)) {
+    throw new BrandAssetError(
+      "INVALID_CONTACT_URL",
+      400,
+      "官方联系链接仅支持站内路径（以 / 开头）或 http/https 地址"
+    );
+  }
+
+  const nowIso = new Date().toISOString();
+  const next = await deps.db.transaction(async (tx) => {
+    const existing = normalizeSiteSettings(
+      await getSystemConfig<SiteBasicSettings>(tx, SITE_SETTINGS_CONFIG_KEY)
+    );
+
+    const merged: SiteBasicSettings = normalizeSiteSettings({
+      ...existing,
+      ...(input.siteName !== undefined ? { siteName: input.siteName } : {}),
+      ...(input.shortName !== undefined ? { shortName: input.shortName } : {}),
+      ...(input.tagline !== undefined ? { tagline: input.tagline } : {}),
+      ...(input.description !== undefined ? { description: input.description } : {}),
+      ...(input.copyright !== undefined ? { copyright: input.copyright } : {}),
+      ...(contactEmail !== undefined ? { contactEmail } : {}),
+      ...(contactUrl !== undefined ? { contactUrl } : {}),
+      ...(input.seoTitleTemplate !== undefined
+        ? { seoTitleTemplate: input.seoTitleTemplate }
+        : {}),
+      ...(input.seoKeywords !== undefined ? { seoKeywords: input.seoKeywords } : {}),
+      ...(input.seoDescription !== undefined
+        ? { seoDescription: input.seoDescription }
+        : {}),
+      updatedAt: nowIso,
+    });
+
+    await upsertSystemConfig(
+      tx,
+      SITE_SETTINGS_CONFIG_KEY,
+      merged,
+      "全站网站基本名称、副标题、版权与 SEO 配置"
+    );
+    return merged;
+  });
+
+  await invalidateSiteSettingsRedis(deps.redis);
+  await writeSiteSettingsToRedis(next, deps.redis);
+  return next;
+}
+
+export async function resetSiteSettings(deps: {
+  db: Database;
+  redis?: Redis;
+}): Promise<SiteBasicSettings> {
+  const defaults = createDefaultSiteBasicSettings();
+  await deps.db.delete(systemConfigs).where(eq(systemConfigs.key, SITE_SETTINGS_CONFIG_KEY));
+  await invalidateSiteSettingsRedis(deps.redis);
+  await writeSiteSettingsToRedis(defaults, deps.redis);
+  return defaults;
 }

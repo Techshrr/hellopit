@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Alert, Button, FormField, Input, toast } from "@/components/ui";
+import { Alert, Button, FormField, Input, PasswordInput, toast } from "@/components/ui";
 
 interface SetupWizardClientProps {
   hasPendingSetupToken: boolean;
@@ -78,9 +78,8 @@ export function SetupWizardClient({ hasPendingSetupToken }: SetupWizardClientPro
         ) : null}
 
         <FormField label="一次性初始化凭证" htmlFor="setup-token" required>
-          <Input
+          <PasswordInput
             id="setup-token"
-            type="password"
             size="lg"
             required
             autoComplete="off"
@@ -92,8 +91,9 @@ export function SetupWizardClient({ hasPendingSetupToken }: SetupWizardClientPro
         </FormField>
 
         <FormField
-          label="首位超级管理员用户名（3–20 位 ASCII 字母/数字/下划线）"
+          label="首位管理员用户名"
           htmlFor="setup-username"
+          description="支持 3–20 位字母、数字或下划线"
           required
         >
           <Input
@@ -105,33 +105,33 @@ export function SetupWizardClient({ hasPendingSetupToken }: SetupWizardClientPro
             maxLength={20}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="例如：root_admin"
+            placeholder="如 root_admin"
           />
         </FormField>
 
-        <FormField label="超级管理员本地登录密码（至少 10 位）" htmlFor="setup-password" required>
-          <Input
+        <FormField label="管理员登录密码" htmlFor="setup-password" description="长度至少 10 位" required>
+          <PasswordInput
             id="setup-password"
-            type="password"
             size="lg"
             required
             minLength={10}
             maxLength={128}
             autoComplete="new-password"
+            placeholder="至少 10 位字符"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         </FormField>
 
         <FormField label="确认管理员密码" htmlFor="setup-password-confirm" required>
-          <Input
+          <PasswordInput
             id="setup-password-confirm"
-            type="password"
             size="lg"
             required
             minLength={10}
             maxLength={128}
             autoComplete="new-password"
+            placeholder="再次输入密码"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
           />

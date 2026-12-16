@@ -1,7 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
+import {
+  useRealtimeStream,
+  type IncomingStreamEvent,
+} from "@/components/realtime/useRealtimeStream";
 import type {
   EmailAllowlistAuditItem,
   EmailAllowlistRule,
@@ -25,6 +29,7 @@ import type {
   PublicModerationLogItem,
   PublicReportItem,
 } from "@/modules/moderation";
+import type { TopicListItem } from "@/modules/discussion";
 import type { AdminNodeRecord, AdminTabRecord } from "@/modules/taxonomy";
 import {
   Alert,
@@ -43,15 +48,18 @@ import {
   NativeSelect,
   Textarea,
 } from "@/components/ui";
-import type { PublicSiteBranding } from "@/shared/branding/specs";
+import type { PublicSiteBranding, SiteBasicSettings } from "@/shared/branding/specs";
 import {
   formatAccountRole,
   formatAllowlistAuditAction,
+  formatDateTimeCn,
   formatInviteCodeStatus,
   formatMerchantApplicationStatus,
   formatMerchantOperatingStatus,
   formatMerchantType,
+  formatPrivacyDeliveryChannel,
   formatPrivacyRequestStatus,
+  formatPrivacyRequestType,
 } from "@/shared/copy/labels";
 import { AdminBrandingPanel } from "./AdminBrandingPanel";
 import type { AdminSectionKey } from "./admin-sections";
@@ -60,6 +68,8 @@ import { AdminV2GovernancePanels } from "./AdminV2GovernancePanels";
 export interface AdminConsoleClientProps {
   activeSection?: AdminSectionKey;
   initialBranding?: PublicSiteBranding | null;
+  initialSiteSettings?: SiteBasicSettings | null;
+  initialPinnedTopics?: TopicListItem[];
   initialTabs: AdminTabRecord[];
   initialNodes: AdminNodeRecord[];
   initialModeratorBindings: AdminModeratorBindingItem[];
@@ -83,6 +93,8 @@ export interface AdminConsoleClientProps {
 export function AdminConsoleClient({
   activeSection = "overview",
   initialBranding = null,
+  initialSiteSettings = null,
+  initialPinnedTopics = [],
   initialTabs,
   initialNodes,
   initialModeratorBindings,
@@ -124,6 +136,16 @@ export function AdminConsoleClient({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [merchantSearch, setMerchantSearch] = useState("");
+  const [privacySearch, setPrivacySearch] = useState("");
+
+  // 置顶帖子管理
+  const [pinnedTopics, setPinnedTopics] = useState<TopicListItem[]>(initialPinnedTopics);
+  const [pinTopicId, setPinTopicId] = useState("");
+  const [pinScope, setPinScope] = useState<"global" | "node">("global");
+  const [pinPriority, setPinPriority] = useState("10");
+  const [pinExpiresHours, setPinExpiresHours] = useState("");
+  const [pinReason, setPinReason] = useState("");
 
   // Tab 创建表单
   const [tabSlug, setTabSlug] = useState("");
@@ -198,6 +220,49 @@ export function AdminConsoleClient({
   const [appDecision, setAppDecision] =
     useState<MerchantVerificationDecision>("verified");
   const [appNotes, setAppNotes] = useState("");
+
+  const refreshPinnedTopics = useCallback(async () => {
+    const listRes = await fetch("/api/v1/admin/pinned-topics", { cache: "no-store" });
+    if (listRes.ok) {
+      const listJson = (await listRes.json()) as { items?: TopicListItem[] };
+      if (Array.isArray(listJson.items)) {
+        setPinnedTopics(listJson.items);
+      }
+    }
+  }, []);
+
+  const refreshMerchantApplications = useCallback(async () => {
+    const res = await fetch("/api/v1/admin/merchants/applications", { cache: "no-store" });
+    if (res.ok) {
+      const json = (await res.json()) as { items?: MerchantApplicationView[] };
+      if (Array.isArray(json.items)) {
+        setMerchantAppList(json.items);
+      }
+    }
+  }, []);
+
+  const handleAdminRealtimeEvent = useCallback(
+    (evt: IncomingStreamEvent) => {
+      if (evt.kind === "topic.pin_changed") {
+        void refreshPinnedTopics();
+        return;
+      }
+      if (evt.kind === "admin.queue_updated" && "payload" in evt) {
+        const payload = evt.payload as Record<string, unknown>;
+        if (payload.queue === "merchants") {
+          void refreshMerchantApplications();
+        }
+        router.refresh();
+      }
+    },
+    [refreshPinnedTopics, refreshMerchantApplications, router]
+  );
+
+  useRealtimeStream({
+    url: "/api/v1/notifications/stream?includeAdmin=1",
+    eventKinds: ["admin.queue_updated", "topic.pin_changed"],
+    onEvent: handleAdminRealtimeEvent,
+  });
 
   function clearFeedback() {
     setNotice(null);
@@ -298,14 +363,14 @@ export function AdminConsoleClient({
         error?: { message?: string };
       };
       if (!res.ok || !data.node) {
-        setError(data.error?.message ?? "创建节点失败");
+        setError(data.error?.message ?? "创建版块失败");
         return;
       }
       setNodes((prev) => [...prev, data.node!]);
       if (!modNodeSlug) setModNodeSlug(data.node.slug);
       setNodeSlug("");
       setNodeName("");
-      setNotice(`已创建节点「${data.node.name}」(${data.node.slug})`);
+      setNotice(`已创建版块「${data.node.name}」(${data.node.slug})`);
       router.refresh();
     } finally {
       setBusy(false);
@@ -336,11 +401,11 @@ export function AdminConsoleClient({
         error?: { message?: string };
       };
       if (!res.ok || !data.node) {
-        setError(data.error?.message ?? "更新节点失败");
+        setError(data.error?.message ?? "更新版块失败");
         return;
       }
       setNodes((prev) => prev.map((n) => (n.slug === node.slug ? data.node! : n)));
-      setNotice(`节点「${data.node.name}」配置已更新`);
+      setNotice(`版块「${data.node.name}」配置已更新`);
       router.refresh();
     } finally {
       setBusy(false);
@@ -651,6 +716,7 @@ export function AdminConsoleClient({
       {isVisible("settings") ? (
         <AdminBrandingPanel
           initialBranding={initialBranding}
+          initialSettings={initialSiteSettings}
           onNotice={setNotice}
           onError={setError}
         />
@@ -660,8 +726,8 @@ export function AdminConsoleClient({
       {isVisible("community") ? (
       <Card id="admin-taxonomy">
         <CardHeader>
-          <CardTitle>1. 版块分类与节点编排</CardTitle>
-          <CardDescription>维护首页一级频道与社区节点及交易属性开关</CardDescription>
+          <CardTitle>1. 分类与版块编排</CardTitle>
+          <CardDescription>维护首页一级分类、社区版块及交易开放属性</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
@@ -669,7 +735,7 @@ export function AdminConsoleClient({
               onSubmit={handleCreateTab}
               className="space-y-2.5 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] p-3"
             >
-              <div className="font-medium text-[var(--hp-text-primary)]">新建一级频道</div>
+              <div className="font-medium text-[var(--hp-text-primary)]">新建一级分类</div>
               <div className="grid grid-cols-3 gap-2">
                 <Input
                   size="sm"
@@ -696,7 +762,7 @@ export function AdminConsoleClient({
                 />
               </div>
               <Button type="submit" size="sm" disabled={busy}>
-                创建频道
+                创建分类
               </Button>
             </form>
 
@@ -704,7 +770,7 @@ export function AdminConsoleClient({
               onSubmit={handleCreateNode}
               className="space-y-2.5 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] p-3"
             >
-              <div className="font-medium text-[var(--hp-text-primary)]">新建社区节点</div>
+              <div className="font-medium text-[var(--hp-text-primary)]">新建社区版块</div>
               <div className="grid grid-cols-3 gap-2">
                 <NativeSelect
                   selectSize="sm"
@@ -721,7 +787,7 @@ export function AdminConsoleClient({
                   size="sm"
                   type="text"
                   required
-                  placeholder="节点标识"
+                  placeholder="版块标识"
                   value={nodeSlug}
                   onChange={(e) => setNodeSlug(e.target.value)}
                 />
@@ -729,7 +795,7 @@ export function AdminConsoleClient({
                   size="sm"
                   type="text"
                   required
-                  placeholder="节点显示名称"
+                  placeholder="版块显示名称"
                   value={nodeName}
                   onChange={(e) => setNodeName(e.target.value)}
                 />
@@ -740,10 +806,10 @@ export function AdminConsoleClient({
                     checked={nodeTrade}
                     onCheckedChange={(checked) => setNodeTrade(checked === true)}
                   />
-                  <span>启用交易主题发布属性</span>
+                  <span>允许发布交易帖</span>
                 </label>
                 <Button type="submit" size="sm" disabled={busy || !nodeTabSlug}>
-                  创建节点
+                  创建版块
                 </Button>
               </div>
             </form>
@@ -752,7 +818,7 @@ export function AdminConsoleClient({
           <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-1.5">
               <div className="font-medium text-[var(--hp-text-secondary)]">
-                全部频道 ({tabs.length})
+                全部分类 ({tabs.length})
               </div>
               <List>
                 {tabs.map((tab) => (
@@ -780,7 +846,7 @@ export function AdminConsoleClient({
 
             <div className="space-y-1.5">
               <div className="font-medium text-[var(--hp-text-secondary)]">
-                全部节点 ({nodes.length})
+                全部版块 ({nodes.length})
               </div>
               <div className="max-h-52 overflow-y-auto">
                 <List>
@@ -828,18 +894,187 @@ export function AdminConsoleClient({
       </Card>
       ) : null}
 
+      {/* 社区置顶帖子管理（支持全站/版块范围、优先级权重与自动过期） */}
+      {isVisible("community") ? (
+      <Card id="admin-pinned-topics">
+        <CardHeader>
+          <CardTitle>2. 置顶帖子聚合管理</CardTitle>
+          <CardDescription>
+            管理全站与各版块置顶帖子、排序权重及自动过期时间；首页与版块顶部轮播框按优先级自动聚合展示且不与普通列表重复。
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <form
+            onSubmit={async (e: FormEvent) => {
+              e.preventDefault();
+              clearFeedback();
+              const targetId = pinTopicId.trim();
+              if (!targetId) return;
+              setBusy(true);
+              try {
+                const hours = pinExpiresHours.trim() ? Number(pinExpiresHours.trim()) : null;
+                const expiresIso =
+                  hours && Number.isFinite(hours) && hours > 0
+                    ? new Date(Date.now() + hours * 3600 * 1000).toISOString()
+                    : null;
+                const res = await fetch(
+                  `/api/v1/moderation/topics/${encodeURIComponent(targetId)}`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      action: "pin",
+                      pinScope,
+                      pinPriority: Number(pinPriority) || 0,
+                      pinExpiresAt: expiresIso,
+                      reason: pinReason.trim() || "管理员设置置顶帖子",
+                    }),
+                  }
+                );
+                const data = (await res.json().catch(() => ({}))) as {
+                  ok?: boolean;
+                  error?: { message?: string };
+                };
+                if (!res.ok || !data.ok) {
+                  setError(data.error?.message ?? "设置置顶失败");
+                  return;
+                }
+                const listRes = await fetch("/api/v1/admin/pinned-topics");
+                if (listRes.ok) {
+                  const listJson = (await listRes.json()) as { items: TopicListItem[] };
+                  setPinnedTopics(listJson.items);
+                }
+                setPinTopicId("");
+                setPinReason("");
+                setNotice(`已置顶帖子 ${targetId}（范围：${pinScope === "global" ? "全站置顶" : "版块置顶"}）`);
+                router.refresh();
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="grid grid-cols-1 gap-2 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] p-3 sm:grid-cols-5"
+          >
+            <Input
+              size="sm"
+              type="text"
+              required
+              placeholder="帖子编号（12位）"
+              value={pinTopicId}
+              onChange={(e) => setPinTopicId(e.target.value)}
+              className="font-mono"
+            />
+            <NativeSelect
+              selectSize="sm"
+              value={pinScope}
+              onChange={(e) => setPinScope(e.target.value === "global" ? "global" : "node")}
+            >
+              <option value="global">全站置顶</option>
+              <option value="node">版块置顶</option>
+            </NativeSelect>
+            <Input
+              size="sm"
+              type="number"
+              placeholder="权重（如 10）"
+              value={pinPriority}
+              onChange={(e) => setPinPriority(e.target.value)}
+            />
+            <Input
+              size="sm"
+              type="number"
+              min={1}
+              placeholder="有效期（小时，留空永久）"
+              value={pinExpiresHours}
+              onChange={(e) => setPinExpiresHours(e.target.value)}
+            />
+            <div className="flex gap-2">
+              <Input
+                size="sm"
+                type="text"
+                required
+                placeholder="置顶理由"
+                value={pinReason}
+                onChange={(e) => setPinReason(e.target.value)}
+                className="min-w-0 flex-1"
+              />
+              <Button type="submit" size="sm" disabled={busy} className="shrink-0">
+                设顶
+              </Button>
+            </div>
+          </form>
+
+          {pinnedTopics.length === 0 ? (
+            <EmptyState compact title="当前无生效置顶帖子" />
+          ) : (
+            <List>
+              {pinnedTopics.map((pt) => (
+                <ListItem
+                  key={pt.publicId}
+                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={pt.pinScope === "global" ? "accent" : "info"}>
+                        {pt.pinScope === "global" ? "全站置顶" : "版块置顶"}
+                      </Badge>
+                      <span className="font-mono text-[11px] text-[var(--hp-text-muted)]">
+                        {pt.publicId}
+                      </span>
+                      <span className="font-medium text-[var(--hp-text-primary)]">{pt.title}</span>
+                    </div>
+                    <div className="text-[11px] text-[var(--hp-text-muted)] tabular-nums">
+                      版块：{pt.node.name} · 权重：{pt.pinPriority}
+                      {pt.pinExpiresAt ? ` · 到期：${formatDateTimeCn(pt.pinExpiresAt)}` : " · 长期置顶"}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={busy}
+                    onClick={async () => {
+                      clearFeedback();
+                      setBusy(true);
+                      try {
+                        const res = await fetch(
+                          `/api/v1/moderation/topics/${encodeURIComponent(pt.publicId)}`,
+                          {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ action: "unpin", reason: "管理员在置顶列表取消置顶" }),
+                          }
+                        );
+                        if (res.ok) {
+                          setPinnedTopics((prev) => prev.filter((x) => x.publicId !== pt.publicId));
+                          setNotice(`已取消置顶帖子 ${pt.publicId}`);
+                          router.refresh();
+                        }
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    取消置顶
+                  </Button>
+                </ListItem>
+              ))}
+            </List>
+          )}
+        </CardContent>
+      </Card>
+      ) : null}
+
       {/* 2. Moderator 授权管理 */}
       {isVisible("users") ? (
       <Card id="admin-moderators">
         <CardHeader>
-          <CardTitle>2. 全站及节点版主委任与撤销</CardTitle>
+          <CardTitle>2. 全站及版块版主委任与撤销</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="grid gap-2 sm:grid-cols-4">
             <Input
               size="sm"
               type="text"
-              placeholder="用户名或公开编号"
+              placeholder="用户名或会员编号"
               value={modTarget}
               onChange={(e) => setModTarget(e.target.value)}
             />
@@ -848,7 +1083,7 @@ export function AdminConsoleClient({
               value={modScope}
               onChange={(e) => setModScope(e.target.value === "global" ? "global" : "node")}
             >
-              <option value="node">指定节点范围</option>
+              <option value="node">指定版块范围</option>
               <option value="global">全站版主</option>
             </NativeSelect>
             {modScope === "node" ? (
@@ -864,7 +1099,7 @@ export function AdminConsoleClient({
                 ))}
               </NativeSelect>
             ) : (
-              <div className="flex items-center px-2 text-[var(--hp-text-muted)]">全站节点生效</div>
+              <div className="flex items-center px-2 text-[var(--hp-text-muted)]">全站版块生效</div>
             )}
             <Input
               size="sm"
@@ -913,7 +1148,7 @@ export function AdminConsoleClient({
       </Card>
       ) : null}
 
-      {/* 3. Trust Level 手动赋权与解除 */}
+      {/* 3. 信任等级手动调整与解除 */}
       {isVisible("users") ? (
       <Card id="admin-trust-level">
         <CardHeader>
@@ -926,7 +1161,7 @@ export function AdminConsoleClient({
                 size="sm"
                 type="text"
                 required
-                placeholder="用户名或公开编号"
+                placeholder="用户名或会员编号"
                 value={tlTarget}
                 onChange={(e) => setTlTarget(e.target.value)}
               />
@@ -1084,7 +1319,7 @@ export function AdminConsoleClient({
               size="sm"
               type="text"
               required
-              placeholder="目标用户名或公开编号"
+              placeholder="目标用户名或会员编号"
               value={banTarget}
               onChange={(e) => setBanTarget(e.target.value)}
             />
@@ -1439,7 +1674,7 @@ export function AdminConsoleClient({
       ) : null}
 
       {/* 地区准入开关（V2-T05） */}
-      {isVisible("trade") ? (
+      {isVisible("compliance") ? (
       <Card id="admin-jurisdictions">
         <CardHeader>
           <CardTitle>地区准入与合规开关</CardTitle>
@@ -1606,7 +1841,7 @@ export function AdminConsoleClient({
       ) : null}
 
       {/* 隐私权利请求队列（V2-T06） */}
-      {isVisible("settings") ? (
+      {isVisible("compliance") ? (
       <Card id="admin-privacy-requests">
         <CardHeader>
           <CardTitle>隐私权利请求处理队列</CardTitle>
@@ -1666,7 +1901,7 @@ export function AdminConsoleClient({
               size="sm"
               type="text"
               required
-              placeholder="请求单号（公开编号）"
+              placeholder="请求编号"
               value={privacyActionTarget}
               onChange={(e) => setPrivacyActionTarget(e.target.value)}
             />
@@ -1708,11 +1943,36 @@ export function AdminConsoleClient({
             </Button>
           </form>
 
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <Input
+              type="search"
+              size="sm"
+              placeholder="按请求编号、邮箱掩码或状态关键词筛选..."
+              value={privacySearch}
+              onChange={(e) => setPrivacySearch(e.target.value)}
+              className="max-w-xs"
+            />
+            <span className="text-[11px] text-[var(--hp-text-muted)] tabular-nums">
+              共 {privacyList.length} 条记录
+            </span>
+          </div>
+
           {privacyList.length === 0 ? (
             <EmptyState compact title="当前暂无待处置隐私请求" />
           ) : (
             <List>
-              {privacyList.map((item) => (
+              {privacyList
+                .filter((item) => {
+                  const q = privacySearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    item.publicId.toLowerCase().includes(q) ||
+                    item.requesterEmailMasked.toLowerCase().includes(q) ||
+                    formatPrivacyRequestType(item.requestType).includes(q) ||
+                    formatPrivacyRequestStatus(item.status).includes(q)
+                  );
+                })
+                .map((item) => (
                 <ListItem
                   key={item.publicId}
                   className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 text-[11px]"
@@ -1721,10 +1981,12 @@ export function AdminConsoleClient({
                     <span className="font-mono font-semibold text-[var(--hp-text-primary)]">
                       {item.publicId}
                     </span>
-                    <span>{item.requestType}</span>
+                    <span>{formatPrivacyRequestType(item.requestType)}</span>
                     <Badge variant="subtle">{formatPrivacyRequestStatus(item.status)}</Badge>
                     <span>{item.requesterEmailMasked}</span>
-                    <span className="text-[var(--hp-text-muted)]">{item.deliveryChannel}</span>
+                    <span className="text-[var(--hp-text-muted)]">
+                      {formatPrivacyDeliveryChannel(item.deliveryChannel)}
+                    </span>
                   </div>
                   <Button
                     type="button"
@@ -1801,7 +2063,7 @@ export function AdminConsoleClient({
               size="sm"
               type="text"
               required
-              placeholder="申请单号（公开编号）"
+              placeholder="申请编号"
               value={appTargetId}
               onChange={(e) => setAppTargetId(e.target.value)}
             />
@@ -1828,11 +2090,35 @@ export function AdminConsoleClient({
             </Button>
           </form>
 
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <Input
+              type="search"
+              size="sm"
+              placeholder="按申请编号或商家名称检索..."
+              value={merchantSearch}
+              onChange={(e) => setMerchantSearch(e.target.value)}
+              className="max-w-xs"
+            />
+            <span className="text-[11px] text-[var(--hp-text-muted)] tabular-nums">
+              共 {merchantAppList.length} 项申请
+            </span>
+          </div>
+
           {merchantAppList.length === 0 ? (
             <EmptyState compact title="当前暂无商家认证申请记录" />
           ) : (
             <List>
-              {merchantAppList.map((app) => (
+              {merchantAppList
+                .filter((app) => {
+                  const q = merchantSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    app.publicId.toLowerCase().includes(q) ||
+                    app.merchantDisplayName.toLowerCase().includes(q) ||
+                    formatMerchantApplicationStatus(app.status).includes(q)
+                  );
+                })
+                .map((app) => (
                 <ListItem
                   key={app.publicId}
                   className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 text-[11px]"

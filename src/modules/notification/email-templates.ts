@@ -896,10 +896,10 @@ defineTemplate({
   requiredVars: ["topicTitle", "intentPublicId", "requesterDisplayName", "intentUrl"],
   zhCN: {
     subject: "收到新的交易意向（{{intentPublicId}}）：{{topicTitle}}",
-    heading: "收到新的 Trade Intent",
+    heading: "收到新的交易意向",
     bodyLines: [
-      "交易主题「{{topicTitle}}」收到来自「{{requesterDisplayName}}」的新交易意向（{{intentPublicId}}）。",
-      "意向尚未成立为正式交易，请登录后决定是否接受：",
+      "交易帖「{{topicTitle}}」收到来自「{{requesterDisplayName}}」的新交易意向（{{intentPublicId}}）。",
+      "意向尚未成立为正式交易记录，请登录后决定是否接受：",
       "{{intentUrl}}",
     ],
     actionLabel: "处理交易意向",
@@ -924,9 +924,9 @@ defineTemplate({
   requiredVars: ["topicTitle", "transactionPublicId", "transactionUrl"],
   zhCN: {
     subject: "您的交易意向已被接受，交易记录已建立（{{transactionPublicId}}）",
-    heading: "Trade Transaction 已进入 InProgress",
+    heading: "交易记录已建立（进行中）",
     bodyLines: [
-      "围绕主题「{{topicTitle}}」的交易意向已被发帖方接受，正式建立轻量交易记录 {{transactionPublicId}}。",
+      "围绕帖子「{{topicTitle}}」的交易意向已被发帖方接受，正式建立轻量交易记录 {{transactionPublicId}}。",
       "提醒：HelloPit 不提供资金托管或交易担保。请前往受控交易页进一步对接：",
       "{{transactionUrl}}",
     ],
@@ -952,13 +952,13 @@ defineTemplate({
   requiredVars: ["topicTitle", "intentPublicId", "declineReasonSummary", "topicUrl"],
   zhCN: {
     subject: "交易意向未被接受（{{intentPublicId}}）",
-    heading: "Trade Intent 已被拒绝",
+    heading: "交易意向已被拒绝",
     bodyLines: [
-      "您在主题「{{topicTitle}}」发起的交易意向（{{intentPublicId}}）未被对方接受。",
+      "您在帖子「{{topicTitle}}」发起的交易意向（{{intentPublicId}}）未被对方接受。",
       "说明：{{declineReasonSummary}}",
-      "返回交易主题：{{topicUrl}}",
+      "返回交易帖：{{topicUrl}}",
     ],
-    actionLabel: "查看原主题",
+    actionLabel: "查看原帖",
     actionUrlKey: "topicUrl",
   },
   en: {
@@ -981,12 +981,12 @@ defineTemplate({
   requiredVars: ["topicTitle", "intentPublicId", "topicUrl"],
   zhCN: {
     subject: "交易意向已被发起方撤回（{{intentPublicId}}）",
-    heading: "Trade Intent 已撤回",
+    heading: "交易意向已撤回",
     bodyLines: [
-      "主题「{{topicTitle}}」下的待处理交易意向（{{intentPublicId}}）已被发起方主动撤回。",
-      "查看主题：{{topicUrl}}",
+      "帖子「{{topicTitle}}」下的待处理交易意向（{{intentPublicId}}）已被发起方主动撤回。",
+      "查看帖子：{{topicUrl}}",
     ],
-    actionLabel: "查看原主题",
+    actionLabel: "查看原帖",
     actionUrlKey: "topicUrl",
   },
   en: {
@@ -1008,12 +1008,12 @@ defineTemplate({
   requiredVars: ["topicTitle", "intentPublicId", "expiredAtFormatted", "topicUrl"],
   zhCN: {
     subject: "交易意向已超时自动过期（{{intentPublicId}}）",
-    heading: "Trade Intent 自动过期",
+    heading: "交易意向已自动过期",
     bodyLines: [
-      "主题「{{topicTitle}}」下的待处理交易意向（{{intentPublicId}}）已于 {{expiredAtFormatted}} 因超过处理期限自动过期。",
-      "若双方仍有意向且主题处于 Active 状态，可重新发起交易意向：{{topicUrl}}",
+      "帖子「{{topicTitle}}」下的待处理交易意向（{{intentPublicId}}）已于 {{expiredAtFormatted}} 因超过处理期限自动过期。",
+      "若双方仍有意向且原交易帖处于进行中状态，可重新发起交易意向：{{topicUrl}}",
     ],
-    actionLabel: "查看原主题",
+    actionLabel: "查看原帖",
     actionUrlKey: "topicUrl",
   },
   en: {
@@ -1034,13 +1034,13 @@ defineTemplate({
   deliveryPath: "outbox_b",
   requiredVars: ["topicTitle", "intentPublicId", "topicClosedReason", "topicUrl"],
   zhCN: {
-    subject: "交易意向因原主题关闭而失效（{{intentPublicId}}）",
-    heading: "Trade Intent 已随主题关闭失效",
+    subject: "交易意向因原帖关闭而失效（{{intentPublicId}}）",
+    heading: "交易意向已随帖子关闭而失效",
     bodyLines: [
-      "原交易主题「{{topicTitle}}」状态发生变更（原因：{{topicClosedReason}}），您的待处理意向 {{intentPublicId}} 已自动关闭。",
-      "查看原主题：{{topicUrl}}",
+      "原交易帖「{{topicTitle}}」状态发生变更（原因：{{topicClosedReason}}），您的待处理意向 {{intentPublicId}} 已自动失效。",
+      "查看原帖：{{topicUrl}}",
     ],
-    actionLabel: "查看原主题",
+    actionLabel: "查看原帖",
     actionUrlKey: "topicUrl",
   },
   en: {
@@ -1847,7 +1847,7 @@ defineTemplate({
     subject: "@{{actorUsername}} 在「{{topicTitle}}」第 #{{floor}} 楼提到了您",
     heading: "您在讨论中被 @提及",
     bodyLines: [
-      "@{{actorUsername}} 在主题「{{topicTitle}}」第 #{{floor}} 楼中提到了您。",
+      "@{{actorUsername}} 在帖子「{{topicTitle}}」第 #{{floor}} 楼中提到了您。",
       "直达该楼层查看上下文：{{topicFloorUrl}}",
     ],
     actionLabel: "查看讨论楼层",
@@ -1872,9 +1872,9 @@ defineTemplate({
   requiredVars: ["topicTitle", "floor", "actorUsername", "topicFloorUrl"],
   zhCN: {
     subject: "「{{topicTitle}}」收到 @{{actorUsername}} 的新回复（#{{floor}}）",
-    heading: "您的主题收到新回复",
+    heading: "您的帖子收到新回复",
     bodyLines: [
-      "@{{actorUsername}} 回复了您发布的主题「{{topicTitle}}」（第 #{{floor}} 楼）。",
+      "@{{actorUsername}} 回复了您发布的帖子「{{topicTitle}}」（第 #{{floor}} 楼）。",
       "前往查看：{{topicFloorUrl}}",
     ],
     actionLabel: "查看新回复",
@@ -1898,13 +1898,13 @@ defineTemplate({
   deliveryPath: "outbox_b",
   requiredVars: ["topicTitle", "floor", "actorUsername", "topicFloorUrl"],
   zhCN: {
-    subject: "关注的主题「{{topicTitle}}」有新回复（#{{floor}}）",
-    heading: "您关注的主题有新动态",
+    subject: "关注的帖子「{{topicTitle}}」有新回复（#{{floor}}）",
+    heading: "您关注的帖子有新动态",
     bodyLines: [
-      "@{{actorUsername}} 在您关注的主题「{{topicTitle}}」发布了第 #{{floor}} 楼回复。",
+      "@{{actorUsername}} 在您关注的帖子「{{topicTitle}}」发布了第 #{{floor}} 楼回复。",
       "查看详情：{{topicFloorUrl}}",
     ],
-    actionLabel: "查看主题更新",
+    actionLabel: "查看帖子更新",
     actionUrlKey: "topicFloorUrl",
   },
   en: {
@@ -1925,10 +1925,10 @@ defineTemplate({
   deliveryPath: "outbox_b",
   requiredVars: ["targetSummary", "aggregateCount", "targetUrl"],
   zhCN: {
-    subject: "您的内容近期获得了 {{aggregateCount}} 次新赞同",
-    heading: "社区赞同聚合通知",
+    subject: "您的内容近期获得了 {{aggregateCount}} 次新点赞",
+    heading: "社区点赞聚合通知",
     bodyLines: [
-      "您发布的「{{targetSummary}}」共收到了 {{aggregateCount}} 次新的 Upvote 赞同。",
+      "您发布的「{{targetSummary}}」共收到了 {{aggregateCount}} 次新的点赞。",
       "查看对应内容：{{targetUrl}}",
     ],
     actionLabel: "查看内容",
@@ -2010,6 +2010,8 @@ export interface RenderEmailTemplateInput {
   appUrl?: string;
   unsubscribeUrl?: string | null;
   brandLogoUrl?: string | null;
+  siteName?: string | null;
+  siteTagline?: string | null;
   variables: EmailTemplateVariables;
   overrideDefinition?: EmailTemplateDefinition;
 }
@@ -2090,10 +2092,13 @@ export function renderEmailTemplate(
   const unsubscribeUrl =
     isOptionalCategory && input.unsubscribeUrl ? input.unsubscribeUrl : null;
 
+  const resolvedSiteName = input.siteName?.trim() || "HelloPit";
+  const resolvedTagline = input.siteTagline?.trim() || `${resolvedSiteName} 技术社区与轻量交易市场`;
+
   const footerLabels =
     effectiveLocale === "en"
       ? {
-          brandSubtitle: "HelloPit Technical Community & Lightweight Marketplace",
+          brandSubtitle: `${resolvedSiteName} Technical Community & Lightweight Marketplace`,
           prefs: "Email Notification Preferences",
           terms: "Terms",
           privacy: "Privacy",
@@ -2101,7 +2106,7 @@ export function renderEmailTemplate(
           sentAt: `Generated (${input.timeZone || "UTC"}): ${renderedAt}`,
         }
       : {
-          brandSubtitle: "HelloPit 技术社区与轻量交易市场",
+          brandSubtitle: resolvedTagline,
           prefs: "邮件通知偏好中心",
           terms: "服务条款",
           privacy: "隐私政策",
@@ -2110,7 +2115,7 @@ export function renderEmailTemplate(
         };
 
   const textParts = [
-    `[HelloPit] ${headingPlain}`,
+    `[${resolvedSiteName}] ${headingPlain}`,
     ``,
     ...bodyPlainLines,
   ];
@@ -2149,8 +2154,8 @@ export function renderEmailTemplate(
       : null;
 
   const headerBrandHtml = safeBrandLogoUrl
-    ? `<img src="${escapeHtml(safeBrandLogoUrl)}" alt="HelloPit" style="max-height:32px;width:auto;display:block;border:0;" />`
-    : `HelloPit`;
+    ? `<img src="${escapeHtml(safeBrandLogoUrl)}" alt="${escapeHtml(resolvedSiteName)}" style="max-height:32px;width:auto;display:block;border:0;" />`
+    : escapeHtml(resolvedSiteName);
 
   const html = [
     `<!DOCTYPE html>`,

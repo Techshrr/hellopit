@@ -2,6 +2,8 @@
 
 融合高信息密度讨论秩序与现代高频互动体验的技术社区及轻量交易信息平台。
 
+> **术语层级说明（重要）**：本文档下方保留的是工程与架构层（ADR-0001–ADR-0015、数据库 Schema、服务接口）统一使用的**内部冻结领域标识符**（如 `Tab`、`Node`、`Topic`、`Reply`、`Append`、`Upvote`、`Credit`）。在面向最终用户与管理员的正式简体中文产品界面中，所有展示文案统一遵循 [docs/design-system/PRODUCT-LANGUAGE-GUIDELINES.md](docs/design-system/PRODUCT-LANGUAGE-GUIDELINES.md) 映射为「**分类 → 版块 → 帖子 → 回复**」等自然中文表述（如 `Tab→分类`、`Node→版块`、`Topic→帖子`、`Append→补充内容`、`Sink→沉底`、`Credit→积分`），严禁将内部英文/枚举术语直接暴露于界面文案。
+
 ## Language
 
 ### 内容与结构

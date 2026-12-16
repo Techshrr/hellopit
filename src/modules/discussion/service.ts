@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lte, not, notInArray, or, sql, type SQL } from "drizzle-orm";
 import type Redis from "ioredis";
 import {
   assertAccountNotMuted,
@@ -25,6 +25,13 @@ import { getValidatedV1Defaults } from "@/shared/config/v1-defaults";
 import type { Database } from "@/shared/db";
 import { getEnv } from "@/shared/env";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import {
+  publicGlobalChannel,
+  publicNodeChannel,
+  publicPinsChannel,
+  publicTabChannel,
+  publishRealtimeEvent,
+} from "@/shared/realtime";
 import { consumeRateLimit } from "@/shared/security";
 import { DiscussionError } from "./errors";
 import { listAppendsByTargets, type PublicAppendItem } from "./lifecycle-service";
@@ -64,6 +71,8 @@ export interface DiscussionDeps {
   replyPageSize?: number;
 }
 
+export type PinScope = "global" | "node";
+
 export interface TopicListItem {
   publicId: string;
   title: string;
@@ -75,6 +84,9 @@ export interface TopicListItem {
   upvoteCount: number;
   isLocked: boolean;
   isPinned: boolean;
+  pinScope: PinScope;
+  pinPriority: number;
+  pinExpiresAt: string | null;
   isSunk: boolean;
   lastActiveAt: string;
   createdAt: string;
@@ -110,16 +122,22 @@ export interface CreateTopicInput {
   merchantPublicId?: string;
 }
 
-function buildOrderBy(sort: TopicSortMode) {
+function buildOrderBy(sort: TopicSortMode, omitPinnedSort = false) {
   if (sort === "latest") {
-    return [desc(topics.isPinned), desc(topics.createdAt), desc(topics.id)];
+    return omitPinnedSort
+      ? [desc(topics.createdAt), desc(topics.id)]
+      : [desc(topics.isPinned), desc(topics.createdAt), desc(topics.id)];
   }
   if (sort === "hot") {
     const liveFormula = sql`((${topics.replyCount} * 2.0 + ${topics.upvoteCount} * 3.0 + 1.0) / POWER(GREATEST(EXTRACT(EPOCH FROM (NOW() - ${topics.createdAt})) / 3600.0, 0.0) + 2.0, 1.5))`;
     const effectiveHot = sql`CASE WHEN ${topics.hotScore} > 0 THEN ${topics.hotScore} ELSE ${liveFormula} END`;
-    return [desc(topics.isPinned), desc(effectiveHot), desc(topics.createdAt), desc(topics.id)];
+    return omitPinnedSort
+      ? [desc(effectiveHot), desc(topics.createdAt), desc(topics.id)]
+      : [desc(topics.isPinned), desc(effectiveHot), desc(topics.createdAt), desc(topics.id)];
   }
-  return [desc(topics.isPinned), desc(topics.lastActiveAt), desc(topics.id)];
+  return omitPinnedSort
+    ? [desc(topics.lastActiveAt), desc(topics.id)]
+    : [desc(topics.isPinned), desc(topics.lastActiveAt), desc(topics.id)];
 }
 
 function toTopicListItem(
@@ -151,6 +169,9 @@ function toTopicListItem(
     upvoteCount: row.upvoteCount,
     isLocked: row.isLocked,
     isPinned: row.isPinned,
+    pinScope: row.pinScope === "global" ? "global" : "node",
+    pinPriority: row.pinPriority ?? 0,
+    pinExpiresAt: row.pinExpiresAt ? row.pinExpiresAt.toISOString() : null,
     isSunk: row.isSunk,
     lastActiveAt: row.lastActiveAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
@@ -164,9 +185,9 @@ function toTopicListItem(
         }
       : {
           slug: "unknown",
-          name: "未知节点",
+          name: "未知版块",
           tabSlug: "unknown",
-          tabName: "未知频道",
+          tabName: "未知分类",
           isTradeEnabled: false,
         },
     author,
@@ -390,15 +411,171 @@ export async function createTopic(
       : Promise.resolve(new Map<number, PublicMerchantBadgeSummary>()),
   ]);
   const nodeMap = new Map([[node.id, node]]);
+  const item = toTopicListItem(inserted, nodeMap, authorMap, undefined, merchantMap);
+
+  await publishRealtimeEvent(
+    [publicGlobalChannel(), publicNodeChannel(node.slug), publicTabChannel(node.tabSlug)],
+    "topic.created",
+    "community",
+    {
+      topicPublicId: item.publicId,
+      title: item.title,
+      topicType: item.topicType,
+      nodeSlug: item.node.slug,
+      tabSlug: item.node.tabSlug,
+      authorUsername: item.author.username,
+      createdAt: item.createdAt,
+    },
+    deps.redis
+  );
 
   return {
-    ...toTopicListItem(inserted, nodeMap, authorMap, undefined, merchantMap),
+    ...item,
     bodyMarkdown: inserted.bodyMarkdown,
     bodyHtml: inserted.bodyHtml,
     editedAt: inserted.editedAt ? inserted.editedAt.toISOString() : null,
     withdrawnAt: inserted.withdrawnAt ? inserted.withdrawnAt.toISOString() : null,
     appends: [],
     trade: tradeDetail,
+  };
+}
+
+export async function listPinnedTopics(
+  db: Database,
+  options: {
+    tabSlug?: string;
+    nodeSlug?: string;
+    excludeTopicIds?: number[];
+    includeAllForAdmin?: boolean;
+    now?: Date;
+  } = {}
+): Promise<TopicListItem[]> {
+  const now = options.now ?? systemClock.now();
+  const conditions: SQL[] = [
+    eq(topics.status, "active"),
+    eq(topics.isPinned, true),
+    or(isNull(topics.pinExpiresAt), gt(topics.pinExpiresAt, now))!,
+  ];
+
+  if (options.excludeTopicIds && options.excludeTopicIds.length > 0) {
+    conditions.push(notInArray(topics.id, options.excludeTopicIds));
+  }
+
+  if (!options.includeAllForAdmin) {
+    if (options.nodeSlug) {
+      const node = await getNodeBySlug(db, options.nodeSlug);
+      if (!node) return [];
+      conditions.push(
+        or(
+          eq(topics.pinScope, "global"),
+          and(eq(topics.pinScope, "node"), eq(topics.nodeId, node.id))
+        )!
+      );
+    } else if (options.tabSlug) {
+      const tabNodes = await listActiveNodes(db, { tabSlug: options.tabSlug });
+      if (tabNodes.length > 0) {
+        conditions.push(
+          or(
+            eq(topics.pinScope, "global"),
+            and(
+              eq(topics.pinScope, "node"),
+              inArray(
+                topics.nodeId,
+                tabNodes.map((n) => n.id)
+              )
+            )
+          )!
+        );
+      } else {
+        conditions.push(eq(topics.pinScope, "global"));
+      }
+    } else {
+      conditions.push(eq(topics.pinScope, "global"));
+    }
+  }
+
+  const rows = await db
+    .select()
+    .from(topics)
+    .where(and(...conditions))
+    .orderBy(
+      sql`CASE WHEN ${topics.pinScope} = 'global' THEN 0 ELSE 1 END ASC`,
+      desc(topics.pinPriority),
+      desc(topics.updatedAt),
+      desc(topics.id)
+    )
+    .limit(50);
+
+  if (rows.length === 0) return [];
+
+  const tradeIds = rows.filter((r) => r.topicType === "trade").map((r) => r.id);
+  const merchantIds = rows
+    .map((r) => r.merchantId)
+    .filter((id): id is number => typeof id === "number" && id > 0);
+
+  const [nodesList, authorMap, tradeMap, merchantMap] = await Promise.all([
+    listNodesByIds(
+      db,
+      rows.map((r) => r.nodeId)
+    ),
+    getPublicAuthorsByIds(
+      db,
+      rows.map((r) => r.authorAccountId)
+    ),
+    tradeIds.length > 0
+      ? getTradeSummaryMapByTopicIds(db, tradeIds)
+      : Promise.resolve(new Map<number, PublicTradeSummary>()),
+    listPublicMerchantsByIds(db, merchantIds),
+  ]);
+  const nodeMap = new Map(nodesList.map((n) => [n.id, n]));
+  return rows.map((row) => toTopicListItem(row, nodeMap, authorMap, tradeMap, merchantMap));
+}
+
+export async function expireStalePinnedTopics(
+  db: Database,
+  options: { now?: Date } = {}
+): Promise<{ expiredCount: number; expiredTopics: Array<{ publicId: string; nodeId: number }> }> {
+  const now = options.now ?? systemClock.now();
+  const updated = await db
+    .update(topics)
+    .set({
+      isPinned: false,
+      pinScope: "node",
+      pinPriority: 0,
+      pinExpiresAt: null,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(topics.isPinned, true),
+        isNotNull(topics.pinExpiresAt),
+        lte(topics.pinExpiresAt, now)
+      )
+    )
+    .returning({
+      publicId: topics.publicId,
+      nodeId: topics.nodeId,
+    });
+
+  if (updated.length > 0) {
+    const nodeRows = await listNodesByIds(
+      db,
+      Array.from(new Set(updated.map((u) => u.nodeId)))
+    ).catch(() => []);
+    const channels = new Set<string>([publicPinsChannel(), publicGlobalChannel()]);
+    for (const n of nodeRows) {
+      channels.add(publicNodeChannel(n.slug));
+      channels.add(publicTabChannel(n.tabSlug));
+    }
+    await publishRealtimeEvent(Array.from(channels), "topic.pin_changed", "community", {
+      action: "expired",
+      topicPublicIds: updated.map((u) => u.publicId),
+    });
+  }
+
+  return {
+    expiredCount: updated.length,
+    expiredTopics: updated,
   };
 }
 
@@ -412,6 +589,7 @@ export async function listTopics(
     tradeKind?: TradeKind;
     tradeStatus?: TradeStatus;
     excludeTopicIds?: number[];
+    excludePinned?: boolean;
     page?: number;
     pageSize?: number;
   } = {}
@@ -424,8 +602,9 @@ export async function listTopics(
   const sort = options.sort ?? "active";
   const page = Math.max(1, options.page ?? 1);
   const pageSize = Math.min(50, Math.max(1, options.pageSize ?? 25));
+  const now = systemClock.now();
 
-  const conditions = [eq(topics.status, "active")];
+  const conditions: SQL[] = [eq(topics.status, "active")];
   if (options.merchantPublicIdOrSlug) {
     try {
       const m = await getMerchantByPublicIdOrSlug(db, options.merchantPublicIdOrSlug);
@@ -458,30 +637,55 @@ export async function listTopics(
     );
   }
 
+  let resolvedNodeId: number | null = null;
+  let resolvedTabNodeIds: number[] | null = null;
   if (options.nodeSlug) {
     const node = await getNodeBySlug(db, options.nodeSlug);
     if (!node) {
       return { items: [], page, pageSize, hasMore: false };
     }
+    resolvedNodeId = node.id;
     conditions.push(eq(topics.nodeId, node.id));
   } else if (options.tabSlug) {
     const tabNodes = await listActiveNodes(db, { tabSlug: options.tabSlug });
     if (tabNodes.length === 0) {
       return { items: [], page, pageSize, hasMore: false };
     }
-    conditions.push(
-      inArray(
-        topics.nodeId,
-        tabNodes.map((n) => n.id)
-      )
-    );
+    resolvedTabNodeIds = tabNodes.map((n) => n.id);
+    conditions.push(inArray(topics.nodeId, resolvedTabNodeIds));
+  }
+
+  if (options.excludePinned) {
+    const activePinBase = and(
+      eq(topics.isPinned, true),
+      or(isNull(topics.pinExpiresAt), gt(topics.pinExpiresAt, now))!
+    )!;
+    const scopedPinExpr = resolvedNodeId
+      ? and(
+          activePinBase,
+          or(
+            eq(topics.pinScope, "global"),
+            and(eq(topics.pinScope, "node"), eq(topics.nodeId, resolvedNodeId))
+          )!
+        )!
+      : resolvedTabNodeIds
+        ? and(
+            activePinBase,
+            or(
+              eq(topics.pinScope, "global"),
+              and(eq(topics.pinScope, "node"), inArray(topics.nodeId, resolvedTabNodeIds))
+            )!
+          )!
+        : and(activePinBase, eq(topics.pinScope, "global"))!;
+
+    conditions.push(not(scopedPinExpr));
   }
 
   const rows = await db
     .select()
     .from(topics)
     .where(and(...conditions))
-    .orderBy(...buildOrderBy(sort))
+    .orderBy(...buildOrderBy(sort, Boolean(options.excludePinned)))
     .limit(pageSize + 1)
     .offset((page - 1) * pageSize);
 

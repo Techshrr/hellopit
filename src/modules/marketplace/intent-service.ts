@@ -22,6 +22,7 @@ import { enqueueOutboxEvent, type DbOrTx } from "@/shared/outbox";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { consumeRateLimit } from "@/shared/security";
 import { MarketplaceError } from "./errors";
+import { publishTradeRealtimeEvent } from "./realtime-helper";
 import { tradeIntentEvents, tradeIntents, tradeTransactionEvents, tradeTransactions } from "./schema";
 import {
   assertActorAuthorizedForParty,
@@ -501,7 +502,28 @@ export async function createTradeIntent(
       personalAccountId: input.actorAccountId,
       merchantIds: requesterParty.partyType === "merchant" ? [requesterParty.partyId] : [],
     });
-    return views[0]!;
+    const view = views[0]!;
+    await publishTradeRealtimeEvent(
+      [
+        {
+          partyType: inserted.requesterPartyType as "member" | "merchant",
+          partyId: inserted.requesterPartyId,
+        },
+        {
+          partyType: inserted.posterPartyType as "member" | "merchant",
+          partyId: inserted.posterPartyId,
+        },
+      ],
+      "trade.intent_updated",
+      {
+        action: "created",
+        intentPublicId: view.publicId,
+        topicPublicId: inserted.topicPublicId,
+        status: view.status,
+      },
+      deps.redis
+    );
+    return view;
   } catch (err) {
     rethrowMappedError(err);
   }
@@ -728,6 +750,28 @@ export async function acceptTradeIntent(
           : [],
     });
 
+    await publishTradeRealtimeEvent(
+      [
+        {
+          partyType: result.intentRow.requesterPartyType as "member" | "merchant",
+          partyId: result.intentRow.requesterPartyId,
+        },
+        {
+          partyType: result.intentRow.posterPartyType as "member" | "merchant",
+          partyId: result.intentRow.posterPartyId,
+        },
+      ],
+      "trade.intent_updated",
+      {
+        action: "accepted",
+        intentPublicId: result.intentRow.publicId,
+        topicPublicId: result.intentRow.topicPublicId,
+        transactionPublicId: result.txRow.publicId,
+        status: "Accepted",
+      },
+      deps.redis
+    );
+
     return {
       intent: views[0]!,
       transaction: {
@@ -860,6 +904,26 @@ export async function declineTradeIntent(
     }
 
     const views = await buildTradeIntentViews(deps.db, [row]);
+    await publishTradeRealtimeEvent(
+      [
+        {
+          partyType: row.requesterPartyType as "member" | "merchant",
+          partyId: row.requesterPartyId,
+        },
+        {
+          partyType: row.posterPartyType as "member" | "merchant",
+          partyId: row.posterPartyId,
+        },
+      ],
+      "trade.intent_updated",
+      {
+        action: "declined",
+        intentPublicId: row.publicId,
+        topicPublicId: row.topicPublicId,
+        status: "Declined",
+      },
+      deps.redis
+    );
     return views[0]!;
   } catch (err) {
     rethrowMappedError(err);
@@ -971,6 +1035,26 @@ export async function withdrawTradeIntent(
     });
 
     const views = await buildTradeIntentViews(deps.db, [row]);
+    await publishTradeRealtimeEvent(
+      [
+        {
+          partyType: row.requesterPartyType as "member" | "merchant",
+          partyId: row.requesterPartyId,
+        },
+        {
+          partyType: row.posterPartyType as "member" | "merchant",
+          partyId: row.posterPartyId,
+        },
+      ],
+      "trade.intent_updated",
+      {
+        action: "withdrawn",
+        intentPublicId: row.publicId,
+        topicPublicId: row.topicPublicId,
+        status: "Withdrawn",
+      },
+      deps.redis
+    );
     return views[0]!;
   } catch (err) {
     rethrowMappedError(err);
@@ -1007,7 +1091,7 @@ export async function closePendingIntentsByTopic(
     }
   }
 
-  return deps.db.transaction(async (tx) => {
+  const result = await deps.db.transaction(async (tx) => {
     const pendings = await tx
       .select()
       .from(tradeIntents)
@@ -1015,6 +1099,12 @@ export async function closePendingIntentsByTopic(
       .for("update");
 
     let closedCount = 0;
+    const closedList: Array<{
+      publicId: string;
+      topicPublicId: string;
+      requesterParty: TradePartyRef;
+      posterParty: TradePartyRef;
+    }> = [];
     for (const intent of pendings) {
       const updated = await tx
         .update(tradeIntents)
@@ -1029,6 +1119,18 @@ export async function closePendingIntentsByTopic(
 
       if (updated.length === 0) continue;
       closedCount += 1;
+      closedList.push({
+        publicId: intent.publicId,
+        topicPublicId: intent.topicPublicId,
+        requesterParty: {
+          partyType: intent.requesterPartyType as "member" | "merchant",
+          partyId: intent.requesterPartyId,
+        },
+        posterParty: {
+          partyType: intent.posterPartyType as "member" | "merchant",
+          partyId: intent.posterPartyId,
+        },
+      });
 
       await tx.insert(tradeIntentEvents).values({
         intentId: intent.id,
@@ -1064,8 +1166,23 @@ export async function closePendingIntentsByTopic(
       });
     }
 
-    return { closedCount };
+    return { closedCount, closedList };
   });
+
+  for (const item of result.closedList) {
+    await publishTradeRealtimeEvent(
+      [item.requesterParty, item.posterParty],
+      "trade.intent_updated",
+      {
+        action: "closed_by_topic",
+        intentPublicId: item.publicId,
+        topicPublicId: item.topicPublicId,
+        status: "ClosedByTopic",
+      }
+    );
+  }
+
+  return { closedCount: result.closedCount };
 }
 
 /**
@@ -1170,6 +1287,25 @@ export async function expirePendingTradeIntents(
 
     if (expiredIntent) {
       expiredCount += 1;
+      await publishTradeRealtimeEvent(
+        [
+          {
+            partyType: expiredIntent.requesterPartyType as "member" | "merchant",
+            partyId: expiredIntent.requesterPartyId,
+          },
+          {
+            partyType: expiredIntent.posterPartyType as "member" | "merchant",
+            partyId: expiredIntent.posterPartyId,
+          },
+        ],
+        "trade.intent_updated",
+        {
+          action: "expired",
+          intentPublicId: expiredIntent.publicId,
+          topicPublicId: expiredIntent.topicPublicId,
+          status: "Expired",
+        }
+      );
     }
   }
 

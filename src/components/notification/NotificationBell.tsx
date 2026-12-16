@@ -1,19 +1,36 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Bell } from "lucide-react";
+import {
+  useRealtimeStream,
+  type IncomingStreamEvent,
+} from "@/components/realtime/useRealtimeStream";
 import { buttonVariants } from "@/components/ui";
 import { cn } from "@/design-system";
-import type { NotificationStreamSignal } from "@/modules/notification";
+
+const BELL_EVENT_KINDS = ["notification"] as const;
 
 export function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0);
+  const [sessionRevoked, setSessionRevoked] = useState(false);
+
+  const syncUnread = useCallback(() => {
+    void fetch("/api/v1/notifications?limit=1", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = (await res.json()) as { unreadCount?: number };
+        if (typeof json.unreadCount === "number") {
+          setUnreadCount(json.unreadCount);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     let active = true;
-
-    void fetch("/api/v1/notifications?limit=1")
+    void fetch("/api/v1/notifications?limit=1", { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok || !active) return;
         const json = (await res.json()) as { unreadCount?: number };
@@ -22,28 +39,31 @@ export function NotificationBell() {
         }
       })
       .catch(() => undefined);
-
-    const es = new EventSource("/api/v1/notifications/stream");
-    const onNotification = (evt: MessageEvent) => {
-      try {
-        const signal = JSON.parse(String(evt.data)) as NotificationStreamSignal;
-        if (typeof signal.unreadCount === "number") {
-          setUnreadCount(signal.unreadCount);
-        } else {
-          setUnreadCount((prev) => prev + 1);
-        }
-      } catch {
-        // ignore
-      }
-    };
-    es.addEventListener("notification", onNotification as EventListener);
-
     return () => {
       active = false;
-      es.removeEventListener("notification", onNotification as EventListener);
-      es.close();
     };
   }, []);
+
+  const handleEvent = useCallback((signal: IncomingStreamEvent) => {
+    if (signal.kind !== "notification") return;
+    const count = "unreadCount" in signal ? signal.unreadCount : undefined;
+    if (typeof count === "number") {
+      setUnreadCount(count);
+    } else {
+      setUnreadCount((prev) => prev + 1);
+    }
+  }, []);
+
+  useRealtimeStream({
+    url: sessionRevoked ? null : "/api/v1/notifications/stream",
+    eventKinds: BELL_EVENT_KINDS,
+    onEvent: handleEvent,
+    onFallbackPoll: syncUnread,
+    onSessionRevoked: () => {
+      setSessionRevoked(true);
+      setUnreadCount(0);
+    },
+  });
 
   return (
     <Link

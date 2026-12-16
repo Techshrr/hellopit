@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
-import { TopicListRows, TopicSortBar } from "@/components/discussion/TopicListRows";
+import { TopicListLiveClient } from "@/components/discussion/TopicListLiveClient";
+import { TopicSortBar } from "@/components/discussion/TopicListRows";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { Badge, buttonVariants, Card } from "@/components/ui";
 import { cn } from "@/design-system";
-import { listTopics, type TopicSortMode } from "@/modules/discussion";
+import { listPinnedTopics, listTopics, type TopicSortMode } from "@/modules/discussion";
 import { listIgnoredTopicIds } from "@/modules/engagement";
 import { getTabBySlug, listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
+import { formatSeoPageTitle, safeGetPublicSiteSettings } from "@/shared/branding";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 import { getEnv } from "@/shared/env";
@@ -31,7 +33,10 @@ function normalizeSort(raw?: string | string[]): TopicSortMode {
 }
 
 export async function generateMetadata({ searchParams }: HomePageProps): Promise<Metadata> {
-  const params = await searchParams;
+  const [params, settings] = await Promise.all([
+    searchParams,
+    safeGetPublicSiteSettings(),
+  ]);
   const tabSlug = normalizeParam(params.tab);
   const env = getEnv();
   const canonicalUrl = tabSlug
@@ -40,17 +45,18 @@ export async function generateMetadata({ searchParams }: HomePageProps): Promise
 
   if (!tabSlug) {
     return {
-      title: `${zhCN.site.name} — ${zhCN.site.tagline}`,
-      description: zhCN.site.tagline,
+      title: `${settings.siteName} — ${settings.tagline}`,
+      description: settings.seoDescription || settings.description || settings.tagline,
+      ...(settings.seoKeywords ? { keywords: settings.seoKeywords } : {}),
       alternates: { canonical: canonicalUrl },
     };
   }
 
   const activeTab = await getTabBySlug(getDb(), tabSlug);
   const title = activeTab
-    ? `${activeTab.name} — ${zhCN.site.name}`
-    : `${zhCN.site.name} — ${zhCN.site.tagline}`;
-  const description = activeTab?.description || zhCN.site.tagline;
+    ? formatSeoPageTitle(activeTab.name, settings)
+    : `${settings.siteName} — ${settings.tagline}`;
+  const description = activeTab?.description || settings.seoDescription || settings.tagline;
 
   return {
     title,
@@ -77,9 +83,10 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       : undefined;
 
   const effectiveTabSlug = activeTab?.slug;
-  const [nodes, topicFeed] = await Promise.all([
+  const [nodes, pinnedTopics, topicFeed] = await Promise.all([
     listActiveNodes(db, { tabSlug: effectiveTabSlug }),
-    listTopics(db, { sort, tabSlug: effectiveTabSlug, excludeTopicIds }),
+    listPinnedTopics(db, { tabSlug: effectiveTabSlug, excludeTopicIds }),
+    listTopics(db, { sort, tabSlug: effectiveTabSlug, excludeTopicIds, excludePinned: true }),
   ]);
 
   const baseHref = effectiveTabSlug
@@ -137,7 +144,13 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           </div>
         </div>
 
-        <TopicListRows items={topicFeed.items} />
+        <TopicListLiveClient
+          key={`${effectiveTabSlug ?? "all"}:${sort}`}
+          initialPinnedTopics={pinnedTopics}
+          initialTopics={topicFeed.items}
+          tabSlug={effectiveTabSlug}
+          sort={sort}
+        />
       </Card>
     </SiteShell>
   );

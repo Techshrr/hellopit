@@ -7,6 +7,7 @@ import { checkDatabaseHealth, type Database } from "@/shared/db";
 import { getEnv } from "@/shared/env";
 import { createLogger } from "@/shared/logger";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import { privateAdminChannel, publishRealtimeEvent } from "@/shared/realtime";
 import { checkRedisHealth } from "@/shared/redis";
 import { getAppVersion } from "@/shared/version";
 import { UpdaterError } from "./errors";
@@ -757,7 +758,14 @@ export async function requestSystemUpdate(
       }
     });
 
-    return toRunView(created);
+    const view = toRunView(created);
+    await publishRealtimeEvent(privateAdminChannel(), "admin.update_run_changed", "admin", {
+      runPublicId: view.publicId,
+      status: view.status,
+      targetVersion: view.toVersion,
+    });
+
+    return view;
   } catch (err) {
     if (err instanceof UpdaterError) throw err;
     const pgErr = err as { code?: string; cause?: { code?: string; constraint?: string }; constraint?: string };
@@ -831,7 +839,7 @@ export async function transitionUpdateRunState(
   }
 ): Promise<SystemUpdateRunRow> {
   const now = (patch.clock ?? systemClock).now();
-  return db.transaction(async (tx) => {
+  const row = await db.transaction(async (tx) => {
     const existing = await tx
       .select()
       .from(systemUpdateRuns)
@@ -839,12 +847,12 @@ export async function transitionUpdateRunState(
       .for("update")
       .limit(1);
 
-    const row = existing[0];
-    if (!row) {
+    const found = existing[0];
+    if (!found) {
       throw new UpdaterError("UPDATE_RUN_NOT_FOUND", 404, `未找到更新任务：${runPublicId}`);
     }
 
-    const currentLogs = Array.isArray(row.stepLogsJson) ? row.stepLogsJson : [];
+    const currentLogs = Array.isArray(found.stepLogsJson) ? found.stepLogsJson : [];
     const nextLogs = patch.appendLog
       ? [
           ...currentLogs,
@@ -873,9 +881,17 @@ export async function transitionUpdateRunState(
         stepLogsJson: nextLogs,
         updatedAt: now,
       })
-      .where(eq(systemUpdateRuns.id, row.id))
+      .where(eq(systemUpdateRuns.id, found.id))
       .returning();
 
     return updated[0]!;
   });
+
+  await publishRealtimeEvent(privateAdminChannel(), "admin.update_run_changed", "admin", {
+    runPublicId: row.publicId,
+    status: row.status,
+    targetVersion: row.toVersion,
+  });
+
+  return row;
 }

@@ -23,6 +23,11 @@ import {
   type EmailDispatchPort,
 } from "@/shared/ports/email-dispatch";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import {
+  privateMerchantChannel,
+  privateUserChannel,
+  publishRealtimeEvent,
+} from "@/shared/realtime";
 import { getRedis } from "@/shared/redis";
 import { generateOpaqueToken, hashSecretToken } from "@/shared/security";
 import { MerchantError } from "./errors";
@@ -591,7 +596,19 @@ export async function updateMerchantPublicProfile(
     .where(eq(merchants.id, merchant.id))
     .returning();
 
-  return toSummaryView(updated[0]!, membership.role as BusinessMerchantRole);
+  const view = toSummaryView(updated[0]!, membership.role as BusinessMerchantRole);
+  await publishRealtimeEvent(
+    [privateMerchantChannel(merchant.id), privateUserChannel(input.actorAccountId)],
+    "merchant.updated",
+    "merchant",
+    {
+      merchantPublicId: merchant.publicId,
+      action: "profile_updated",
+    },
+    deps.redis
+  );
+
+  return view;
 }
 
 export async function listMerchantMembers(
@@ -836,6 +853,18 @@ export async function acceptMerchantMemberInvite(
     return { role: inv.role as BusinessMerchantRole };
   });
 
+  await publishRealtimeEvent(
+    [privateMerchantChannel(merchant.id), privateUserChannel(input.actorAccountId)],
+    "merchant.updated",
+    "merchant",
+    {
+      merchantPublicId: merchant.publicId,
+      action: "member_joined",
+      role: accepted.role,
+    },
+    deps.redis
+  );
+
   return {
     merchantPublicId: merchant.publicId,
     role: accepted.role,
@@ -941,6 +970,19 @@ export async function updateMerchantMemberRole(
     }
   }
 
+  await publishRealtimeEvent(
+    [privateMerchantChannel(merchant.id), privateUserChannel(targetAccountId)],
+    "merchant.updated",
+    "merchant",
+    {
+      merchantPublicId: merchant.publicId,
+      action: "member_role_changed",
+      accountPublicId: input.targetAccountPublicId,
+      role: input.nextRole,
+    },
+    deps.redis
+  );
+
   return {
     accountPublicId: input.targetAccountPublicId,
     role: input.nextRole,
@@ -1044,6 +1086,18 @@ export async function revokeMerchantMember(
       });
     }
   }
+
+  await publishRealtimeEvent(
+    [privateMerchantChannel(merchant.id), privateUserChannel(targetAccountId)],
+    "merchant.updated",
+    "merchant",
+    {
+      merchantPublicId: merchant.publicId,
+      action: "member_revoked",
+      accountPublicId: input.targetAccountPublicId,
+    },
+    deps.redis
+  );
 
   return {
     accountPublicId: input.targetAccountPublicId,
@@ -1323,6 +1377,22 @@ export async function acceptOwnershipTransfer(
       clock,
     });
   }
+
+  await publishRealtimeEvent(
+    [
+      privateMerchantChannel(merchant.id),
+      privateUserChannel(txResult.fromOwnerAccountId),
+      privateUserChannel(txResult.toMemberAccountId),
+    ],
+    "merchant.updated",
+    "merchant",
+    {
+      merchantPublicId: merchant.publicId,
+      action: "ownership_transferred",
+      newOwnerAccountId: txResult.toMemberAccountId,
+    },
+    deps.redis
+  );
 
   return {
     merchantPublicId: merchant.publicId,

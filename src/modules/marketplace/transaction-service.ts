@@ -19,6 +19,7 @@ import { enqueueOutboxEvent, type DbOrTx } from "@/shared/outbox";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { MarketplaceError } from "./errors";
 import type { TradeTransactionStatus } from "./intent-service";
+import { publishTradeRealtimeEvent } from "./realtime-helper";
 import {
   tradeCompletionClaims,
   tradeContactDisclosures,
@@ -812,7 +813,18 @@ export async function claimTransactionCompletion(
       }
     });
 
-    return getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    const detail = await getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    await publishTradeRealtimeEvent(
+      [detail.buyer, detail.seller],
+      "trade.transaction_updated",
+      {
+        action: "completion_claimed",
+        transactionPublicId: detail.publicId,
+        status: detail.status,
+      },
+      deps.redis
+    );
+    return detail;
   } catch (err) {
     rethrowTxError(err);
   }
@@ -1007,7 +1019,18 @@ export async function confirmTransactionCompletion(
       });
     });
 
-    return getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    const detail = await getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    await publishTradeRealtimeEvent(
+      [detail.buyer, detail.seller],
+      "trade.transaction_updated",
+      {
+        action: "completion_confirmed",
+        transactionPublicId: detail.publicId,
+        status: detail.status,
+      },
+      deps.redis
+    );
+    return detail;
   } catch (err) {
     rethrowTxError(err);
   }
@@ -1160,7 +1183,18 @@ export async function withdrawCompletionClaim(
       });
     });
 
-    return getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    const detail = await getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    await publishTradeRealtimeEvent(
+      [detail.buyer, detail.seller],
+      "trade.transaction_updated",
+      {
+        action: "completion_withdrawn",
+        transactionPublicId: detail.publicId,
+        status: detail.status,
+      },
+      deps.redis
+    );
+    return detail;
   } catch (err) {
     rethrowTxError(err);
   }
@@ -1318,7 +1352,18 @@ export async function rejectCompletionClaim(
       });
     });
 
-    return getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    const detail = await getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    await publishTradeRealtimeEvent(
+      [detail.buyer, detail.seller],
+      "trade.transaction_updated",
+      {
+        action: "completion_rejected",
+        transactionPublicId: detail.publicId,
+        status: detail.status,
+      },
+      deps.redis
+    );
+    return detail;
   } catch (err) {
     rethrowTxError(err);
   }
@@ -1432,7 +1477,18 @@ export async function cancelTradeTransaction(
       });
     });
 
-    return getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    const detail = await getTradeTransactionDetail(deps.db, input.transactionPublicId, input.actorAccountId);
+    await publishTradeRealtimeEvent(
+      [detail.buyer, detail.seller],
+      "trade.transaction_updated",
+      {
+        action: "cancelled",
+        transactionPublicId: detail.publicId,
+        status: detail.status,
+      },
+      deps.redis
+    );
+    return detail;
   } catch (err) {
     rethrowTxError(err);
   }
@@ -1564,11 +1620,24 @@ export async function timeoutCompletionClaims(
         }),
       });
 
-      return true;
+      return {
+        publicId: row.publicId,
+        buyerParty,
+        sellerParty,
+      };
     });
 
     if (processed) {
       timedOutCount += 1;
+      await publishTradeRealtimeEvent(
+        [processed.buyerParty, processed.sellerParty],
+        "trade.transaction_updated",
+        {
+          action: "completion_timed_out",
+          transactionPublicId: processed.publicId,
+          status: "InProgress",
+        }
+      );
     }
   }
 

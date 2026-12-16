@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { Alert, Button, FormField, Input } from "@/components/ui";
+import { Alert, Button, FormField, Input, PasswordInput } from "@/components/ui";
 import { zhCN } from "@/shared/copy/zh-CN";
 
 export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
@@ -100,10 +100,9 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
       {isConfirmMode ? (
         <form onSubmit={handleConfirm} className="space-y-4">
           <FormField label={zhCN.auth.newPasswordLabel} htmlFor="reset-new-password" required>
-            <Input
+            <PasswordInput
               id="reset-new-password"
               name="newPassword"
-              type="password"
               size="lg"
               required
               minLength={8}
@@ -116,10 +115,9 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
           </FormField>
 
           <FormField label="确认新密码" htmlFor="reset-confirm-password" required>
-            <Input
+            <PasswordInput
               id="reset-confirm-password"
               name="confirmPassword"
-              type="password"
               size="lg"
               required
               minLength={8}

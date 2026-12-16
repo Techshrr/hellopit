@@ -19,7 +19,7 @@ export function AppendTimeline({ appends }: { appends: PublicAppendItem[] }) {
         >
           <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--hp-text-muted)]">
             <span className="font-semibold text-[var(--hp-text-secondary)]">
-              {`附言 #${item.seq}`}
+              {`补充内容 #${item.seq}`}
             </span>
             <time dateTime={item.createdAt} className="tabular-nums">
               {formatDateTimeCn(item.createdAt)}
@@ -76,7 +76,7 @@ export function TopicAuthorControls({
         return;
       }
       setMode("idle");
-      toast.success("已保存主题修改");
+      toast.success("已保存帖子修改");
       router.refresh();
     } finally {
       setBusy(false);
@@ -100,7 +100,7 @@ export function TopicAuthorControls({
         return;
       }
       setWithdrawOpen(false);
-      toast.success("主题已撤回并保留历史占位");
+      toast.success("帖子已撤回并保留历史占位");
       router.refresh();
     } finally {
       setBusy(false);
@@ -154,7 +154,7 @@ export function TopicAuthorControls({
           size="sm"
           onClick={() => setMode(mode === "append" ? "idle" : "append")}
         >
-          补充说明
+          补充内容
         </Button>
         <Button
           type="button"
@@ -163,7 +163,7 @@ export function TopicAuthorControls({
           disabled={busy}
           onClick={() => setWithdrawOpen(true)}
         >
-          撤回主题
+          撤回帖子
         </Button>
       </div>
 
@@ -197,11 +197,11 @@ export function TopicAuthorControls({
             maxLength={2000}
             value={appendMarkdown}
             onChange={(e) => setAppendMarkdown(e.target.value)}
-            placeholder="发布不可修改的补充说明（最多 2,000 字符，不改变主题原有排序）"
+            placeholder="发布不可修改的补充内容（最多 2,000 字符，不改变帖子原有排序）"
             className="font-mono text-xs"
           />
           <Button type="submit" size="sm" loading={busy}>
-            发布补充说明
+            发布补充内容
           </Button>
         </form>
       ) : null}
@@ -209,7 +209,7 @@ export function TopicAuthorControls({
       <ConfirmDialog
         open={withdrawOpen}
         onOpenChange={setWithdrawOpen}
-        title="确认撤回主题"
+        title="确认撤回帖子"
         description="仅在可配置编辑窗口内且尚无回复时允许撤回；撤回后保留必要的历史占位记录且不可恢复。"
         confirmText="确认撤回"
         destructive

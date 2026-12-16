@@ -2,6 +2,7 @@ import type Redis from "ioredis";
 import {
   closeActiveMerchantTradeTopics,
   expireInactiveTradeTopics,
+  expireStalePinnedTopics,
   listOwnDiscussionForPrivacyExport,
   recalculateActiveTopicHotScores,
   TRADE_TOPIC_DISPUTED_EVENT,
@@ -69,6 +70,7 @@ export const MEDIA_CLEANUP_JOB_NAME = "media.cleanup_orphans" as const;
 export const TRUST_LEVEL_EVAL_JOB_NAME = "engagement.evaluate_trust_levels" as const;
 export const HOT_SCORE_RECALC_JOB_NAME = "discussion.recalculate_hot_scores" as const;
 export const TRADE_AUTO_EXPIRE_JOB_NAME = "discussion.expire_trade_topics" as const;
+export const PIN_EXPIRY_SCAN_JOB_NAME = "discussion.expire_pinned_topics" as const;
 export { UPDATE_CHECK_JOB_NAME };
 export const NOTIFICATION_REPLY_CREATED_EVENT = "notification.reply_created" as const;
 export const NOTIFICATION_UPVOTE_RECEIVED_EVENT = "notification.upvote_received" as const;
@@ -113,6 +115,12 @@ export async function executeWorkerJobPayload(
 
   if (effectiveName === TRADE_AUTO_EXPIRE_JOB_NAME) {
     return expireInactiveTradeTopics(db, {
+      now: overrides.clock?.now(),
+    });
+  }
+
+  if (effectiveName === PIN_EXPIRY_SCAN_JOB_NAME) {
+    return expireStalePinnedTopics(db, {
       now: overrides.clock?.now(),
     });
   }

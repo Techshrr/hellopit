@@ -170,6 +170,9 @@ const SAMPLE_TOPIC: TopicListItem = {
   upvoteCount: 41,
   isLocked: false,
   isPinned: true,
+  pinScope: "global",
+  pinPriority: 10,
+  pinExpiresAt: null,
   isSunk: false,
   lastActiveAt: "2026-12-16T08:30:00.000Z",
   createdAt: "2026-12-16T02:15:00.000Z",
@@ -650,7 +653,7 @@ export function ShowcaseClient() {
                 options={[
                   { value: "share", label: "经验分享 (share)", description: "通用技术经验与实践总结" },
                   { value: "vps", label: "主机与网络 (vps)", description: "服务器评测与运维配置" },
-                  { value: "trade", label: "轻量交易 (trade)", description: "需满足 TL3+ 或认证商家门槛" },
+                  { value: "trade", label: "轻量交易 (trade)", description: "需满足信任等级 3 级及以上或认证商家门槛" },
                 ]}
               />
             </FormField>
@@ -714,7 +717,7 @@ export function ShowcaseClient() {
                 items={[
                   { key: "all", label: "全部", href: "#ds-navigation", active: true },
                   { key: "tech", label: "技术讨论", href: "#ds-navigation" },
-                  { key: "market", label: "交易市场", href: "#ds-navigation", badge: <Badge variant="trade">TL3+</Badge> },
+                  { key: "market", label: "交易市场", href: "#ds-navigation", badge: <Badge variant="trade">3 级+</Badge> },
                 ]}
               />
               <MobileNavigation
@@ -930,12 +933,12 @@ export function ShowcaseClient() {
               <TableBody>
                 <TableRow>
                   <TableCell className="font-mono">discussion</TableCell>
-                  <TableCell>主题、线性楼层、附言与安全渲染</TableCell>
+                  <TableCell>帖子、回复楼层、补充内容与安全渲染</TableCell>
                   <TableCell><Badge variant="success">稳定</Badge></TableCell>
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-mono">marketplace</TableCell>
-                  <TableCell>Trade Intent 与五态交易记录</TableCell>
+                  <TableCell>交易意向与五态交易记录</TableCell>
                   <TableCell><Badge variant="trade">活跃</Badge></TableCell>
                 </TableRow>
               </TableBody>
@@ -1151,7 +1154,7 @@ export function ShowcaseClient() {
               <EmptyState
                 compact
                 title="暂无筛选结果"
-                description="可尝试调整节点或时间范围条件。"
+                description="可尝试调整版块或时间范围条件。"
                 action={<Button size="xs" variant="outline"><FolderKanban className="h-3 w-3" /> 查看全部</Button>}
               />
               <ErrorState

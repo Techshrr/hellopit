@@ -12,7 +12,7 @@ import { getDb } from "@/shared/db";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: `通知中心 — ${zhCN.site.name}`,
+  title: `消息中心 — ${zhCN.site.name}`,
 };
 
 export default async function NotificationsPage() {
@@ -35,9 +35,9 @@ export default async function NotificationsPage() {
     <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
       <Card>
         <CardHeader>
-          <CardTitle as="h1" className="text-base">通知中心</CardTitle>
+          <CardTitle as="h1" className="text-base">消息中心</CardTitle>
           <CardDescription>
-            支持 @提及、主题与关注新回复及同对象赞同聚合，断开重连后自动补齐遗漏。
+            支持 @提及、帖子与关注新回复及同对象点赞聚合，断开重连后自动补齐遗漏。
           </CardDescription>
         </CardHeader>
         <CardContent>

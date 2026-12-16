@@ -6,7 +6,7 @@ import {
   getAccountPreferences,
 } from "@/modules/identity";
 import type { MailAdapter } from "@/shared/adapters";
-import { getPublicSiteBranding } from "@/shared/branding";
+import { getPublicSiteBranding, getPublicSiteSettings } from "@/shared/branding";
 import { systemClock, type Clock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { createLogger } from "@/shared/logger";
@@ -218,7 +218,10 @@ export function createNotificationEmailDispatchPort(
       });
 
       const appBaseUrl = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
-      const branding = await getPublicSiteBranding(deps.db, deps.redis).catch(() => null);
+      const [branding, siteSettings] = await Promise.all([
+        getPublicSiteBranding(deps.db, deps.redis).catch(() => null),
+        getPublicSiteSettings(deps.db, deps.redis).catch(() => null),
+      ]);
       const emailLogoPath = branding?.assets.email_logo?.url ?? null;
 
       const rendered = renderEmailTemplate({
@@ -227,6 +230,8 @@ export function createNotificationEmailDispatchPort(
         timeZone: fmtCtx.timeZone,
         appUrl: deps.appUrl,
         brandLogoUrl: emailLogoPath ? `${appBaseUrl}${emailLogoPath}` : null,
+        siteName: siteSettings?.siteName,
+        siteTagline: siteSettings?.tagline,
         variables: input.variables,
       });
 
@@ -454,7 +459,10 @@ export async function deliverOutboxEmailJob(
     unsubscribeUrl = `${appUrl}/email/unsubscribe?token=${encodeURIComponent(issued.rawToken)}`;
   }
 
-  const branding = await getPublicSiteBranding(deps.db, deps.redis).catch(() => null);
+  const [branding, siteSettings] = await Promise.all([
+    getPublicSiteBranding(deps.db, deps.redis).catch(() => null),
+    getPublicSiteSettings(deps.db, deps.redis).catch(() => null),
+  ]);
   const emailLogoPath = branding?.assets.email_logo?.url ?? null;
 
   const rendered = renderEmailTemplate({
@@ -464,6 +472,8 @@ export async function deliverOutboxEmailJob(
     appUrl,
     unsubscribeUrl,
     brandLogoUrl: emailLogoPath ? `${appUrl}${emailLogoPath}` : null,
+    siteName: siteSettings?.siteName,
+    siteTagline: siteSettings?.tagline,
     variables: payload.variables,
   });
 

@@ -12,7 +12,7 @@ import { getDb } from "@/shared/db";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: `发布新主题 — ${zhCN.site.name}`,
+  title: `发布帖子 — ${zhCN.site.name}`,
 };
 
 export default async function NewTopicPage({
@@ -43,8 +43,8 @@ export default async function NewTopicPage({
     <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
       <Card>
         <CardHeader>
-          <CardTitle as="h1" className="text-base">发布新主题</CardTitle>
-          <CardDescription>请在对应节点下发起结构化技术讨论或交易信息发布。</CardDescription>
+          <CardTitle as="h1" className="text-base">发布帖子</CardTitle>
+          <CardDescription>请在对应版块下发起结构化技术讨论或发布交易信息。</CardDescription>
         </CardHeader>
         <CardContent>
           <TopicComposer

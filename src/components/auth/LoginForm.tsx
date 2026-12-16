@@ -10,6 +10,7 @@ import {
   FormField,
   GitHubBrandIcon,
   Input,
+  PasswordInput,
   Separator,
 } from "@/components/ui";
 import { cn } from "@/design-system";
@@ -57,10 +58,10 @@ export function LoginForm({ systemInitialized = true }: LoginFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-5">
       {!systemInitialized ? (
         <Alert variant="warning" className="text-xs">
-          系统尚未初始化，请先前往
+          尚未完成系统初始化，请先前往
           <Link href="/setup" className="ml-1 font-semibold underline">
             首次安装引导页面
           </Link>
@@ -88,22 +89,21 @@ export function LoginForm({ systemInitialized = true }: LoginFormProps) {
         />
       </FormField>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <div className="flex items-center justify-between">
           <label
             htmlFor="login-password"
-            className="block text-xs font-medium text-[var(--hp-text-primary)]"
+            className="block text-sm font-medium leading-snug text-[var(--hp-text-primary)]"
           >
             登录密码 <span className="text-[var(--hp-error-fg)]" aria-hidden="true">*</span>
           </label>
-          <Link href="/reset-password" className="text-xs text-[var(--hp-accent)] hover:underline">
+          <Link href="/reset-password" className="text-xs font-medium text-[var(--hp-accent)] hover:underline">
             {zhCN.auth.forgotPasswordLink}
           </Link>
         </div>
-        <Input
+        <PasswordInput
           id="login-password"
           name="password"
-          type="password"
           size="lg"
           required
           autoComplete="current-password"

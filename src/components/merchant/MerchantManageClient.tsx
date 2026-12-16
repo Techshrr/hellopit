@@ -1,7 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
+import {
+  useRealtimeStream,
+  type IncomingStreamEvent,
+} from "@/components/realtime/useRealtimeStream";
 import { MerchantMemberRoleBadge } from "@/components/business";
 import {
   Alert,
@@ -57,13 +61,45 @@ export function MerchantManageClient({
   const isOwner = merchant.viewerRole === "owner";
   const canEditProfile = isOwner || merchant.viewerRole === "editor";
 
-  async function refreshMembers() {
-    const res = await fetch(`/api/v1/merchants/${encodeURIComponent(merchant.publicId)}/members`);
+  const refreshMembers = useCallback(async () => {
+    const res = await fetch(`/api/v1/merchants/${encodeURIComponent(merchant.publicId)}/members`, {
+      cache: "no-store",
+    });
     if (res.ok) {
       const data = (await res.json()) as { members: MerchantMemberView[] };
       setMembers(data.members);
     }
-  }
+  }, [merchant.publicId]);
+
+  const handleMerchantRealtime = useCallback(
+    (evt: IncomingStreamEvent) => {
+      if (evt.kind !== "merchant.updated" || !("payload" in evt)) return;
+      const payload = evt.payload as Record<string, unknown>;
+      if (
+        payload.merchantPublicId &&
+        payload.merchantPublicId !== merchant.publicId
+      ) {
+        return;
+      }
+      void refreshMembers();
+      if (
+        payload.action === "application_reviewed" ||
+        payload.action === "operating_status_changed" ||
+        payload.action === "ownership_transferred" ||
+        payload.action === "withdrawn"
+      ) {
+        router.refresh();
+      }
+    },
+    [merchant.publicId, refreshMembers, router]
+  );
+
+  useRealtimeStream({
+    url: "/api/v1/notifications/stream",
+    eventKinds: ["merchant.updated"],
+    onEvent: handleMerchantRealtime,
+    onFallbackPoll: refreshMembers,
+  });
 
   async function executeWithdraw() {
     setBusy(true);
@@ -132,7 +168,7 @@ export function MerchantManageClient({
       {canEditProfile ? (
         <Card>
           <CardHeader>
-            <CardTitle>公开展示资料（所有者 / 资料编辑）</CardTitle>
+            <CardTitle>公开展示资料（所有者 / 资料编辑员）</CardTitle>
           </CardHeader>
           <CardContent>
             <form
@@ -303,7 +339,7 @@ export function MerchantManageClient({
       {merchant.merchantType === "business" ? (
         <Card>
           <CardHeader>
-            <CardTitle>企业团队成员与最小权限（所有者 / 交易管理员 / 资料编辑）</CardTitle>
+            <CardTitle>企业团队成员与最小权限（所有者 / 交易管理员 / 资料编辑员）</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {isOwner ? (
@@ -358,7 +394,7 @@ export function MerchantManageClient({
                   onChange={(e) => setInviteRole(e.target.value as "trade_manager" | "editor")}
                 >
                   <option value="trade_manager">交易管理员（管理交易与意向）</option>
-                  <option value="editor">资料编辑（仅公开资料，零交易权）</option>
+                  <option value="editor">资料编辑员（仅公开资料，零交易权）</option>
                 </NativeSelect>
                 <Button type="submit" size="sm" loading={busy}>
                   邀请成员
@@ -482,7 +518,7 @@ export function MerchantManageClient({
                     <Input
                       type="text"
                       size="sm"
-                      placeholder="目标成员公开编号"
+                      placeholder="目标成员编号"
                       value={transferTargetId}
                       onChange={(e) => setTransferTargetId(e.target.value)}
                       className="font-mono"
@@ -558,7 +594,7 @@ export function MerchantManageClient({
         open={withdrawConfirmOpen}
         onOpenChange={setWithdrawConfirmOpen}
         title="确认主动退出商家认证"
-        description="退出后将立即禁止使用商家通道发布新交易，并自动关闭进行中的公开交易主题（存量正式交易记录不受影响）。"
+        description="退出后将立即禁止使用商家通道发布新交易，并自动关闭进行中的公开交易帖（存量正式交易记录不受影响）。"
         confirmText="确认退出"
         destructive
         loading={busy}

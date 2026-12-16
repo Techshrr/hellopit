@@ -1,7 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import {
+  useRealtimeStream,
+  type IncomingStreamEvent,
+} from "@/components/realtime/useRealtimeStream";
 import { StatisticsPanel, StatusIndicator } from "@/components/business";
 import {
   Alert,
@@ -86,13 +90,28 @@ export function AdminUpdatesClient({
     setError(null);
   }
 
-  async function refreshOverview() {
+  const refreshOverview = useCallback(async () => {
     const res = await fetch("/api/v1/admin/updates", { cache: "no-store" });
     if (res.ok) {
       const json = (await res.json()) as { overview?: UpdateOverview };
       if (json.overview) setOverview(json.overview);
     }
-  }
+  }, []);
+
+  const handleUpdateRealtime = useCallback(
+    (evt: IncomingStreamEvent) => {
+      if (evt.kind !== "admin.update_run_changed") return;
+      void refreshOverview();
+    },
+    [refreshOverview]
+  );
+
+  useRealtimeStream({
+    url: "/api/v1/notifications/stream?includeAdmin=1",
+    eventKinds: ["admin.update_run_changed"],
+    onEvent: handleUpdateRealtime,
+    onFallbackPoll: refreshOverview,
+  });
 
   async function executeApplyUpdate() {
     if (!overview.latestManifest) return;
@@ -232,7 +251,7 @@ export function AdminUpdatesClient({
             label: "更新通道 / 自动检测",
             value: (
               <span className="text-sm font-medium">
-                {overview.settings.channel} ·{" "}
+                {formatUpdateChannel(overview.settings.channel)} ·{" "}
                 {overview.settings.autoCheckEnabled
                   ? `每 ${overview.settings.checkIntervalHours} 小时自动检测`
                   : "已关闭自动检测"}
@@ -240,7 +259,13 @@ export function AdminUpdatesClient({
             ),
             hint: `上次检测：${
               overview.settings.lastCheckedAt
-                ? `${formatDateTimeCn(overview.settings.lastCheckedAt)} UTC（${overview.settings.lastCheckStatus}）`
+                ? `${formatDateTimeCn(overview.settings.lastCheckedAt)} UTC（${
+                    overview.settings.lastCheckStatus === "ok"
+                      ? "成功"
+                      : overview.settings.lastCheckStatus === "error"
+                        ? "失败"
+                        : overview.settings.lastCheckStatus
+                  }）`
                 : "从未检测"
             }`,
           },

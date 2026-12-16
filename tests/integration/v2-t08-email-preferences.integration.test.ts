@@ -355,6 +355,6 @@ describe("V2-T08 邮件偏好中心、Worker Pre-Send 三重拦截与 V1 社区�
       .slice(beforeUpvoteCount)
       .filter((m) => m.to === watcher.email);
     expect(upvoteMails).toHaveLength(1);
-    expect(upvoteMails[0]?.subject).toContain("赞同");
+    expect(upvoteMails[0]?.subject).toContain("点赞");
   });
 });

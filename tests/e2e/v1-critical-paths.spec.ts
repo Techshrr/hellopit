@@ -297,7 +297,7 @@ test.describe("T22 HelloPit V1 关键路径真实浏览器 Playwright E2E 验收
 
     await expect(page.locator("#topic-body")).toHaveValue(/!\[图片\]\(https:\/\/cdn\.hellopit\.invalid\//);
     await page.fill("#topic-title", "[E2E] 浏览器真实上传图片发布话题");
-    await page.getByRole("button", { name: "发布主题" }).click();
+    await page.getByRole("button", { name: "发布帖子" }).click();
     await expect(page).toHaveURL(/\/t\/[a-z0-9]{12}/);
     await expect(page.getByRole("heading", { name: "[E2E] 浏览器真实上传图片发布话题" })).toBeVisible();
 
@@ -412,7 +412,7 @@ test.describe("T22 HelloPit V1 关键路径真实浏览器 Playwright E2E 验收
       await expect(buyerPage).toHaveURL(`${server.baseUrl}/`);
 
       await buyerPage.goto(`${server.baseUrl}/t/${encodeURIComponent(tradeTopicId)}`);
-      await buyerPage.getByRole("button", { name: "忽略此主题" }).click();
+      await buyerPage.getByRole("button", { name: "忽略帖子" }).click();
       await expect(buyerPage.getByRole("button", { name: "取消忽略" })).toBeVisible();
 
       await buyerPage.goto(`${server.baseUrl}/`);
@@ -420,7 +420,7 @@ test.describe("T22 HelloPit V1 关键路径真实浏览器 Playwright E2E 验收
 
       await buyerPage.goto(`${server.baseUrl}/t/${encodeURIComponent(tradeTopicId)}`);
       await buyerPage.getByRole("button", { name: "取消忽略" }).click();
-      await expect(buyerPage.getByRole("button", { name: "忽略此主题" })).toBeVisible();
+      await expect(buyerPage.getByRole("button", { name: "忽略帖子" })).toBeVisible();
 
       await buyerPage.goto(`${server.baseUrl}/`);
       await expect(buyerPage.getByRole("main").getByText("[E2E] 出售一台闲置测试机器")).toBeVisible();

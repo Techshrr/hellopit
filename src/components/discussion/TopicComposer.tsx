@@ -139,13 +139,13 @@ export function TopicComposer({
         error?: { message?: string };
       };
       if (!res.ok || !data.topic) {
-        const msg = data.error?.message ?? "发布主题失败，请检查内容后重试";
+        const msg = data.error?.message ?? "发布帖子失败，请检查内容后重试";
         setError(msg);
         toast.error(msg);
         return;
       }
 
-      toast.success("主题发布成功");
+      toast.success("帖子发布成功");
       router.push(`/t/${encodeURIComponent(data.topic.publicId)}`);
       router.refresh();
     } catch {
@@ -164,7 +164,7 @@ export function TopicComposer({
       ) : null}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[210px_1fr]">
-        <FormField label="所属版块节点" htmlFor="topic-node" required>
+        <FormField label="所属版块" htmlFor="topic-node" required>
           <NativeSelect
             id="topic-node"
             value={nodeSlug}
@@ -184,7 +184,7 @@ export function TopicComposer({
           </NativeSelect>
         </FormField>
 
-        <FormField label="主题标题（3–160 字符）" htmlFor="topic-title" required>
+        <FormField label="帖子标题" htmlFor="topic-title" required description="建议控制在 3–160 个字符内">
           <Input
             id="topic-title"
             type="text"
@@ -234,11 +234,11 @@ export function TopicComposer({
                 disabled={!canPublishTrade}
                 onCheckedChange={(checked) => setPublishAsTrade(checked === true)}
               />
-              <span>作为交易主题发布</span>
+              <span>作为交易帖发布</span>
             </label>
             {!canPublishTrade ? (
               <span className="text-[11px] text-[var(--hp-warning-fg)]">
-                当前信任等级为 {viewerTrustLevel} 级，需达到 3 级或代表已认证商家才可发布交易主题
+                当前信任等级为 {viewerTrustLevel} 级，需达到 3 级或代表已认证商家才可发布交易帖
               </span>
             ) : null}
           </div>
@@ -372,7 +372,7 @@ export function TopicComposer({
 
       <div className="flex justify-end">
         <Button type="submit" size="lg" loading={submitting} disabled={nodes.length === 0}>
-          发布主题
+          发布帖子
         </Button>
       </div>
     </form>

@@ -1,9 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { CalendarCheck } from "lucide-react";
+import {
+  useRealtimeStream,
+  type IncomingStreamEvent,
+} from "@/components/realtime/useRealtimeStream";
 import { Button, toast } from "@/components/ui";
+
+const CHECKIN_EVENT_KINDS = ["engagement.credit_updated"] as const;
 
 interface CheckinResponse {
   checkedIn?: boolean;
@@ -17,6 +23,22 @@ export function DailyCheckinCard() {
   const [statusText, setStatusText] = useState<string | null>(null);
   const [checkedIn, setCheckedIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleCreditEvent = useCallback((evt: IncomingStreamEvent) => {
+    if (evt.kind !== "engagement.credit_updated" || !("payload" in evt)) return;
+    const payload = evt.payload as Record<string, unknown>;
+    if (payload.reason === "daily_checkin") {
+      setCheckedIn(true);
+      const delta = typeof payload.creditDelta === "number" ? payload.creditDelta : 0;
+      setStatusText(delta > 0 ? `今日已签到（+${delta} 积分）` : "今日已签到");
+    }
+  }, []);
+
+  useRealtimeStream({
+    url: "/api/v1/notifications/stream",
+    eventKinds: CHECKIN_EVENT_KINDS,
+    onEvent: handleCreditEvent,
+  });
 
   async function handleCheckin() {
     if (loading || checkedIn) return;

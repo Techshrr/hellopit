@@ -54,12 +54,15 @@ export {
 } from "./moderation-bridge";
 export {
   createTopic,
+  expireStalePinnedTopics,
   getPublicTopicByPublicId,
   listActiveTopicsForSitemap,
+  listPinnedTopics,
   listPublicTopicsByIds,
   listTopics,
   type CreateTopicInput,
   type DiscussionDeps,
+  type PinScope,
   type TopicDetail,
   type TopicListItem,
   type TopicSortMode,

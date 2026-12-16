@@ -22,6 +22,7 @@ export * from "./markdown-renderer";
 export * from "./mobile-navigation";
 export * from "./navigation-menu";
 export * from "./pagination";
+export * from "./password-input";
 export * from "./popover";
 export * from "./radio-group";
 export * from "./select";

@@ -34,10 +34,7 @@ export async function getVerifiedPublicViewer(): Promise<PublicSessionUser | nul
 }
 
 /**
- * 协商当前请求的无前缀站点语言（单次请求内复用 cache，绝不被 Accept-Language 覆写）：
- * 1. 已验证登录用户的 accounts.locale；
- * 2. 主动保存的 hellopit_locale Cookie；
- * 3. 默认简体中文 zh-CN。
+ * 当前版本界面统一固定使用简体中文 `zh-CN`（不启用其他语种界面切换）。
  */
 export const getServerLocale = cache(async (): Promise<LanguageCode> => {
   try {

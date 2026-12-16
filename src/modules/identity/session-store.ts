@@ -4,6 +4,7 @@ import { systemClock, type Clock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { generateOpaqueToken, hashSecretToken } from "@/shared/security";
+import { privateUserChannel, publishRealtimeEvent } from "@/shared/realtime";
 import { isEmailDomainAllowed } from "./email-allowlist-service";
 import { accounts, sessions } from "./schema";
 
@@ -280,9 +281,18 @@ export async function revokeSessionByToken(
     .update(sessions)
     .set({ revokedAt: now })
     .where(and(eq(sessions.tokenHash, tokenHash), isNull(sessions.revokedAt)))
-    .returning({ id: sessions.id });
+    .returning({ id: sessions.id, accountId: sessions.accountId });
 
   await deps.redis.del(sessionCacheKey(tokenHash));
+  if (updated[0]) {
+    await publishRealtimeEvent(
+      privateUserChannel(updated[0].accountId),
+      "session.revoked",
+      "user",
+      { reason: "logged_out" },
+      deps.redis
+    );
+  }
   return updated.length > 0;
 }
 
@@ -333,6 +343,15 @@ export async function revokeAllSessionsForAccount(
 
   if (updated.length > 0) {
     await deps.redis.del(...updated.map((row) => sessionCacheKey(row.tokenHash)));
+  }
+  if (!exceptTokenHash) {
+    await publishRealtimeEvent(
+      privateUserChannel(accountId),
+      "session.revoked",
+      "user",
+      { reason: "all_sessions_revoked" },
+      deps.redis
+    );
   }
 
   return updated.length;

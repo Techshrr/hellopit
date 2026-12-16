@@ -171,7 +171,7 @@ export function SettingsLifecyclePanel({
               修改用户名（冷却期 {cooldownDays} 天）
             </div>
             <p className="text-[var(--hp-text-muted)]">
-              3–20 位 ASCII 字母、数字或下划线；旧用户名保留重定向别名。
+              支持 3–20 位字母、数字或下划线；旧用户名保留重定向别名。
             </p>
             <div className="flex gap-1.5 pt-0.5">
               <Input

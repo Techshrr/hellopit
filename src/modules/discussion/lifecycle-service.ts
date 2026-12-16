@@ -4,11 +4,19 @@ import {
   getMerchantOperatingStatusById,
   MerchantError,
 } from "@/modules/merchant";
+import { listNodesByIds } from "@/modules/taxonomy";
 import { systemClock } from "@/shared/clock";
 import { getValidatedV1Defaults } from "@/shared/config/v1-defaults";
 import type { Database } from "@/shared/db";
 import { enqueueOutboxEvent } from "@/shared/outbox";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import {
+  publicGlobalChannel,
+  publicNodeChannel,
+  publicTabChannel,
+  publicTopicChannel,
+  publishRealtimeEvent,
+} from "@/shared/realtime";
 import { DiscussionError } from "./errors";
 import { enhanceDiscussionRefsHtml, renderSafeMarkdown } from "./markdown";
 import { appends, replies, topics, tradeDetails } from "./schema";
@@ -163,6 +171,7 @@ export async function editTopic(
 
     return {
       id: topic.id,
+      nodeId: topic.nodeId,
       publicId: topic.publicId,
       title: finalTitle,
       bodyHtml: enhancedHtml,
@@ -170,6 +179,24 @@ export async function editTopic(
     };
   }).then(async (res) => {
     await syncTopicSearchIndex(deps.db, res.id);
+    const nodes = await listNodesByIds(deps.db, [res.nodeId]).catch(() => []);
+    const node = nodes[0];
+    await publishRealtimeEvent(
+      [
+        publicTopicChannel(res.publicId),
+        publicGlobalChannel(),
+        ...(node ? [publicNodeChannel(node.slug), publicTabChannel(node.tabSlug)] : []),
+      ],
+      "topic.updated",
+      "community",
+      {
+        action: "edited",
+        topicPublicId: res.publicId,
+        title: res.title,
+        editedAt: res.editedAt,
+      },
+      deps.redis
+    );
     return {
       publicId: res.publicId,
       title: res.title,
@@ -262,12 +289,30 @@ export async function withdrawTopic(
 
     return {
       id: topic.id,
+      nodeId: topic.nodeId,
       publicId: topic.publicId,
       status: "withdrawn" as const,
       withdrawnAt: now.toISOString(),
     };
   }).then(async (res) => {
     await syncTopicSearchIndex(deps.db, res.id);
+    const nodes = await listNodesByIds(deps.db, [res.nodeId]).catch(() => []);
+    const node = nodes[0];
+    await publishRealtimeEvent(
+      [
+        publicTopicChannel(res.publicId),
+        publicGlobalChannel(),
+        ...(node ? [publicNodeChannel(node.slug), publicTabChannel(node.tabSlug)] : []),
+      ],
+      "topic.updated",
+      "community",
+      {
+        action: "withdrawn",
+        topicPublicId: res.publicId,
+        status: res.status,
+        withdrawnAt: res.withdrawnAt,
+      }
+    );
     return {
       publicId: res.publicId,
       status: res.status,
@@ -358,6 +403,7 @@ export async function editReply(
 
     return {
       id: reply.id,
+      topicId: reply.topicId,
       publicId: reply.publicId,
       floor: reply.floor,
       bodyHtml: enhancedHtml,
@@ -365,6 +411,27 @@ export async function editReply(
     };
   }).then(async (res) => {
     await syncReplySearchIndex(deps.db, res.id);
+    const parentRows = await deps.db
+      .select({ publicId: topics.publicId })
+      .from(topics)
+      .where(eq(topics.id, res.topicId))
+      .limit(1)
+      .catch(() => []);
+    if (parentRows[0]?.publicId) {
+      await publishRealtimeEvent(
+        publicTopicChannel(parentRows[0].publicId),
+        "topic.updated",
+        "community",
+        {
+          action: "reply_edited",
+          topicPublicId: parentRows[0].publicId,
+          replyPublicId: res.publicId,
+          floor: res.floor,
+          editedAt: res.editedAt,
+        },
+        deps.redis
+      );
+    }
     return {
       publicId: res.publicId,
       floor: res.floor,
@@ -430,6 +497,7 @@ export async function withdrawReply(
 
     return {
       id: reply.id,
+      topicId: reply.topicId,
       publicId: reply.publicId,
       floor: reply.floor,
       status: "withdrawn" as const,
@@ -437,6 +505,26 @@ export async function withdrawReply(
     };
   }).then(async (res) => {
     await syncReplySearchIndex(deps.db, res.id);
+    const parentRows = await deps.db
+      .select({ publicId: topics.publicId })
+      .from(topics)
+      .where(eq(topics.id, res.topicId))
+      .limit(1)
+      .catch(() => []);
+    if (parentRows[0]?.publicId) {
+      await publishRealtimeEvent(
+        publicTopicChannel(parentRows[0].publicId),
+        "topic.updated",
+        "community",
+        {
+          action: "reply_withdrawn",
+          topicPublicId: parentRows[0].publicId,
+          replyPublicId: res.publicId,
+          floor: res.floor,
+          withdrawnAt: res.withdrawnAt,
+        }
+      );
+    }
     return {
       publicId: res.publicId,
       floor: res.floor,
@@ -490,6 +578,7 @@ export async function createAppend(
   return withPublicIdCollisionRetry(async (publicId) => {
     return deps.db.transaction(async (tx) => {
       let targetInternalId: number;
+      let parentTopicPublicId: string;
 
       if (input.targetType === "topic") {
         const locked = await tx
@@ -526,6 +615,7 @@ export async function createAppend(
           throw new DiscussionError("TOPIC_LOCKED", 403, "Topic 已被锁定，无法追加 Append");
         }
         targetInternalId = topic.id;
+        parentTopicPublicId = topic.publicId;
       } else {
         const locked = await tx
           .select()
@@ -541,7 +631,7 @@ export async function createAppend(
           throw new DiscussionError("FORBIDDEN", 403, "仅作者本人可以追加 Append");
         }
         const parentTopics = await tx
-          .select({ status: topics.status, isLocked: topics.isLocked })
+          .select({ publicId: topics.publicId, status: topics.status, isLocked: topics.isLocked })
           .from(topics)
           .where(eq(topics.id, reply.topicId))
           .limit(1);
@@ -553,6 +643,7 @@ export async function createAppend(
           throw new DiscussionError("TOPIC_LOCKED", 403, "所属 Topic 已被锁定，无法追加 Append");
         }
         targetInternalId = reply.id;
+        parentTopicPublicId = parent.publicId;
       }
 
       const existingAppends = await tx
@@ -593,6 +684,7 @@ export async function createAppend(
       const row = inserted[0]!;
       return {
         targetInternalId,
+        parentTopicPublicId,
         append: {
           publicId: row.publicId,
           seq: row.seq,
@@ -608,6 +700,18 @@ export async function createAppend(
     } else {
       await syncReplySearchIndex(deps.db, res.targetInternalId);
     }
+    await publishRealtimeEvent(
+      publicTopicChannel(res.parentTopicPublicId),
+      "topic.appended",
+      "community",
+      {
+        topicPublicId: res.parentTopicPublicId,
+        targetType: input.targetType,
+        targetPublicId: input.targetPublicId,
+        seq: res.append.seq,
+      },
+      deps.redis
+    );
     return res.append;
   });
 }

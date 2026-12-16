@@ -216,26 +216,28 @@ test.describe("UI/UX 全站整改专项 Playwright E2E 验收", () => {
     await expect(page.getByRole("heading", { name: "运营概览 — HelloPit 管理后台" })).toBeVisible();
     await expect(page.getByRole("link", { name: "返回前台社区" })).toBeVisible();
     await expect(page.getByText("启用邮箱白名单域名")).toBeVisible();
-    await expect(page.getByText("暂无热议主题")).toHaveCount(0);
+    await expect(page.getByText("暂无热门帖子")).toHaveCount(0);
 
-    await page.getByRole("link", { name: "用户管理" }).first().click();
+    await page.getByRole("link", { name: "会员管理" }).first().click();
     await expect(page).toHaveURL(/\/admin\?section=users/);
-    await expect(page.getByRole("heading", { name: "用户管理 — HelloPit 管理后台" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "会员管理 — HelloPit 管理后台" })).toBeVisible();
+
+    await page.getByRole("link", { name: "法律与合规" }).first().click();
+    await expect(page).toHaveURL(/\/admin\?section=compliance/);
+    await expect(page.getByRole("heading", { name: "法律与合规 — HelloPit 管理后台" })).toBeVisible();
 
     await page.goto(`${server.baseUrl}/admin/updates`);
     await expect(page.getByRole("heading", { name: "HelloPit 在线更新与维护中心" })).toBeVisible();
     await expect(page.getByRole("link", { name: "← 返回运营概览" })).toBeVisible();
   });
 
-  test("2. /register 验证码、确认密码与条款勾选拦截及完整激活闭环", async ({ page }) => {
+  test("2. /register 验证码、确认密码与单勾选协议拦截（含打开条款不丢输入）及完整激活闭环", async ({ page }) => {
     const testEmail = "e2e_uirem_reg1@example.com";
     const testUsername = "e2e_uirem_reg1";
 
     await page.goto(`${server.baseUrl}/register`);
-    const termsCheckbox = page.locator("#reg-accept-terms");
-    const privacyCheckbox = page.locator("#reg-accept-privacy");
-    await expect(termsCheckbox).not.toBeChecked();
-    await expect(privacyCheckbox).not.toBeChecked();
+    const legalCheckbox = page.locator("#reg-accept-legal");
+    await expect(legalCheckbox).not.toBeChecked();
 
     await page.fill("#reg-email", testEmail);
     await page.getByRole("button", { name: "发送验证码" }).click();
@@ -255,10 +257,18 @@ test.describe("UI/UX 全站整改专项 Playwright E2E 验收", () => {
 
     await page.fill("#reg-password-confirm", "Password!234");
     await page.getByRole("button", { name: "提交注册" }).click();
-    await expect(page.getByText("请先阅读并勾选同意《服务条款》与《隐私政策》")).toBeVisible();
+    await expect(page.getByText("请先阅读并勾选同意《服务条款》与《隐私政策》").first()).toBeVisible();
 
-    await termsCheckbox.check();
-    await privacyCheckbox.check();
+    // 点击协议链接打开新标签，不应误勾选也不应清空表单已填输入
+    const [popup] = await Promise.all([
+      page.waitForEvent("popup"),
+      page.getByRole("link", { name: "《服务条款》" }).click(),
+    ]);
+    await popup.close();
+    await expect(page.locator("#reg-username")).toHaveValue(testUsername);
+    await expect(legalCheckbox).not.toBeChecked();
+
+    await legalCheckbox.check();
     await page.getByRole("button", { name: "提交注册" }).click();
     await expect(page).toHaveURL(`${server.baseUrl}/`, { timeout: 15_000 });
   });
@@ -298,7 +308,7 @@ test.describe("UI/UX 全站整改专项 Playwright E2E 验收", () => {
     expect(dialogTriggered).toBe(false);
   });
 
-  test("4. 管理后台八分组切换与网站品牌资产动态上传、全站即时生效及恢复默认闭环", async ({ page }) => {
+  test("4. 管理后台九分组切换与网站基本设置及品牌资产动态上传、全站即时生效及恢复默认闭环", async ({ page }) => {
     await page.goto(`${server.baseUrl}/admin/login`);
     await page.fill("#admin-login-identifier", adminUser.username);
     await page.fill("#admin-login-password", "Password!234");
@@ -306,7 +316,14 @@ test.describe("UI/UX 全站整改专项 Playwright E2E 验收", () => {
     await expect(page).toHaveURL(/\/admin(\?|$)/, { timeout: 15_000 });
 
     await page.goto(`${server.baseUrl}/admin?section=settings`);
+    await expect(page.getByRole("heading", { name: "网站基本信息与 SEO 设置" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "网站品牌资产与标识设置" })).toBeVisible();
+
+    await page.fill("#site-setting-copyright", "© 2026 CustomBrandTest");
+    await page.getByRole("button", { name: "保存网站设置" }).click();
+    await expect(page.getByText("网站基本信息与 SEO 配置已保存并刷新全站缓存。").first()).toBeVisible({
+      timeout: 10_000,
+    });
 
     const logoPng = await sharp({
       create: { width: 180, height: 48, channels: 4, background: { r: 59, g: 91, b: 219, alpha: 1 } },
@@ -324,6 +341,7 @@ test.describe("UI/UX 全站整改专项 Playwright E2E 验收", () => {
     await expect(lightSlot.getByTestId("brand-preview-logo_light")).toBeVisible({ timeout: 10_000 });
 
     await page.goto(`${server.baseUrl}/`);
+    await expect(page.getByText("© 2026 CustomBrandTest")).toBeVisible();
     const customLogo = page.getByTestId("site-brand-logo-light").first();
     await expect(customLogo).toBeVisible();
     await expect(customLogo).toHaveAttribute("src", /\/api\/v1\/branding\/assets\/logo_light\?v=/);
@@ -334,8 +352,14 @@ test.describe("UI/UX 全站整改专项 Playwright E2E 验收", () => {
     await expect(page.getByTestId("brand-slot-logo_light").getByText("默认标识")).toBeVisible({
       timeout: 10_000,
     });
+    await page.getByRole("button", { name: "恢复默认信息" }).click();
+    await page.getByRole("button", { name: "确认恢复默认" }).click();
+    await expect(page.getByText("网站基本信息与 SEO 已恢复为系统默认设置。").first()).toBeVisible({
+      timeout: 10_000,
+    });
 
     await page.goto(`${server.baseUrl}/`);
     await expect(page.getByTestId("site-brand-default").first()).toBeVisible();
+    await expect(page.getByText("© 2026 HelloPit")).toBeVisible();
   });
 });

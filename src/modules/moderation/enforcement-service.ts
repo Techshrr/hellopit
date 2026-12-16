@@ -12,10 +12,19 @@ import {
 } from "@/modules/discussion";
 import { getMediaDeps, purgeMediaAssetsByTarget, type MediaDeps } from "@/modules/media";
 import { redactNotificationsForTarget } from "@/modules/notification";
+import { listNodesByIds } from "@/modules/taxonomy";
 import { systemClock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { redactOutboxPayloadsForTarget } from "@/shared/outbox";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import {
+  publicGlobalChannel,
+  publicNodeChannel,
+  publicPinsChannel,
+  publicTabChannel,
+  publicTopicChannel,
+  publishRealtimeEvent,
+} from "@/shared/realtime";
 import { ModerationError } from "./errors";
 import { assertCanModerateNode, type ModerationActor } from "./permissions";
 import { purgeTombstones } from "./schema";
@@ -65,6 +74,25 @@ export async function moderateHideTopic(
       now,
     });
 
+    const nodes = await listNodesByIds(db, [hidden.nodeId]).catch(() => []);
+    const node = nodes[0];
+    const channels = [
+      publicTopicChannel(input.topicPublicId),
+      publicGlobalChannel(),
+      ...(node ? [publicNodeChannel(node.slug), publicTabChannel(node.tabSlug)] : []),
+    ];
+    await publishRealtimeEvent(channels, "topic.moderated", "community", {
+      action: "hidden",
+      topicPublicId: input.topicPublicId,
+      status: "hidden",
+    });
+    if (meta.isPinned) {
+      await publishRealtimeEvent([publicPinsChannel(), ...channels], "topic.pin_changed", "community", {
+        action: "hidden",
+        topicPublicId: input.topicPublicId,
+      });
+    }
+
     return { topicPublicId: input.topicPublicId, status: "hidden" };
   } catch (error) {
     rethrowDiscussionAsModeration(error);
@@ -107,6 +135,18 @@ export async function moderateHideReply(
       reason,
       now,
     });
+
+    await publishRealtimeEvent(
+      publicTopicChannel(meta.topicPublicId),
+      "topic.moderated",
+      "community",
+      {
+        action: "reply_hidden",
+        topicPublicId: meta.topicPublicId,
+        replyPublicId: input.replyPublicId,
+        floor: hidden.floor,
+      }
+    );
 
     return {
       replyPublicId: input.replyPublicId,
@@ -236,6 +276,34 @@ export async function legalPurgeContent(
       now,
     });
 
+    const nodes = await listNodesByIds(deps.db, [purged.nodeId]).catch(() => []);
+    const node = nodes[0];
+    const channels = [
+      publicTopicChannel(input.targetPublicId),
+      publicGlobalChannel(),
+      ...(node ? [publicNodeChannel(node.slug), publicTabChannel(node.tabSlug)] : []),
+    ];
+    await publishRealtimeEvent(
+      channels,
+      "topic.moderated",
+      "community",
+      {
+        action: "purged",
+        topicPublicId: input.targetPublicId,
+        status: "purged",
+      },
+      deps.redis
+    );
+    if (meta.isPinned) {
+      await publishRealtimeEvent(
+        [publicPinsChannel(), ...channels],
+        "topic.pin_changed",
+        "community",
+        { action: "purged", topicPublicId: input.targetPublicId },
+        deps.redis
+      );
+    }
+
     return {
       tombstonePublicId,
       targetType: "topic",
@@ -305,6 +373,19 @@ export async function legalPurgeContent(
     now,
   });
 
+  await publishRealtimeEvent(
+    publicTopicChannel(meta.topicPublicId),
+    "topic.moderated",
+    "community",
+    {
+      action: "reply_purged",
+      topicPublicId: meta.topicPublicId,
+      replyPublicId: input.targetPublicId,
+      floor: purged.floor,
+    },
+    deps.redis
+  );
+
   return {
     tombstonePublicId,
     targetType: "reply",
@@ -360,6 +441,23 @@ export async function moderateFreezeTradeDispute(
       now,
     });
 
+    const nodes = await listNodesByIds(db, [meta.nodeId]).catch(() => []);
+    const node = nodes[0];
+    await publishRealtimeEvent(
+      [
+        publicTopicChannel(input.topicPublicId),
+        publicGlobalChannel(),
+        ...(node ? [publicNodeChannel(node.slug), publicTabChannel(node.tabSlug)] : []),
+      ],
+      "topic.moderated",
+      "community",
+      {
+        action: "trade_dispute_freeze",
+        topicPublicId: input.topicPublicId,
+        tradeStatus: res.toStatus,
+      }
+    );
+
     return res;
   } catch (error) {
     rethrowDiscussionAsModeration(error);
@@ -414,6 +512,23 @@ export async function moderateResolveTradeDispute(
       reason,
       now,
     });
+
+    const nodes = await listNodesByIds(db, [meta.nodeId]).catch(() => []);
+    const node = nodes[0];
+    await publishRealtimeEvent(
+      [
+        publicTopicChannel(input.topicPublicId),
+        publicGlobalChannel(),
+        ...(node ? [publicNodeChannel(node.slug), publicTabChannel(node.tabSlug)] : []),
+      ],
+      "topic.moderated",
+      "community",
+      {
+        action: "trade_dispute_resolve",
+        topicPublicId: input.topicPublicId,
+        tradeStatus: res.toStatus,
+      }
+    );
 
     return res;
   } catch (error) {

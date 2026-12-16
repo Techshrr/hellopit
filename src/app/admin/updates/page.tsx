@@ -10,7 +10,7 @@ import { cn } from "@/design-system";
 import { getIdentityDeps, isSessionReauthenticated } from "@/modules/identity";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { getUpdateOverview, getUpdaterDeps } from "@/modules/updater";
-import { safeGetPublicSiteBranding } from "@/shared/branding";
+import { safeGetPublicSiteConfig } from "@/shared/branding";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -41,14 +41,19 @@ export default async function AdminUpdatesPage() {
     );
   }
 
-  const [overview, reauthenticated, branding] = await Promise.all([
+  const [overview, reauthenticated, siteConfig] = await Promise.all([
     getUpdateOverview(getUpdaterDeps().db),
     isSessionReauthenticated(getIdentityDeps(), access.auth.sessionPublicId),
-    safeGetPublicSiteBranding(),
+    safeGetPublicSiteConfig(),
   ]);
 
   return (
-    <AdminShell viewer={access.auth.user} activePath="/admin/updates" branding={branding}>
+    <AdminShell
+      viewer={access.auth.user}
+      activePath="/admin/updates"
+      branding={siteConfig.branding}
+      siteSettings={siteConfig.settings}
+    >
       <Card>
         <CardHeader className="flex-row flex-wrap items-start justify-between gap-2">
           <div>

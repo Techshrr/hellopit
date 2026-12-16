@@ -18,6 +18,11 @@ import { systemClock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { getEnv } from "@/shared/env";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import {
+  privateAdminChannel,
+  privateUserChannel,
+  publishRealtimeEvent,
+} from "@/shared/realtime";
 import { getRedis } from "@/shared/redis";
 import { moderateFreezeTradeDispute } from "./enforcement-service";
 import { ModerationError } from "./errors";
@@ -168,6 +173,13 @@ export async function createTransactionReport(
     });
 
     return publicId;
+  });
+
+  await publishRealtimeEvent(privateAdminChannel(), "admin.queue_updated", "admin", {
+    queue: "reports",
+    action: "created",
+    reportPublicId: createdPublicId,
+    targetType: "trade_transaction",
   });
 
   return {
@@ -356,6 +368,24 @@ export async function updateReportProgressForModeration(
     }
   });
 
+  await Promise.all([
+    publishRealtimeEvent(privateAdminChannel(), "admin.queue_updated", "admin", {
+      queue: "reports",
+      action: input.action,
+      reportPublicId: report.publicId,
+    }),
+    publishRealtimeEvent(
+      privateUserChannel(report.reporterAccountId),
+      "trade.report_updated",
+      "user",
+      {
+        reportPublicId: report.publicId,
+        status: input.action,
+        reporterVisibleStatus: input.action,
+      }
+    ),
+  ]);
+
   return {
     publicId: report.publicId,
     status: input.action,
@@ -518,6 +548,12 @@ export async function moderateApplyTransactionGovernance(
       now,
     });
   }
+
+  await publishRealtimeEvent(privateAdminChannel(), "admin.queue_updated", "admin", {
+    queue: "reports",
+    action: input.action,
+    transactionPublicId: txCtx.transactionPublicId,
+  });
 
   return {
     ok: true,

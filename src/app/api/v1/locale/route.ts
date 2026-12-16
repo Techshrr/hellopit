@@ -4,7 +4,7 @@ import {
   resolveViewerAccess,
   updateAccountPreferences,
 } from "@/modules/identity";
-import { parseStrictSupportedLocale } from "@/shared/i18n";
+import { DEFAULT_LOCALE, parseStrictSupportedLocale } from "@/shared/i18n";
 import { jsonNoStore, setLocaleCookie } from "@/shared/security";
 import {
   enforceCsrf,
@@ -26,29 +26,34 @@ export async function POST(request: Request) {
   const parsed = await parseJsonBody(request, switchLocaleSchema);
   if ("response" in parsed) return parsed.response;
 
-  const locale = parseStrictSupportedLocale(parsed.data.locale);
-  if (!locale) {
+  const requested = parseStrictSupportedLocale(parsed.data.locale);
+  if (!requested) {
     return jsonNoStore(
       {
         error: {
           code: "INVALID_LOCALE",
-          message: "不支持的语言选项，当前仅支持 zh-CN 与 en",
+          message: "当前版本仅支持简体中文界面（zh-CN）",
         },
       },
       { status: 400 }
     );
   }
 
+  // 第一阶段全站界面统一固定为简体中文 zh-CN，不允许切换到英文界面
+  const effectiveLocale = DEFAULT_LOCALE;
+
   try {
     const rawToken = readSessionTokenFromRequest(request);
     const deps = getIdentityDeps();
     const access = await resolveViewerAccess(deps, rawToken);
     if (access.state === "verified") {
-      await updateAccountPreferences(deps, access.auth.accountId, { locale });
+      await updateAccountPreferences(deps, access.auth.accountId, {
+        locale: effectiveLocale,
+      });
     }
 
-    const response = jsonNoStore({ ok: true, locale }, { status: 200 });
-    setLocaleCookie(response, locale);
+    const response = jsonNoStore({ ok: true, locale: effectiveLocale }, { status: 200 });
+    setLocaleCookie(response, effectiveLocale);
     return response;
   } catch (error) {
     return handleAuthRouteError(error);

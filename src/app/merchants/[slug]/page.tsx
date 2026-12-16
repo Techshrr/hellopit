@@ -236,7 +236,7 @@ export default async function PublicMerchantProfilePage({
                         </Link>
                       </div>
                       <div className="text-[11px] text-[var(--hp-text-muted)]">
-                        节点：{item.node.name} · 经办人：@{item.author.username ?? "匿名"}
+                        版块：{item.node.name} · 经办人：@{item.author.username ?? "匿名"}
                         {item.trade ? ` · ${formatTradeTopicStatus(item.trade.tradeStatus)}` : ""}
                       </div>
                     </div>

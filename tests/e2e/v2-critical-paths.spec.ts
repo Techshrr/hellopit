@@ -234,12 +234,12 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
     const identitySelect = page.locator("select").filter({ hasText: "E2E 极客优选商号" });
     await expect(identitySelect).toBeVisible();
     await identitySelect.selectOption({ index: 1 });
-    await page.getByLabel("作为交易主题发布").check();
+    await page.getByLabel("作为交易帖发布").check();
 
     await page.fill("#topic-title", "[V2-E2E] 认证商家 TL0 双轨交易标的");
     await page.fill("#topic-body", "支持轻量交易建单、受控联系方式交换及双盲评价测试。");
     await page.getByPlaceholder("如 199.00").fill("199.00");
-    await page.getByRole("button", { name: "发布主题" }).click();
+    await page.getByRole("button", { name: "发布帖子" }).click();
 
     await expect(page).toHaveURL(/\/t\/[a-z0-9]{12}/, { timeout: 15_000 });
     tradeTopicUrl = page.url();
@@ -300,7 +300,7 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
       await expect(page.getByText("卖方已备货交付对接中")).toBeVisible({ timeout: 10_000 });
 
       await page.getByRole("button", { name: "声明交易已完成" }).click();
-      await expect(page.getByText("待对方确认完成", { exact: true })).toBeVisible({
+      await expect(page.getByText("待确认完成", { exact: true })).toBeVisible({
         timeout: 10_000,
       });
 

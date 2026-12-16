@@ -1,21 +1,39 @@
 import Link from "next/link";
-import type { PublicSiteBranding } from "@/shared/branding/specs";
+import {
+  DEFAULT_SITE_BASIC_SETTINGS,
+  type PublicSiteBranding,
+  type SiteBasicSettings,
+} from "@/shared/branding/specs";
 import { SiteBrandMark } from "./SiteBrandMark";
 
 export interface SiteFooterProps {
   tradeHref?: string;
   branding?: PublicSiteBranding | null;
+  settings?: SiteBasicSettings | null;
 }
 
-export function SiteFooter({ tradeHref = "/trade-intents", branding }: SiteFooterProps) {
+export function SiteFooter({
+  tradeHref = "/trade-intents",
+  branding,
+  settings,
+}: SiteFooterProps) {
+  const effectiveSettings = settings ?? DEFAULT_SITE_BASIC_SETTINGS;
+  const contactHref = effectiveSettings.contactUrl || "/help#contact";
+  const isExternalContact = /^https?:\/\//i.test(contactHref);
+
   return (
     <footer className="mt-8 border-t border-[var(--hp-border)] bg-[var(--hp-surface)] text-xs text-[var(--hp-text-muted)]">
       <div className="mx-auto max-w-6xl px-3 py-8 sm:px-4">
         <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
           <div className="col-span-2 sm:col-span-1">
-            <SiteBrandMark branding={branding} size={24} labelClassName="text-sm" />
+            <SiteBrandMark
+              branding={branding}
+              siteName={effectiveSettings.siteName}
+              size={24}
+              labelClassName="text-sm"
+            />
             <p className="mt-2.5 leading-relaxed text-[var(--hp-text-secondary)]">
-              融合秩序感与现代互动体验的技术讨论社区与轻量交易信息撮合平台。
+              {effectiveSettings.description}
             </p>
             <p className="mt-2 text-[11px] text-[var(--hp-text-muted)]">
               快捷键：<kbd className="rounded border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-1 py-0.5 font-mono text-[10px]">/</kbd> 搜索 ·{" "}
@@ -60,10 +78,31 @@ export function SiteFooter({ tradeHref = "/trade-intents", branding }: SiteFoote
                 </Link>
               </li>
               <li>
-                <Link href="/help#contact" className="hover:text-[var(--hp-text-primary)] hover:underline">
-                  联系与反馈
-                </Link>
+                {isExternalContact ? (
+                  <a
+                    href={contactHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[var(--hp-text-primary)] hover:underline"
+                  >
+                    联系与反馈
+                  </a>
+                ) : (
+                  <Link href={contactHref} className="hover:text-[var(--hp-text-primary)] hover:underline">
+                    联系与反馈
+                  </Link>
+                )}
               </li>
+              {effectiveSettings.contactEmail ? (
+                <li>
+                  <a
+                    href={`mailto:${effectiveSettings.contactEmail}`}
+                    className="font-mono hover:text-[var(--hp-text-primary)] hover:underline"
+                  >
+                    {effectiveSettings.contactEmail}
+                  </a>
+                </li>
+              ) : null}
               <li>
                 <Link
                   href="/legal/content-reporting-policy"
@@ -128,7 +167,7 @@ export function SiteFooter({ tradeHref = "/trade-intents", branding }: SiteFoote
         </div>
 
         <div className="mt-6 flex flex-col gap-2 border-t border-[var(--hp-divider)] pt-4 text-[11px] text-[var(--hp-text-muted)] sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 HelloPit · 运营主体声明见服务条款 · 平台仅提供信息撮合与交易过程记录，不提供资金托管、支付或担保。</p>
+          <p>{effectiveSettings.copyright} · 运营主体声明见服务条款 · 平台仅提供信息撮合与交易过程记录，不提供资金托管、支付或担保。</p>
           <p>简体中文版</p>
         </div>
       </div>

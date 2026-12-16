@@ -216,7 +216,7 @@ describe("T13 真实 Next.js HTTP 收藏、关注与个人 Ignore 信息流隔�
       })
     ).text();
     expect(settingsHtml).toContain("我的收藏夹（1）");
-    expect(settingsHtml).toContain("已忽略的主题（1）");
+    expect(settingsHtml).toContain("已忽略的帖子（1）");
 
     // 取消忽略后立即恢复出现在 reader Node SSR 中
     await fetch(`${server.baseUrl}/api/v1/engagement/ignores`, {

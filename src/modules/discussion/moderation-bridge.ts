@@ -19,6 +19,9 @@ export interface TopicModerationMeta {
   topicType: string;
   status: string;
   isPinned: boolean;
+  pinScope: string;
+  pinPriority: number;
+  pinExpiresAt: Date | null;
   isSunk: boolean;
   isLocked: boolean;
 }
@@ -47,6 +50,9 @@ export async function getTopicModerationMeta(
       topicType: topics.topicType,
       status: topics.status,
       isPinned: topics.isPinned,
+      pinScope: topics.pinScope,
+      pinPriority: topics.pinPriority,
+      pinExpiresAt: topics.pinExpiresAt,
       isSunk: topics.isSunk,
       isLocked: topics.isLocked,
     })
@@ -88,13 +94,30 @@ export async function setTopicModerationFlags(
   input: {
     topicPublicId: string;
     isPinned?: boolean;
+    pinScope?: "global" | "node";
+    pinPriority?: number;
+    pinExpiresAt?: Date | null;
     isSunk?: boolean;
     isLocked?: boolean;
     now?: Date;
   }
 ): Promise<{
-  before: { isPinned: boolean; isSunk: boolean; isLocked: boolean };
-  after: { isPinned: boolean; isSunk: boolean; isLocked: boolean };
+  before: {
+    isPinned: boolean;
+    pinScope: string;
+    pinPriority: number;
+    pinExpiresAt: string | null;
+    isSunk: boolean;
+    isLocked: boolean;
+  };
+  after: {
+    isPinned: boolean;
+    pinScope: string;
+    pinPriority: number;
+    pinExpiresAt: string | null;
+    isSunk: boolean;
+    isLocked: boolean;
+  };
   nodeId: number;
 }> {
   const now = input.now ?? systemClock.now();
@@ -113,11 +136,36 @@ export async function setTopicModerationFlags(
 
     const before = {
       isPinned: row.isPinned,
+      pinScope: row.pinScope,
+      pinPriority: row.pinPriority,
+      pinExpiresAt: row.pinExpiresAt ? row.pinExpiresAt.toISOString() : null,
       isSunk: row.isSunk,
       isLocked: row.isLocked,
     };
+
+    const nextIsPinned = input.isPinned ?? row.isPinned;
+    const nextPinScope =
+      nextIsPinned === false
+        ? "node"
+        : input.pinScope ?? (row.pinScope === "global" ? "global" : "node");
+    const nextPinPriority =
+      nextIsPinned === false
+        ? 0
+        : input.pinPriority !== undefined
+          ? input.pinPriority
+          : row.pinPriority;
+    const nextPinExpiresAt =
+      nextIsPinned === false
+        ? null
+        : input.pinExpiresAt !== undefined
+          ? input.pinExpiresAt
+          : row.pinExpiresAt;
+
     const after = {
-      isPinned: input.isPinned ?? row.isPinned,
+      isPinned: nextIsPinned,
+      pinScope: nextPinScope,
+      pinPriority: nextPinPriority,
+      pinExpiresAt: nextPinExpiresAt ? nextPinExpiresAt.toISOString() : null,
       isSunk: input.isSunk ?? row.isSunk,
       isLocked: input.isLocked ?? row.isLocked,
     };
@@ -137,6 +185,9 @@ export async function setTopicModerationFlags(
       .update(topics)
       .set({
         isPinned: after.isPinned,
+        pinScope: after.pinScope,
+        pinPriority: after.pinPriority,
+        pinExpiresAt: nextPinExpiresAt,
         isSunk: after.isSunk,
         isLocked: after.isLocked,
         hotScore,

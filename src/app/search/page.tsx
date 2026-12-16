@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: `站内搜索 — ${zhCN.site.name}`,
-  description: `在 ${zhCN.site.name} 中搜索公开主题与回复内容`,
+  description: `在 ${zhCN.site.name} 中搜索公开帖子与回复内容`,
 };
 
 interface SearchPageProps {
@@ -93,7 +93,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         <CardHeader>
           <CardTitle as="h1" className="text-base">站内搜索</CardTitle>
           <CardDescription>
-            检索公开主题与回复内容（自动排除已撤回、隐藏或受限信息）。
+            检索公开帖子与回复内容（自动排除已撤回、隐藏或受限信息）。
           </CardDescription>
         </CardHeader>
 
@@ -115,9 +115,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
               selectSize="sm"
               name="node"
               defaultValue={nodeSlug}
-              aria-label="按节点筛选"
+              aria-label="按版块筛选"
             >
-              <option value="">全部节点</option>
+              <option value="">全部版块</option>
               {nodes.map((node) => (
                 <option key={node.slug} value={node.slug}>
                   {node.name}
@@ -173,13 +173,13 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
               compact
               icon={<Search className="h-4 w-4" />}
               title="准备就绪"
-              description="输入关键词、选择节点或指定作者即可开始搜索。"
+              description="输入关键词、选择版块或指定作者即可开始搜索。"
             />
           ) : searchResult.items.length === 0 ? (
             <EmptyState
               compact
               title="未找到匹配结果"
-              description="未找到匹配的公开主题或回复，请尝试更换筛选条件。"
+              description="未找到匹配的公开帖子或回复，请尝试更换筛选条件。"
             />
           ) : (
             <div className="space-y-3">
@@ -197,7 +197,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                     <ListItem key={`${hit.docType}:${hit.docPublicId}`}>
                       <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--hp-text-muted)]">
                         <Badge variant={hit.docType === "reply" ? "info" : "neutral"}>
-                          {hit.docType === "reply" && hit.floor ? `回复 #${hit.floor}` : "主题"}
+                          {hit.docType === "reply" && hit.floor ? `回复 #${hit.floor}` : "帖子"}
                         </Badge>
                         <span>{hit.nodeSlug}</span>
                         <span>·</span>

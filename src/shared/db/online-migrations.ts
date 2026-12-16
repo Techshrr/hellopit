@@ -69,6 +69,23 @@ export const DEFAULT_ONLINE_MIGRATIONS: readonly OnlineMigrationStep[] = [
     constraintName: "topics_author_party_consistency_chk",
     sql: `ALTER TABLE "public"."topics" VALIDATE CONSTRAINT "topics_author_party_consistency_chk"`,
   },
+  {
+    id: "20261216_01_topics_active_pinned_idx",
+    kind: "concurrent_index",
+    description: "并发创建有效置顶帖子排序部分索引（不阻塞读写）",
+    schema: "public",
+    indexName: "topics_active_pinned_idx",
+    sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "topics_active_pinned_idx" ON "public"."topics" ("pin_scope", "pin_priority" DESC, "updated_at" DESC) WHERE "is_pinned" = true AND "status" = 'active'`,
+  },
+  {
+    id: "20261216_02_validate_topics_pin_scope_chk",
+    kind: "validate_constraint",
+    description: "阶段 B 非阻塞校验 topics 置顶范围 CHECK 约束",
+    schema: "public",
+    tableName: "topics",
+    constraintName: "topics_pin_scope_chk",
+    sql: `ALTER TABLE "public"."topics" VALIDATE CONSTRAINT "topics_pin_scope_chk"`,
+  },
 ];
 
 async function ensureOnlineTrackingTable(client: PoolClient): Promise<void> {

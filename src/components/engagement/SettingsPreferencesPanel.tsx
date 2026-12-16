@@ -59,7 +59,7 @@ export function SettingsPreferencesPanel({
           {`我的收藏夹（${bookmarks.length}）`}
         </h2>
         {bookmarks.length === 0 ? (
-          <EmptyState compact title="暂无收藏" description="暂未收藏任何主题。" />
+          <EmptyState compact title="暂无收藏" description="暂未收藏任何帖子。" />
         ) : (
           <List className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)]">
             {bookmarks.map((item) => (
@@ -88,10 +88,10 @@ export function SettingsPreferencesPanel({
 
       <div className="space-y-2">
         <h2 className="text-sm font-semibold text-[var(--hp-text-primary)] tabular-nums">
-          {`已忽略的主题（${ignores.length}）`}
+          {`已忽略的帖子（${ignores.length}）`}
         </h2>
         {ignores.length === 0 ? (
-          <EmptyState compact title="暂无忽略项" description="暂无被个人忽略的主题。" />
+          <EmptyState compact title="暂无忽略项" description="暂无被个人忽略的帖子。" />
         ) : (
           <List className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)]">
             {ignores.map((item) => (

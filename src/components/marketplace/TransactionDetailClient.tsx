@@ -1,7 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import {
+  useRealtimeStream,
+  type IncomingStreamEvent,
+} from "@/components/realtime/useRealtimeStream";
 import {
   CompletionConfirmation,
   ProgressUpdate,
@@ -39,6 +43,13 @@ export interface TransactionDetailClientProps {
   viewerPublicId: string;
 }
 
+const TX_DETAIL_EVENT_KINDS = [
+  "trade.progress_created",
+  "trade.transaction_updated",
+  "trade.review_updated",
+  "trade.report_updated",
+] as const;
+
 export function TransactionDetailClient({
   initialTransaction,
   initialReviews,
@@ -65,6 +76,53 @@ export function TransactionDetailClient({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const syncTransactionInPlace = useCallback(async () => {
+    const res = await fetch(
+      `/api/v1/transactions/${encodeURIComponent(tx.publicId)}`,
+      { cache: "no-store" }
+    );
+    if (!res.ok) return;
+    const data = (await res.json().catch(() => ({}))) as {
+      transaction?: TradeTransactionDetailView;
+    };
+    if (!data.transaction) return;
+    setTx(data.transaction);
+    if (data.transaction.status === "Completed") {
+      const revRes = await fetch(
+        `/api/v1/transactions/${encodeURIComponent(data.transaction.publicId)}/reviews`,
+        { cache: "no-store" }
+      );
+      const revData = (await revRes.json().catch(() => ({}))) as {
+        reviews?: TransactionReviewPanelView;
+      };
+      if (revRes.ok && revData.reviews) {
+        setReviewsPanel(revData.reviews);
+      }
+    }
+  }, [tx.publicId]);
+
+  const handleTxRealtimeEvent = useCallback(
+    (evt: IncomingStreamEvent) => {
+      if (!("payload" in evt)) return;
+      const payload = evt.payload as Record<string, unknown>;
+      if (
+        payload.transactionPublicId &&
+        payload.transactionPublicId !== tx.publicId
+      ) {
+        return;
+      }
+      void syncTransactionInPlace();
+    },
+    [tx.publicId, syncTransactionInPlace]
+  );
+
+  useRealtimeStream({
+    url: "/api/v1/notifications/stream",
+    eventKinds: TX_DETAIL_EVENT_KINDS,
+    onEvent: handleTxRealtimeEvent,
+    onFallbackPoll: syncTransactionInPlace,
+  });
 
   const pendingClaim = tx.activePendingClaim;
   const viewerParty = tx.viewerRole === "buyer" ? tx.buyer : tx.seller;
@@ -164,7 +222,11 @@ export function TransactionDetailClient({
           <div className="tabular-nums">
             {`参考价格快照：${
               tx.priceAmountSnapshot && tx.currencySnapshot
-                ? `${tx.priceAmountSnapshot} ${tx.currencySnapshot}`
+                ? `${
+                    tx.priceAmountSnapshot.includes(".")
+                      ? tx.priceAmountSnapshot.replace(/\.?0+$/, "")
+                      : tx.priceAmountSnapshot
+                  } ${tx.currencySnapshot}`
                 : "未固定金额"
             }${tx.isNegotiableSnapshot ? "（可议价）" : ""}`}
           </div>

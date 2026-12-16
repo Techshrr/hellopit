@@ -102,7 +102,7 @@ export default async function SettingsPage() {
               </dd>
             </div>
             <div>
-              <dt className="text-[var(--hp-text-muted)]">公开编号</dt>
+              <dt className="text-[var(--hp-text-muted)]">会员编号</dt>
               <dd className="mt-0.5 font-mono text-[var(--hp-text-primary)]">
                 {access.auth.user.publicId}
               </dd>

@@ -19,12 +19,16 @@
   - 统一 63 场景 / 62 集中模板邮件目录，支持 `multipart/alternative`、RFC 8058 一键免登退订头（GET 严格只读防预抓取、POST 幂等退订）；
   - 个人商家（严格自然人去重 1:1 HMAC 多版本键控）与企业商家（Owner / Trade Manager / Editor 三层 RBAC、加密私有敏件隔离 S3 桶、所有权转移与管理员受控恢复）体系，并与 Trust Level、Merchant Reputation 三维正交；
   - 独立 `Trade Intent` -> 事务级原子创建 `Trade Transaction`（`InProgress` / `CompletionPending` / `Completed` / `Cancelled` / `Expired` 五态状态机）、按单笔授权披露并终态自动隐藏的受控联系方式交换、不可覆盖追加式进度备注、双盲双向交易评价及交易异常治理举报。
-- **RC 系统安装与隔离在线更新中心**：
-  - `/setup` 首位 Super Admin 一次性高熵初始化向导（`pnpm db:init-setup-token` 签发，消费后立即失效并锁定）；
-  - Admin 后台 `/admin#admin-email-allowlist` 搜索、过滤与批量增删域名控制台（强制密码重验证）；
+- **RC 系统安装、品牌自定义与独立实时产品体验升级**：
+  - `/setup` 首位 Super Admin 一次性高熵初始化向导（`pnpm db:init-setup-token` 签发，消费后立即失效并锁定），以及普通会员 `/login` 与管理员 `/admin/login` 分离入口；
+  - Design System 2.0 与独立产品语言体系（`分类 → 版块 → 帖子 → 回复`）、全站界面统一简体中文、单勾选框注册同意弹窗与表单层级优化；
+  - 持久化网站基础信息/SEO 设置与 5 类品牌资产在线上传替换（即时同步全站页面与系统邮件，免重新构建部署）；
+  - 清晰九分组后台导航架构，新增「置顶帖子聚合管理」与 `PinnedTopicCarousel` 多置顶聚合单行垂直轮播（首页全站置顶 / 版块聚合全站+版块并严格去重，Worker 周期清理过期置顶）；
+  - 全站无刷新实时更新体系（`@shared/realtime` Redis Pub/Sub + ZSET 环形回放、公开 `/api/v1/stream/community` 与私有 `/api/v1/notifications/stream`、前端共享连接池 `useRealtimeStream`、多端局部静默刷新与草稿保留、会话吊销 `session.revoked` 即时中断）；
+  - Admin 后台邮箱域名白名单检索、过滤与批量增删域名控制台（强制密码重验证）；
   - 独立的 `/admin/updates` 在线更新与维护中心（Pull 模式零业务数据上报、Ed25519 清单验签、SemVer 防降级与 `sequence` 防重放、Expand-Contract 强制校验、Disk/PG/Redis 预检），及 Web 完全隔离的宿主机/特权守护进程 `hellopit-updater`（`dist/updater.cjs`，预备份 `pg_dump`、SHA-256 核验、原子升级、中断自愈与失败自动回滚）。
-- **完整中文工程与运维文档**：
-  - 根目录 `README.md`、`.env.example`、以及 `docs/ops/` 下的运维与运行手册（`ENV-AND-CONFIG-REFERENCE.md`、`V2-DEPLOYMENT-AND-RUNBOOK.md`、`ADMIN-OPERATIONS-GUIDE.md`、`ONLINE-UPDATE-SYSTEM.md`、`RELEASE-AND-LIFECYCLE.md`）。
+- **完整中文工程、产品与运维文档**：
+  - 根目录 `README.md`、`.env.example`、`GLOSSARY.md`、`AGENTS.md`；`docs/design-system/`、`docs/design/REALTIME-ARCHITECTURE-AND-OPS.md`、`docs/guides/`、`docs/dev/API-MIGRATIONS-AND-DEV-GUIDE.md` 以及 `docs/ops/` 全套部署、安全、白名单、在线更新与生命周期手册。
 
 ### 缺陷修复（Fixed）
 - **`DEF-RC-001`**：修复 `src/shared/queue/index.ts` 未转义含 `:` 业务幂等键导致 BullMQ 抛出 `Custom Id cannot contain :`、致使 Outbox 回复/点赞/交易等后台通知进入 `dead_letter` 的问题，新增双射无碰撞 `sanitizeQueueJobId` 并补充真实 Redis/BullMQ 回归测试。

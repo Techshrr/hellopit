@@ -359,7 +359,7 @@ export function PrivacyRequestsClient({
           <Input
             type="text"
             size="sm"
-            placeholder="请求单号（公开编号）"
+            placeholder="请求编号"
             value={lookupId}
             onChange={(e) => setLookupId(e.target.value)}
             className="font-mono"

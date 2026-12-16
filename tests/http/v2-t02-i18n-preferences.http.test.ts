@@ -55,13 +55,12 @@ describe("V2-T02 真实 Next.js HTTP 无前缀多语种协商、缓存隔离与�
     await pool.end();
   });
 
-  it("匿名默认返回 zh-CN 且不被 Accept-Language 覆写；切换 en 后保持无前缀 URL 与 Vary: Cookie 隔离", async () => {
+  it("匿名与已登录均统一渲染简体中文界面，忽略 Accept-Language 与历史 en Cookie 且不存在 /en/ 前缀", async () => {
     // 1. 首次访问即便携带 Accept-Language: en-US，仍必须默认返回 zh-CN
     const defaultRes = await fetch(`${server.baseUrl}/`, {
       headers: { "Accept-Language": "en-US,en;q=0.9" },
     });
     expect(defaultRes.status).toBe(200);
-    // 公共 SSR 页因动态协商 Cookie，必须禁止共享公共跨语言缓存（private / no-store / no-cache）
     const defaultCc = (defaultRes.headers.get("cache-control") ?? "").toLowerCase();
     expect(
       defaultCc.includes("private") || defaultCc.includes("no-store")
@@ -70,7 +69,7 @@ describe("V2-T02 真实 Next.js HTTP 无前缀多语种协商、缓存隔离与�
     expect(defaultHtml).toContain('lang="zh-CN"');
     expect(defaultHtml).toContain("加入 HelloPit");
 
-    // 2. 通过 POST /api/v1/locale 切换为 en，写入 hellopit_locale Cookie
+    // 2. 通过 POST /api/v1/locale 请求 en 也会在当前版本收口固定为 zh-CN
     const switchRes = await fetch(`${server.baseUrl}/api/v1/locale`, {
       method: "POST",
       headers: {
@@ -82,17 +81,17 @@ describe("V2-T02 真实 Next.js HTTP 无前缀多语种协商、缓存隔离与�
     expect(switchRes.status).toBe(200);
     expect(switchRes.headers.get("cache-control")).toContain("no-store");
     const localeCookie = extractCookiePair(switchRes.headers.get("set-cookie"), LOCALE_COOKIE_NAME);
-    expect(localeCookie).toBe(`${LOCALE_COOKIE_NAME}=en`);
+    expect(localeCookie).toBe(`${LOCALE_COOKIE_NAME}=zh-CN`);
 
-    // 3. 携带 Cookie 访问同一无前缀 URL `/`，渲染 English，而缺失 en 词条（sidebar.hotTopicsEmpty）回退 zh-CN
-    const enRes = await fetch(`${server.baseUrl}/`, {
-      headers: { Cookie: localeCookie },
+    // 3. 即使显式携带 en Cookie 访问，SSR 仍始终输出纯简体中文
+    const forcedZhRes = await fetch(`${server.baseUrl}/`, {
+      headers: { Cookie: `${LOCALE_COOKIE_NAME}=en` },
     });
-    expect(enRes.status).toBe(200);
-    const enHtml = await enRes.text();
-    expect(enHtml).toContain('lang="en"');
-    expect(enHtml).toContain("Join HelloPit");
-    expect(enHtml).toContain("暂无热议主题，欢迎发布首个讨论");
+    expect(forcedZhRes.status).toBe(200);
+    const forcedZhHtml = await forcedZhRes.text();
+    expect(forcedZhHtml).toContain('lang="zh-CN"');
+    expect(forcedZhHtml).toContain("加入 HelloPit");
+    expect(forcedZhHtml).toContain("暂无热门帖子，欢迎发布首个讨论");
 
     // 4. 不应存在 /en/ 前缀路由
     const prefixRes = await fetch(`${server.baseUrl}/en/`);
@@ -175,19 +174,19 @@ describe("V2-T02 真实 Next.js HTTP 无前缀多语种协商、缓存隔离与�
       residenceCountryCode: "HK",
     });
 
-    // 即便客户端携带冲突 Cookie `hellopit_locale=zh-CN`，已登录账号的持久化偏好 `en` 仍居第一优先级
+    // SSR 始终保持纯简体中文展示，同时保留时区与地区持久化
     const ssrWithConflictingCookie = await fetch(`${server.baseUrl}/`, {
       headers: {
-        Cookie: `${sessionCookie}; ${LOCALE_COOKIE_NAME}=zh-CN`,
+        Cookie: `${sessionCookie}; ${LOCALE_COOKIE_NAME}=en`,
       },
     });
     expect(ssrWithConflictingCookie.status).toBe(200);
     expect(ssrWithConflictingCookie.headers.get("cache-control")?.toLowerCase()).toContain("private");
     const html = await ssrWithConflictingCookie.text();
-    expect(html).toContain('lang="en"');
-    expect(html).toContain("Verified Member · Trust Level TL0");
-    expect(html).toContain("Nodes");
-    expect(html).toContain("暂无热议主题，欢迎发布首个讨论");
+    expect(html).toContain('lang="zh-CN"');
+    expect(html).toContain("已验证会员 · 信任等级 0 级");
+    expect(html).toContain("社区版块");
+    expect(html).toContain("暂无热门帖子，欢迎发布首个讨论");
 
     // GET /api/v1/auth/preferences 带有 private, no-store
     const getPref = await fetch(`${server.baseUrl}/api/v1/auth/preferences`, {

@@ -83,23 +83,25 @@ HelloPit Design System 2.0 面向「严谨技术讨论 + 轻量交易撮合」�
 
 ---
 
-## 5. 动态网站品牌资产系统与管理后台八分组架构
+## 5. 动态网站品牌资产系统与管理后台九分组架构
 
-### 5.1 动态网站品牌资产（`src/shared/branding/` + `SiteBrandMark`）
+### 5.1 动态网站基础信息与品牌资产（`src/shared/branding/` + `SiteBrandMark`）
 
-- 管理员可在后台「系统设置」在线上传或恢复以下 5 类品牌资产，无需重新构建或重启进程：`logo_light`（浅色标志）、`logo_dark`（深色标志）、`favicon`（浏览器图标）、`email_logo`（系统邮件顶部标志）、`og_image`（网站分享封面图）。
+- 管理员可在后台「系统设置」在线编辑网站名称、副标题、简介、联系邮箱、页脚声明与 SEO 配置，并上传或恢复以下 5 类品牌资产，无需重新构建或重启进程：`logo_light`（浅色标志）、`logo_dark`（深色标志）、`favicon`（浏览器图标）、`email_logo`（系统邮件顶部标志）、`og_image`（网站分享封面图）。
 - 服务端通过魔数校验 + `sharp` 真实解码，严格拦截 SVG / HTML / 脚本载荷与越界尺寸，剥离全部 EXIF/GPS 元数据并重编码为标准 PNG/JPEG，生成 12 位 SHA-256 内容哈希作为版本参数 `?v=<hash>`。
-- 二进制分发路由 `/api/v1/branding/assets/[slot]` 输出 `ETag`、`304` 协商缓存、`X-Content-Type-Options: nosniff`、`Content-Security-Policy: default-src 'none'` 与强不可变缓存头；写入及恢复均写入 `moderation_logs` 并调用 `revalidatePath("/", "layout")` 即时刷新全站。
-- 页眉、页脚（`SiteShell` / `SiteFooter` / `AdminShell` / `AuthShell`）、`layout.tsx` 元数据及系统邮件模板（`email-templates.ts`）统一消费动态品牌资产，未配置时回退至默认几何品牌徽标 `HelloPitLogoMark`。
+- 二进制分发路由 `/api/v1/branding/assets/[slot]` 输出 `ETag`、`304` 协商缓存、`X-Content-Type-Options: nosniff`、`Content-Security-Policy: default-src 'none'` 与强不可变缓存头；写入及恢复均写入 `moderation_logs` 并调用 `revalidatePath("/", "layout")` 即时刷新全站，同步刷新系统邮件页眉页脚品牌内容。
 
-### 5.2 管理后台八分组信息架构（`AdminShell` + `/admin?section=*`）
+### 5.2 管理后台九分组信息架构（`AdminShell` + `/admin?section=*`）
 
-为避免全部治理表单堆叠于单一超长页面，后台重构为 8 个独立可达分组：
+为避免全部治理表单堆叠于单一超长页面，后台重构为 9 个独立可达分组：
 1. **运营概览**（`/admin?section=overview`）：核心待办统计、待初始化警示、快捷分区导览与高敏密码重验证；
-2. **用户管理**（`/admin?section=users`）：版主委任/撤销、信任等级手动覆盖/解除、注册准入与邀请码、永久封禁账号；
-3. **社区治理**（`/admin?section=community`）：一级频道与社区节点编排及交易开放属性开关；
+2. **会员管理**（`/admin?section=users`）：版主委任/撤销、信任等级手动覆盖/解除、注册准入与邀请码、永久封禁账号；
+3. **社区治理**（`/admin?section=community`）：分类与版块编排、交易开关，以及多置顶帖子聚合管理（全站/版块设顶、权重、时效与取消）；
 4. **商家管理**（`/admin?section=merchants`）：商家认证审核队列、经营状态切换与失联所有者紧急恢复；
-5. **交易治理**（`/admin?section=trade`）：交易异常举报联动处置、违规评价隐藏与地区准入开关；
-6. **系统设置**（`/admin?section=settings`）：网站品牌资产设置（置顶）、系统策略参数、中央邮箱域名白名单、不可变法律政策发布与隐私权利请求处置；
-7. **安全审计**（`/admin?section=audit`）：全站不可篡改治理审计日志筛选与核验；
-8. **在线升级**（`/admin/updates`）：独立特权升级通道配置、清单验签、制品校验与回滚记录。
+5. **交易治理**（`/admin?section=trade`）：交易异常举报联动处置与违规评价隐藏；
+6. **法律与合规**（`/admin?section=compliance`）：国家/地区准入开关（ISO 3166-1）、8 份法定文档不可变版本发布与隐私权利工单处置；
+7. **系统设置**（`/admin?section=settings`）：网站基础信息与 SEO 设置、五类品牌资产图标管理、系统策略参数与中央邮箱域名白名单；
+8. **安全审计**（`/admin?section=audit`）：全站不可篡改治理审计日志筛选与核验；
+9. **在线升级**（`/admin/updates`）：独立特权升级通道配置、清单验签、制品校验与回滚记录。
+
+> **关联规范**：[PRODUCT-LANGUAGE-GUIDELINES.md](./PRODUCT-LANGUAGE-GUIDELINES.md) · [TYPOGRAPHY-AND-FORMS.md](./TYPOGRAPHY-AND-FORMS.md) · [PINNED-CAROUSEL.md](./PINNED-CAROUSEL.md)

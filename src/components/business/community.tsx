@@ -156,8 +156,10 @@ export function TopicItem({
         <Avatar name={authorName} size="md" className="mt-0.5 hidden sm:inline-flex" />
 
         <div className="min-w-0 flex-1 space-y-1">
-          <h2 className="flex flex-wrap items-center gap-1.5 text-[14px] font-medium leading-snug text-[var(--hp-text-primary)]">
-            {item.isPinned ? <Badge variant="info">置顶</Badge> : null}
+          <h2 className="flex flex-wrap items-center gap-1.5 text-[15px] font-medium leading-snug text-[var(--hp-text-primary)]">
+            {item.isPinned && (!showNodeBadge || item.pinScope === "global") ? (
+              <Badge variant="info">置顶</Badge>
+            ) : null}
             {item.trade ? (
               <Badge variant="trade">{formatTradeKind(item.trade.tradeKind)}</Badge>
             ) : null}
@@ -266,15 +268,15 @@ export function TopicHeader({
           >
             {topic.node.name}
           </Link>
-          {topic.node.isTradeEnabled ? <Badge variant="trade">交易节点</Badge> : null}
+          {topic.node.isTradeEnabled ? <Badge variant="trade">交易版块</Badge> : null}
           {topic.isPinned ? <Badge variant="info">置顶</Badge> : null}
           {topic.isLocked ? <Badge variant="subtle">已锁定</Badge> : null}
-          {topic.isSunk ? <Badge variant="subtle">已下沉</Badge> : null}
+          {topic.isSunk ? <Badge variant="subtle">已沉底</Badge> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
 
-      <h1 className="text-xl font-semibold leading-snug tracking-tight text-[var(--hp-text-primary)]">
+      <h1 className="text-xl sm:text-2xl font-semibold leading-tight tracking-tight text-[var(--hp-text-primary)]">
         {topic.title}
       </h1>
 

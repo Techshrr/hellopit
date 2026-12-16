@@ -15,6 +15,12 @@ import type { Database } from "@/shared/db";
 import { getEnv } from "@/shared/env";
 import { enqueueOutboxEvent } from "@/shared/outbox";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import {
+  privateAdminChannel,
+  privateMerchantChannel,
+  privateUserChannel,
+  publishRealtimeEvent,
+} from "@/shared/realtime";
 import { getRedis } from "@/shared/redis";
 import { MerchantError } from "./errors";
 import {
@@ -420,6 +426,25 @@ export async function submitMerchantApplication(
     .from(merchantEvidences)
     .where(eq(merchantEvidences.applicationId, app.id));
 
+  await Promise.all([
+    publishRealtimeEvent(
+      [privateMerchantChannel(merchant.id), privateUserChannel(input.actorAccountId)],
+      "merchant.updated",
+      "merchant",
+      {
+        merchantPublicId: merchant.publicId,
+        action: "application_submitted",
+        applicationPublicId: app.publicId,
+      },
+      deps.redis
+    ),
+    publishRealtimeEvent(privateAdminChannel(), "admin.queue_updated", "admin", {
+      queue: "merchants",
+      action: "application_submitted",
+      merchantPublicId: merchant.publicId,
+    }),
+  ]);
+
   return {
     publicId: app.publicId,
     merchantPublicId: merchant.publicId,
@@ -468,7 +493,19 @@ export async function withdrawMerchantVerification(
     );
   }
   if (merchant.operatingStatus === "withdrawn") {
-    return { merchantPublicId: merchant.publicId, operatingStatus: "withdrawn" };
+    await publishRealtimeEvent(
+    [privateMerchantChannel(merchant.id), privateUserChannel(input.actorAccountId)],
+    "merchant.updated",
+    "merchant",
+    {
+      merchantPublicId: merchant.publicId,
+      action: "withdrawn",
+      operatingStatus: "withdrawn",
+    },
+    deps.redis
+  );
+
+  return { merchantPublicId: merchant.publicId, operatingStatus: "withdrawn" };
   }
 
   const clock = deps.clock ?? systemClock;
@@ -523,6 +560,18 @@ export async function withdrawMerchantVerification(
       withdrawnAtFormatted: now.toISOString(),
       merchantCenterUrl: `${getAppUrl(deps)}/merchants/${encodeURIComponent(merchant.slug)}/manage`,
     })
+  );
+
+  await publishRealtimeEvent(
+    [privateMerchantChannel(merchant.id), privateUserChannel(input.actorAccountId)],
+    "merchant.updated",
+    "merchant",
+    {
+      merchantPublicId: merchant.publicId,
+      action: "withdrawn",
+      operatingStatus: "withdrawn",
+    },
+    deps.redis
   );
 
   return { merchantPublicId: merchant.publicId, operatingStatus: "withdrawn" };
@@ -788,6 +837,26 @@ export async function adminReviewMerchantApplication(
     );
   }
 
+  await Promise.all([
+    publishRealtimeEvent(
+      privateMerchantChannel(result.merchant.id),
+      "merchant.updated",
+      "merchant",
+      {
+        merchantPublicId: result.merchant.publicId,
+        action: "application_reviewed",
+        status: result.nextAppStatus,
+        operatingStatus: result.nextOperatingStatus,
+      },
+      deps.redis
+    ),
+    publishRealtimeEvent(privateAdminChannel(), "admin.queue_updated", "admin", {
+      queue: "merchants",
+      action: "application_reviewed",
+      merchantPublicId: result.merchant.publicId,
+    }),
+  ]);
+
   return {
     applicationPublicId: result.app.publicId,
     merchantPublicId: result.merchant.publicId,
@@ -962,6 +1031,25 @@ export async function adminSetMerchantOperatingStatus(
       })
     );
   }
+
+  await Promise.all([
+    publishRealtimeEvent(
+      privateMerchantChannel(merchant.id),
+      "merchant.updated",
+      "merchant",
+      {
+        merchantPublicId: merchant.publicId,
+        action: "operating_status_changed",
+        toStatus: input.nextStatus,
+      },
+      deps.redis
+    ),
+    publishRealtimeEvent(privateAdminChannel(), "admin.queue_updated", "admin", {
+      queue: "merchants",
+      action: "operating_status_changed",
+      merchantPublicId: merchant.publicId,
+    }),
+  ]);
 
   return {
     merchantPublicId: merchant.publicId,

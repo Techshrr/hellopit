@@ -155,7 +155,7 @@ describe("T21 真实 Next.js HTTP Admin 权限拦截、邀请制注册流转与�
 
     // /register SSR 页面渲染邀请码输入框
     const registerPageHtml = await (await fetch(`${server.baseUrl}/register`)).text();
-    expect(registerPageHtml).toContain("一次性邀请码");
+    expect(registerPageHtml).toContain("注册邀请码");
 
     // 无码注册被拒 403
     const uninvitedReg = await fetch(`${server.baseUrl}/api/v1/auth/register`, {

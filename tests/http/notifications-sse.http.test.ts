@@ -244,7 +244,7 @@ describe("T18 真实 Next.js HTTP SSE 实时推送、未授权拦截与断线 RE
         headers: { Cookie: author.cookie },
       })
     ).text();
-    expect(pageHtml).toContain("通知中心");
+    expect(pageHtml).toContain("消息中心");
     expect(pageHtml).toContain("[HTTP_T18] SSE 实时通知主题");
 
     const markAllRes = await fetch(`${server.baseUrl}/api/v1/notifications/read`, {

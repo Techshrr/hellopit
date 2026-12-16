@@ -6,10 +6,18 @@ import {
   type PublicAuthorSummary,
 } from "@/modules/identity";
 import { markMediaAssetsReferenced } from "@/modules/media";
+import { listNodesByIds } from "@/modules/taxonomy";
 import { systemClock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { enqueueOutboxEvent } from "@/shared/outbox";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import {
+  publicGlobalChannel,
+  publicNodeChannel,
+  publicTabChannel,
+  publicTopicChannel,
+  publishRealtimeEvent,
+} from "@/shared/realtime";
 import { DiscussionError } from "./errors";
 import { listAppendsByTargets, type PublicAppendItem } from "./lifecycle-service";
 import { enhanceDiscussionRefsHtml, renderSafeMarkdown } from "./markdown";
@@ -253,15 +261,46 @@ export async function createReply(
         clock,
       });
 
-      return { replyRow, bumped };
+      return {
+        replyRow,
+        bumped,
+        topicNodeId: topic.nodeId,
+        topicReplyCount: topic.replyCount + 1,
+        topicLastActiveAt: (bumped ? now : topic.lastActiveAt).toISOString(),
+      };
     });
   });
 
   await syncReplySearchIndex(deps.db, created.replyRow.id);
 
-  const authorMap = await getPublicAuthorsByIds(deps.db, [input.authorAccountId]);
+  const [authorMap, nodes] = await Promise.all([
+    getPublicAuthorsByIds(deps.db, [input.authorAccountId]),
+    listNodesByIds(deps.db, [created.topicNodeId]).catch(() => []),
+  ]);
+  const reply = toPublicReplyItem(created.replyRow, authorMap);
+  const node = nodes[0];
+  const channels = [
+    publicTopicChannel(input.topicPublicId),
+    publicGlobalChannel(),
+    ...(node ? [publicNodeChannel(node.slug), publicTabChannel(node.tabSlug)] : []),
+  ];
+  await publishRealtimeEvent(
+    channels,
+    "topic.reply_created",
+    "community",
+    {
+      topicPublicId: input.topicPublicId,
+      replyPublicId: reply.publicId,
+      floor: reply.floor,
+      replyCount: created.topicReplyCount,
+      lastActiveAt: created.topicLastActiveAt,
+      authorUsername: reply.author.username,
+    },
+    deps.redis
+  );
+
   return {
-    reply: toPublicReplyItem(created.replyRow, authorMap),
+    reply,
     bumped: created.bumped,
   };
 }

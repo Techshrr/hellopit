@@ -11,13 +11,23 @@ import {
   getPublicAuthorsByIds,
   setAccountMuteUntil,
 } from "@/modules/identity";
-import { getNodeBySlug } from "@/modules/taxonomy";
+import { getNodeBySlug, listNodesByIds } from "@/modules/taxonomy";
 import { systemClock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { getEnv } from "@/shared/env";
 import { formatDateTimeInZone } from "@/shared/i18n";
 import { enqueueOutboxEvent, type DbOrTx } from "@/shared/outbox";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import {
+  privateAdminChannel,
+  privateUserChannel,
+  publicGlobalChannel,
+  publicNodeChannel,
+  publicPinsChannel,
+  publicTabChannel,
+  publicTopicChannel,
+  publishRealtimeEvent,
+} from "@/shared/realtime";
 import { ModerationError } from "./errors";
 import {
   assertAdminRole,
@@ -195,6 +205,13 @@ export async function createReport(
       updatedAt: now,
     });
     return { publicId, status: "pending" };
+  }).then(async (res) => {
+    await publishRealtimeEvent(privateAdminChannel(), "admin.queue_updated", "admin", {
+      queue: "reports",
+      action: "created",
+      reportPublicId: res.publicId,
+    });
+    return res;
   });
 }
 
@@ -342,6 +359,24 @@ export async function resolveReport(
     });
   });
 
+  await Promise.all([
+    publishRealtimeEvent(privateAdminChannel(), "admin.queue_updated", "admin", {
+      queue: "reports",
+      action: input.resolutionStatus,
+      reportPublicId: report.publicId,
+    }),
+    publishRealtimeEvent(
+      privateUserChannel(report.reporterAccountId),
+      "trade.report_updated",
+      "user",
+      {
+        reportPublicId: report.publicId,
+        status: input.resolutionStatus,
+        reporterVisibleStatus: visibleStatus,
+      }
+    ),
+  ]);
+
   return {
     publicId: report.publicId,
     status: input.resolutionStatus,
@@ -364,6 +399,9 @@ export async function moderateTopicFlag(
     topicPublicId: string;
     action: TopicFlagModerationAction;
     reason: string;
+    pinScope?: "global" | "node";
+    pinPriority?: number;
+    pinExpiresAt?: Date | null;
     now?: Date;
   }
 ): Promise<{ ok: true; action: TopicFlagModerationAction }> {
@@ -378,11 +416,26 @@ export async function moderateTopicFlag(
   }
 
   const staffRole = await assertCanModerateNode(db, actor, meta.nodeId);
+  if (input.action === "pin" && input.pinScope === "global" && staffRole !== "admin") {
+    throw new ModerationError("ADMIN_REQUIRED", 403, "仅管理员可设置全站置顶");
+  }
+  if (input.action === "unpin" && meta.pinScope === "global" && staffRole !== "admin") {
+    throw new ModerationError("ADMIN_REQUIRED", 403, "仅管理员可取消全站置顶");
+  }
+
   const now = input.now ?? systemClock.now();
+  if (input.pinExpiresAt && input.pinExpiresAt.getTime() <= now.getTime()) {
+    throw new ModerationError("INVALID_PIN_EXPIRY", 400, "置顶有效期必须晚于当前时间");
+  }
 
   const patch =
     input.action === "pin"
-      ? { isPinned: true }
+      ? {
+          isPinned: true,
+          pinScope: input.pinScope ?? "node",
+          pinPriority: input.pinPriority ?? 0,
+          pinExpiresAt: input.pinExpiresAt ?? null,
+        }
       : input.action === "unpin"
         ? { isPinned: false }
         : input.action === "sink"
@@ -411,6 +464,37 @@ export async function moderateTopicFlag(
     reason,
     now,
   });
+
+  const nodes = await listNodesByIds(db, [updated.nodeId]).catch(() => []);
+  const node = nodes[0];
+  const nodeChannels = node ? [publicNodeChannel(node.slug), publicTabChannel(node.tabSlug)] : [];
+
+  if (input.action === "pin" || input.action === "unpin") {
+    await publishRealtimeEvent(
+      [publicPinsChannel(), publicGlobalChannel(), publicTopicChannel(input.topicPublicId), ...nodeChannels],
+      "topic.pin_changed",
+      "community",
+      {
+        action: input.action,
+        topicPublicId: input.topicPublicId,
+        isPinned: input.action === "pin",
+        pinScope: updated.after.pinScope,
+        pinPriority: updated.after.pinPriority,
+      }
+    );
+  } else {
+    await publishRealtimeEvent(
+      [publicTopicChannel(input.topicPublicId), publicGlobalChannel(), ...nodeChannels],
+      "topic.moderated",
+      "community",
+      {
+        action: input.action,
+        topicPublicId: input.topicPublicId,
+        isSunk: updated.after.isSunk,
+        isLocked: updated.after.isLocked,
+      }
+    );
+  }
 
   return { ok: true, action: input.action };
 }
@@ -472,6 +556,28 @@ export async function moderateMoveTopicNode(
     reason,
     now,
   });
+
+  const prevNodes = await listNodesByIds(db, [moved.previousNodeId]).catch(() => []);
+  const prevNode = prevNodes[0];
+  const channels = [
+    publicTopicChannel(input.topicPublicId),
+    publicGlobalChannel(),
+    publicNodeChannel(targetNode.slug),
+    publicTabChannel(targetNode.tabSlug),
+    ...(prevNode ? [publicNodeChannel(prevNode.slug), publicTabChannel(prevNode.tabSlug)] : []),
+  ];
+  await publishRealtimeEvent(channels, "topic.moderated", "community", {
+    action: "moved",
+    topicPublicId: input.topicPublicId,
+    previousNodeSlug: prevNode?.slug ?? null,
+    targetNodeSlug: targetNode.slug,
+  });
+  if (meta.isPinned) {
+    await publishRealtimeEvent([publicPinsChannel(), ...channels], "topic.pin_changed", "community", {
+      action: "moved",
+      topicPublicId: input.topicPublicId,
+    });
+  }
 
   return {
     topicPublicId: moved.topicPublicId,

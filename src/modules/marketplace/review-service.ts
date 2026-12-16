@@ -6,6 +6,7 @@ import type { Database } from "@/shared/db";
 import { getEnv } from "@/shared/env";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
 import { MarketplaceError } from "./errors";
+import { publishTradeRealtimeEvent } from "./realtime-helper";
 import { merchantReputationStats, tradeReviews, tradeTransactions } from "./schema";
 import {
   assertActorAuthorizedForParty,
@@ -265,6 +266,7 @@ export async function submitTradeReview(
   const repeatWindowDays = getRepeatWindowDays(deps);
 
   try {
+    let txParties: [TradePartyRef, TradePartyRef] | null = null;
     await deps.db.transaction(async (tx) => {
       const lockedTxs = await tx
         .select()
@@ -276,6 +278,11 @@ export async function submitTradeReview(
       if (!row) {
         throw new MarketplaceError("TRANSACTION_NOT_FOUND", 404, "对应交易记录不存在");
       }
+
+      txParties = [
+        { partyType: row.buyerPartyType as "member" | "merchant", partyId: row.buyerPartyId },
+        { partyType: row.sellerPartyType as "member" | "merchant", partyId: row.sellerPartyId },
+      ];
 
       if (row.status !== "Completed" || !row.completedAt) {
         throw new MarketplaceError(
@@ -428,7 +435,19 @@ export async function submitTradeReview(
       }
     });
 
-    return getTransactionReviewsForParticipant(deps, input.transactionPublicId, input.actorAccountId);
+    const panel = await getTransactionReviewsForParticipant(deps, input.transactionPublicId, input.actorAccountId);
+    if (txParties) {
+      await publishTradeRealtimeEvent(
+        txParties,
+        "trade.review_updated",
+        {
+          action: "submitted",
+          transactionPublicId: input.transactionPublicId,
+        },
+        deps.redis
+      );
+    }
+    return panel;
   } catch (err) {
     rethrowTxError(err);
   }
@@ -531,10 +550,32 @@ export async function publishExpiredDoubleBlindReviews(
         });
       }
 
-      return true;
+      return txPublicId
+        ? {
+            txPublicId,
+            reviewerParty: {
+              partyType: rev.reviewerPartyType as "member" | "merchant",
+              partyId: rev.reviewerPartyId,
+            },
+            revieweeParty: {
+              partyType: rev.revieweePartyType as "member" | "merchant",
+              partyId: rev.revieweePartyId,
+            },
+          }
+        : null;
     });
 
-    if (processed) publishedCount += 1;
+    if (processed) {
+      publishedCount += 1;
+      await publishTradeRealtimeEvent(
+        [processed.reviewerParty, processed.revieweeParty],
+        "trade.review_updated",
+        {
+          action: "published",
+          transactionPublicId: processed.txPublicId,
+        }
+      );
+    }
   }
 
   return { scannedCount, publishedCount };
@@ -563,6 +604,7 @@ export async function replyToTradeReview(
   try {
     let txPublicId = "";
     let revieweeParty!: TradePartyRef;
+    let reviewerPartyRef: TradePartyRef | null = null;
 
     await deps.db.transaction(async (tx) => {
       const locked = await tx
@@ -640,6 +682,7 @@ export async function replyToTradeReview(
         partyType: rev.reviewerPartyType as "member" | "merchant",
         partyId: rev.reviewerPartyId,
       };
+      reviewerPartyRef = reviewerParty;
       const reviewerRecipients = await resolvePartyNotificationAccountIds(deps.db, reviewerParty);
       if (txPublicId) {
         await enqueueTransactionEmails(tx, deps.db, clock, {
@@ -665,6 +708,18 @@ export async function replyToTradeReview(
       revieweeParty,
       false
     );
+    if (txPublicId && reviewerPartyRef) {
+      await publishTradeRealtimeEvent(
+        [revieweeParty, reviewerPartyRef],
+        "trade.review_updated",
+        {
+          action: "replied",
+          transactionPublicId: txPublicId,
+          reviewPublicId: input.reviewPublicId.trim(),
+        },
+        deps.redis
+      );
+    }
     return mapped[0]!;
   } catch (err) {
     rethrowTxError(err);

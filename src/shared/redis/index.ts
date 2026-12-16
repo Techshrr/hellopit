@@ -5,12 +5,14 @@ export function createRedisClient(
   redisUrl: string = getEnv().REDIS_URL,
   options?: { keyPrefix?: string }
 ): Redis {
-  return new Redis(redisUrl, {
+  const client = new Redis(redisUrl, {
     maxRetriesPerRequest: 3,
     enableReadyCheck: true,
     lazyConnect: true,
     ...(options?.keyPrefix ? { keyPrefix: options.keyPrefix } : {}),
   });
+  client.on("error", () => undefined);
+  return client;
 }
 
 let sharedRedis: Redis | null = null;

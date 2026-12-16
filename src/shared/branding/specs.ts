@@ -128,3 +128,45 @@ export function createEmptyPublicSiteBranding(): PublicSiteBranding {
     },
   };
 }
+
+export interface SiteBasicSettings {
+  siteName: string;
+  shortName: string;
+  tagline: string;
+  description: string;
+  copyright: string;
+  contactEmail: string;
+  contactUrl: string;
+  seoTitleTemplate: string;
+  seoKeywords: string;
+  seoDescription: string;
+  updatedAt: string | null;
+}
+
+export const DEFAULT_SITE_BASIC_SETTINGS: SiteBasicSettings = {
+  siteName: "HelloPit",
+  shortName: "HelloPit",
+  tagline: "克制秩序与现代互动兼备的技术社区与轻量交易信息平台",
+  description: "融合清晰秩序感与流畅实时交互的技术讨论社区与轻量交易信息撮合平台。",
+  copyright: "© 2026 HelloPit",
+  contactEmail: "",
+  contactUrl: "/help#contact",
+  seoTitleTemplate: "{title} — {siteName}",
+  seoKeywords: "HelloPit,技术社区,开发讨论,轻量交易,独立社区",
+  seoDescription: "高信噪比技术讨论、线性楼层沉淀与可信轻量交易信息撮合社区。",
+  updatedAt: null,
+};
+
+export function createDefaultSiteBasicSettings(): SiteBasicSettings {
+  return { ...DEFAULT_SITE_BASIC_SETTINGS };
+}
+
+export function formatSeoPageTitle(
+  pageTitle: string,
+  settings: Pick<SiteBasicSettings, "siteName" | "seoTitleTemplate">
+): string {
+  const tpl = settings.seoTitleTemplate.trim() || "{title} — {siteName}";
+  return tpl
+    .replaceAll("{title}", pageTitle)
+    .replaceAll("{siteName}", settings.siteName || DEFAULT_SITE_BASIC_SETTINGS.siteName);
+}

@@ -9,7 +9,7 @@ import {
   Card,
   ConfirmDialog,
   GitHubBrandIcon,
-  Input,
+  PasswordInput,
   toast,
 } from "@/components/ui";
 import { cn } from "@/design-system";
@@ -142,8 +142,7 @@ export function SettingsCredentialsPanel({
           <div className="flex flex-wrap items-center gap-2">
             {summary.hasPassword ? (
               <form onSubmit={handleReauth} className="flex flex-1 items-center gap-2">
-                <Input
-                  type="password"
+                <PasswordInput
                   size="sm"
                   required
                   placeholder="输入当前密码完成重验证"
@@ -210,15 +209,14 @@ export function SettingsCredentialsPanel({
             </span>
           </div>
           <form onSubmit={handleSetPassword} className="flex items-center gap-1.5">
-            <Input
-              type="password"
+            <PasswordInput
               size="sm"
               required
               minLength={8}
               placeholder={summary.hasPassword ? "新密码（至少 8 位）" : "设置初始密码"}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="h-7 min-w-0 flex-1 text-xs"
+              className="h-8 min-w-0 flex-1 text-xs"
             />
             <Button type="submit" size="xs" disabled={busy}>
               {summary.hasPassword ? "更新" : "设置"}

@@ -6,6 +6,7 @@ import {
   ArrowUpCircle,
   Layers,
   LayoutDashboard,
+  Scale,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -19,7 +20,8 @@ import { StatisticsPanel } from "@/components/business";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { Alert, buttonVariants, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
 import { cn } from "@/design-system";
-import { safeGetPublicSiteBranding } from "@/shared/branding";
+import { safeGetPublicSiteConfig } from "@/shared/branding";
+import { listPinnedTopics } from "@/modules/discussion";
 import {
   getIdentityDeps,
   isSessionReauthenticated,
@@ -97,7 +99,8 @@ export default async function AdminPage({
     reports,
     governanceReviews,
     moderationLogs,
-    branding,
+    pinnedTopics,
+    siteConfig,
   ] = await Promise.all([
     adminListTaxonomy(modDb, actor),
     adminListNodeModerators(modDb, actor),
@@ -112,8 +115,10 @@ export default async function AdminPage({
     listReports(modDb, actor, { limit: 50 }),
     adminListGovernanceTradeReviews(db, 30),
     listModerationLogs(modDb, actor, { limit: 50 }),
-    safeGetPublicSiteBranding(),
+    listPinnedTopics(db, { includeAllForAdmin: true }),
+    safeGetPublicSiteConfig(),
   ]);
+  const { branding, settings: siteSettings } = siteConfig;
 
   const pendingMerchantCount = merchantApplications.filter((app) =>
     ["Submitted", "UnderReview", "NeedsInformation", "submitted", "under_review", "needs_information"].includes(
@@ -136,11 +141,12 @@ export default async function AdminPage({
       activePath="/admin"
       activeSection={activeSection}
       branding={branding}
+      siteSettings={siteSettings}
     >
       <div className="flex flex-wrap items-start justify-between gap-3 rounded-[var(--hp-radius-lg)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-5 py-4">
         <div>
           <h1 className="text-base font-semibold text-[var(--hp-text-primary)]">
-            {currentSectionMeta.label} — HelloPit 管理后台
+            {currentSectionMeta.label} — {siteSettings.siteName} 管理后台
           </h1>
           <p className="mt-1 text-xs text-[var(--hp-text-muted)]">
             {currentSectionMeta.description}；所有高敏操作强制执行身份验证并留痕。
@@ -189,6 +195,7 @@ export default async function AdminPage({
                     community: Layers,
                     merchants: Store,
                     trade: ShieldCheck,
+                    compliance: Scale,
                     settings: Settings,
                     audit: ScrollText,
                     updates: ArrowUpCircle,
@@ -221,6 +228,8 @@ export default async function AdminPage({
       <AdminConsoleClient
         activeSection={activeSection}
         initialBranding={branding}
+        initialSiteSettings={siteSettings}
+        initialPinnedTopics={pinnedTopics}
         initialTabs={taxonomy.tabs}
         initialNodes={taxonomy.nodes}
         initialModeratorBindings={moderatorBindings}

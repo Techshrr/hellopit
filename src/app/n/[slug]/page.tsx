@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
-import { TopicListRows, TopicSortBar } from "@/components/discussion/TopicListRows";
+import { TopicListLiveClient } from "@/components/discussion/TopicListLiveClient";
+import { TopicSortBar } from "@/components/discussion/TopicListRows";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { Badge, Breadcrumb, Button, buttonVariants, Card, NativeSelect } from "@/components/ui";
 import { cn } from "@/design-system";
 import {
+  listPinnedTopics,
   listTopics,
   TRADE_KINDS,
   TRADE_STATUSES,
@@ -16,6 +18,7 @@ import {
 } from "@/modules/discussion";
 import { listIgnoredTopicIds } from "@/modules/engagement";
 import { getNodeBySlug, listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
+import { formatSeoPageTitle, safeGetPublicSiteSettings } from "@/shared/branding";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 import { getEnv } from "@/shared/env";
@@ -44,12 +47,12 @@ function normalizeSort(raw?: string | string[]): TopicSortMode {
 }
 
 export async function generateMetadata({ params }: NodePageProps): Promise<Metadata> {
-  const { slug } = await params;
+  const [{ slug }, settings] = await Promise.all([params, safeGetPublicSiteSettings()]);
   const decodedSlug = decodeURIComponent(slug);
   const node = await getNodeBySlug(getDb(), decodedSlug);
   if (!node) {
     return {
-      title: `${zhCN.errors.notFound} — ${zhCN.site.name}`,
+      title: formatSeoPageTitle(zhCN.errors.notFound, settings),
     };
   }
 
@@ -59,8 +62,8 @@ export async function generateMetadata({ params }: NodePageProps): Promise<Metad
   ).toString();
 
   return {
-    title: `${node.name} — ${zhCN.site.name}`,
-    description: node.description || `${node.tabName} / ${node.name}`,
+    title: formatSeoPageTitle(node.name, settings),
+    description: node.description || `${node.tabName} / ${node.name} · ${settings.tagline}`,
     alternates: { canonical: canonicalUrl },
   };
 }
@@ -95,14 +98,16 @@ export default async function NodePage({ params, searchParams }: NodePageProps) 
       ? await listIgnoredTopicIds(db, access.auth.accountId)
       : undefined;
 
-  const [tabNodes, topicFeed] = await Promise.all([
+  const [tabNodes, pinnedTopics, topicFeed] = await Promise.all([
     listActiveNodes(db, { tabSlug: node.tabSlug }),
+    listPinnedTopics(db, { nodeSlug: node.slug, excludeTopicIds }),
     listTopics(db, {
       sort,
       nodeSlug: node.slug,
       tradeKind: node.isTradeEnabled ? tradeKind : undefined,
       tradeStatus: node.isTradeEnabled ? tradeStatus : undefined,
       excludeTopicIds,
+      excludePinned: true,
     }),
   ]);
 
@@ -189,7 +194,17 @@ export default async function NodePage({ params, searchParams }: NodePageProps) 
           ) : null}
         </header>
 
-        <TopicListRows items={topicFeed.items} showNodeBadge={false} />
+        <TopicListLiveClient
+          key={`${node.slug}:${sort}:${tradeKind ?? ""}:${tradeStatus ?? ""}`}
+          initialPinnedTopics={pinnedTopics}
+          initialTopics={topicFeed.items}
+          tabSlug={node.tabSlug}
+          nodeSlug={node.slug}
+          sort={sort}
+          tradeKind={node.isTradeEnabled ? tradeKind : undefined}
+          tradeStatus={node.isTradeEnabled ? tradeStatus : undefined}
+          showNodeBadge={false}
+        />
       </Card>
     </SiteShell>
   );

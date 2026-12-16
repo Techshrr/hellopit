@@ -1,18 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { CheckCheck } from "lucide-react";
+import {
+  useRealtimeStream,
+  type IncomingStreamEvent,
+} from "@/components/realtime/useRealtimeStream";
 import { Badge, Button, EmptyState, List, ListItem, toast } from "@/components/ui";
 import { cn } from "@/design-system";
 import type { PublicNotificationItem } from "@/modules/notification";
 import { formatDateTimeCn } from "@/shared/copy/labels";
 
 const TYPE_LABELS: Record<string, string> = {
-  reply: "主题回复",
+  reply: "帖子回复",
   mention: "@提及",
   watch_reply: "关注动态",
-  upvote_aggregate: "赞同聚合",
+  upvote_aggregate: "点赞聚合",
   system: "系统通知",
 };
 
@@ -20,6 +24,8 @@ export interface NotificationCenterClientProps {
   initialItems: PublicNotificationItem[];
   initialUnreadCount: number;
 }
+
+const NOTIFICATION_EVENT_KINDS = ["notification"] as const;
 
 export function NotificationCenterClient({
   initialItems,
@@ -29,6 +35,36 @@ export function NotificationCenterClient({
   const [unreadCount, setUnreadCount] = useState(initialUnreadCount);
   const [filterUnreadOnly, setFilterUnreadOnly] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const syncNotifications = useCallback(async () => {
+    try {
+      const res = await fetch("/api/v1/notifications?limit=50", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        items?: PublicNotificationItem[];
+        unreadCount?: number;
+      };
+      if (Array.isArray(json.items)) setItems(json.items);
+      if (typeof json.unreadCount === "number") setUnreadCount(json.unreadCount);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleRealtimeNotification = useCallback(
+    (evt: IncomingStreamEvent) => {
+      if (evt.kind !== "notification") return;
+      void syncNotifications();
+    },
+    [syncNotifications]
+  );
+
+  useRealtimeStream({
+    url: "/api/v1/notifications/stream",
+    eventKinds: NOTIFICATION_EVENT_KINDS,
+    onEvent: handleRealtimeNotification,
+    onFallbackPoll: syncNotifications,
+  });
 
   async function markAllRead() {
     if (busy || unreadCount === 0) return;

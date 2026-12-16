@@ -80,7 +80,7 @@ describe("T07 SSR 导航、Node 路由与 Taxonomy API 真实 HTTP 测试", () =
     const tabHtml = await tabRes.text();
     expect(tabHtml).toContain("交易频道");
     expect(tabHtml).toContain("优惠信息");
-    expect(tabHtml).toContain("交易节点");
+    expect(tabHtml).toContain("交易版块");
     expect(tabHtml).toContain(`href="${server.baseUrl}/?tab=http-t07-trade"`);
   });
 
@@ -89,7 +89,7 @@ describe("T07 SSR 导航、Node 路由与 Taxonomy API 真实 HTTP 测试", () =
     expect(nodeRes.status).toBe(200);
     const nodeHtml = await nodeRes.text();
     expect(nodeHtml).toContain("优惠信息");
-    expect(nodeHtml).toContain("交易节点");
+    expect(nodeHtml).toContain("交易版块");
     expect(nodeHtml).toContain(`href="${server.baseUrl}/n/http-t07-deals"`);
 
     const notFoundRes = await fetch(`${server.baseUrl}/n/http-t07-does-not-exist`);

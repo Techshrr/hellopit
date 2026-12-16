@@ -11,7 +11,7 @@
 
 1. **Web 服务进程（`web`）**
    - 启动命令：`sh -c "node dist/migrate.cjs && exec node server.js"`
-   - 监听端口：`PORT=3000`（`HOSTNAME="0.0.0.0"`），承载 Next.js SSR / Server Components、REST API（`/api/v1/*`）与 SSE 实时通知流（`/api/v1/notifications/stream`）。
+   - 监听端口：`PORT=3000`（`HOSTNAME="0.0.0.0"`），承载 Next.js SSR / Server Components、REST API（`/api/v1/*`）与双轨 SSE 实时流（公开 `/api/v1/stream/community` 与私有 `/api/v1/notifications/stream`）。
    - 容器健康检查：`GET http://127.0.0.1:3000/api/health`，停机宽限期 `stop_grace_period: 15s`。
 2. **后台异步 Worker 进程（`worker`）**
    - 启动命令：`sh -c "node dist/migrate.cjs && exec node dist/worker.cjs"`
@@ -66,7 +66,7 @@
 1. **防死锁全局咨询锁（`MIGRATION_ADVISORY_LOCK_ID = 88420191`）**
    - 通过非阻塞 `SELECT pg_try_advisory_lock(88420191)` 在 Node 侧退避轮询抢锁；等待方不开启空闲 PostgreSQL 事务，从而避免阻塞阶段 B 的 `CREATE INDEX CONCURRENTLY`。
 2. **阶段 A（Drizzle 事务段）**
-   - 在单事务内先执行 `SET LOCAL lock_timeout = '<MIGRATION_LOCK_TIMEOUT_MS>ms'`，按序应用 `drizzle/0000`–`0033`；若锁等待超时或 SQL 报错，事务完整回滚且 `migrate.cjs` 以非零退出码退出，**阻止应用在损坏结构上启动**。
+   - 在单事务内先执行 `SET LOCAL lock_timeout = '<MIGRATION_LOCK_TIMEOUT_MS>ms'`，按序应用 `drizzle/0000`–`0035`；若锁等待超时或 SQL 报错，事务完整回滚且 `migrate.cjs` 以非零退出码退出，**阻止应用在损坏结构上启动**。
 3. **阶段 B（非事务在线维护段）**
    - 阶段 A 提交后，在 autocommit 连接上执行在线操作（例如 `CREATE INDEX CONCURRENTLY topics_merchant_created_idx` 与 `ALTER TABLE topics VALIDATE CONSTRAINT topics_author_party_consistency_chk`）。
    - 若历史阶段 B 曾中断并留下 `indisvalid = false` 的无效索引，下一次启动 `runMigrationsWithLock` 会自动检测、`DROP INDEX CONCURRENTLY IF EXISTS` 清理并重新完成创建与校验，确保零人工干预自愈。
@@ -79,7 +79,7 @@
 
 ### 4.1 首次上线标准操作顺序
 1. **接入层隔离**：在反向代理 / 负载均衡保持维护状态，暂不放行公网流量。
-2. **执行迁移与服务就绪**：启动 `postgres`、`redis`、`web`、`worker`，确认双方日志均输出 `Database migrations (Stage A + Stage B) completed successfully`（包含 `0000`–`0034`）。
+2. **执行迁移与服务就绪**：启动 `postgres`、`redis`、`web`、`worker`，确认双方日志均输出 `Database migrations (Stage A + Stage B) completed successfully`（包含 `0000`–`0035`）。
 3. **验证探针初始态**：请求内部健康探针：
    ```bash
    curl -s http://127.0.0.1:3000/api/health
@@ -91,8 +91,8 @@
    ```
    浏览器访问 `/setup` 粘贴该一次性凭证，设置管理员用户名与高强度密码（>= 10 位）。凭证消费后立即作废。
 5. **管理员登录后台配置中央邮箱域名白名单**：
-   - 前往 `/login` 使用刚刚创建的**管理员用户名 + 密码**登录，进入 `/admin`；
-   - 在顶部完成「高敏密码重验证」，在 `#admin-email-allowlist` 单条或批量添加经审批的允许邮箱域名；
+   - 前往 `/admin/login` 使用刚刚创建的**管理员用户名 + 密码**登录，进入 `/admin`；
+   - 在顶部完成「密码重验证」，在「系统设置」单条或批量添加经审批的允许邮箱域名；
    - 再次调用 `/api/health` 确认 `allowlistConfigured: true`、`checks.emailAllowlist: "configured"`。
 6. **完成合规准入配置后放行公网流量**（详尽操作参见 [ADMIN-OPERATIONS-GUIDE.md](./ADMIN-OPERATIONS-GUIDE.md) 与 [DEPLOYMENT-CONFIGURATION.md](../product/v2/DEPLOYMENT-CONFIGURATION.md)）。
 

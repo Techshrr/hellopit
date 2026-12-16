@@ -73,6 +73,15 @@
   --hp-font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
   --hp-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --hp-text-page-title: 1.5rem;
+  --hp-text-section: 1.125rem;
+  --hp-text-card-title: 0.9375rem;
+  --hp-text-body: 0.9375rem;
+  --hp-text-form-label: 0.875rem;
+  --hp-text-input: 0.875rem;
+  --hp-text-helper: 0.75rem;
+  --hp-text-button: 0.875rem;
+  --hp-text-meta: 0.75rem;
 
   /* 间距、圆角、阴影、动效 */
   --hp-radius-sm: 0.25rem;

@@ -50,7 +50,7 @@ export default async function ModerationPage() {
         <CardHeader>
           <CardTitle as="h1" className="text-base">社区治理与审计日志工作台</CardTitle>
           <CardDescription>
-            严格受节点级权限与角色等级边界约束；全部操作不可篡改记录至治理审计日志。
+            严格受版块权限与角色等级边界约束；全部操作不可篡改记录至治理审计日志。
           </CardDescription>
         </CardHeader>
         <CardContent>

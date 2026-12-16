@@ -245,5 +245,57 @@ describe("网站动态品牌资产管理 HTTP 集成测试", () => {
     const logsText = await logsRes.text();
     expect(logsText).toContain("branding_asset_updated");
     expect(logsText).toContain("branding_asset_reset");
+
+    // 8. 网站基本信息与 SEO 配置持久化、首页即时生效与恢复默认
+    const memSettingsRes = await fetch(`${server.baseUrl}/api/v1/admin/branding/settings`, {
+      method: "PATCH",
+      headers: {
+        Origin: server.baseUrl,
+        Cookie: member.cookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        siteName: "HackSite",
+        shortName: "Hack",
+        tagline: "hack",
+        description: "hack",
+        copyright: "© 2026 Hack",
+        seoTitleTemplate: "{title} — {siteName}",
+      }),
+    });
+    expect(memSettingsRes.status).toBe(403);
+
+    const saveSettingsRes = await fetch(`${server.baseUrl}/api/v1/admin/branding/settings`, {
+      method: "PATCH",
+      headers: {
+        Origin: server.baseUrl,
+        Cookie: admin.cookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        siteName: "HelloPit CustomHub",
+        shortName: "CustomHub",
+        tagline: "定制化品牌副标题验证",
+        description: "持久化的站点简介验证",
+        copyright: "© 2026 CustomHub Ltd.",
+        contactEmail: "hello@example.com",
+        contactUrl: "/help#contact",
+        seoTitleTemplate: "{title} · {siteName}",
+        seoKeywords: "CustomHub,Tech",
+        seoDescription: "CustomHub SEO Description",
+      }),
+    });
+    expect(saveSettingsRes.status).toBe(200);
+    const homeAfterSettings = await (await fetch(`${server.baseUrl}/`)).text();
+    expect(homeAfterSettings).toContain("HelloPit CustomHub");
+    expect(homeAfterSettings).toContain("© 2026 CustomHub Ltd.");
+
+    const resetSettingsRes = await fetch(`${server.baseUrl}/api/v1/admin/branding/settings`, {
+      method: "DELETE",
+      headers: { Origin: server.baseUrl, Cookie: admin.cookie },
+    });
+    expect(resetSettingsRes.status).toBe(200);
+    const homeAfterReset = await (await fetch(`${server.baseUrl}/`)).text();
+    expect(homeAfterReset).toContain("© 2026 HelloPit");
   });
 });

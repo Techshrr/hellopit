@@ -7,7 +7,7 @@ import type { TopicListItem, TopicSortMode } from "@/modules/discussion";
 const SORT_LABELS: Array<{ key: TopicSortMode; label: string }> = [
   { key: "active", label: "最新活跃" },
   { key: "latest", label: "最新发布" },
-  { key: "hot", label: "热门" },
+  { key: "hot", label: "热门帖子" },
 ];
 
 export function TopicSortBar({
@@ -59,8 +59,8 @@ export function TopicListRows({
       <div data-topic-row tabIndex={-1} className="p-4 outline-none">
         <EmptyState
           compact
-          title="当前频道暂无讨论主题"
-          description="欢迎选择对应节点发表第一篇讨论或交易信息。"
+          title="当前版块暂无帖子"
+          description="欢迎选择对应版块发表第一篇讨论或交易信息。"
         />
       </div>
     );

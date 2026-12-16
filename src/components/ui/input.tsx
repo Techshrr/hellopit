@@ -3,13 +3,13 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/design-system";
 
 export const inputVariants = cva(
-  "w-full rounded-[var(--hp-radius-md)] border bg-[var(--hp-surface-elevated)] text-[var(--hp-text-primary)] placeholder:text-[var(--hp-text-subtle)] transition-[border-color,box-shadow,background-color] duration-150 focus-visible:outline-none focus-visible:border-[var(--hp-focus)] focus-visible:ring-2 focus-visible:ring-[var(--hp-focus)]/20 disabled:cursor-not-allowed disabled:bg-[var(--hp-surface-sunken)] disabled:text-[var(--hp-text-disabled)]",
+  "w-full rounded-[var(--hp-radius-md)] border bg-[var(--hp-surface-elevated)] text-[var(--hp-text-primary)] placeholder:font-normal placeholder:text-[var(--hp-text-subtle)]/75 transition-[border-color,box-shadow,background-color] duration-150 focus-visible:outline-none focus-visible:border-[var(--hp-focus)] focus-visible:ring-2 focus-visible:ring-[var(--hp-focus)]/20 disabled:cursor-not-allowed disabled:bg-[var(--hp-surface-sunken)] disabled:text-[var(--hp-text-disabled)]",
   {
     variants: {
       size: {
-        sm: "h-8 px-2.5 text-xs",
-        md: "h-9 px-3 text-[13px]",
-        lg: "h-10 px-3.5 text-sm",
+        sm: "h-8 px-2.5 text-[13px]",
+        md: "h-9 px-3 text-sm",
+        lg: "h-10.5 px-3.5 text-sm",
       },
       invalid: {
         true: "border-[var(--hp-error-border)] focus-visible:border-[var(--hp-error-fg)] focus-visible:ring-[var(--hp-error-fg)]/20",

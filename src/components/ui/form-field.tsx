@@ -8,7 +8,10 @@ export interface FormLabelProps extends React.LabelHTMLAttributes<HTMLLabelEleme
 export function FormLabel({ className, required, children, ...props }: FormLabelProps) {
   return (
     <label
-      className={cn("block text-xs font-medium text-[var(--hp-text-primary)]", className)}
+      className={cn(
+        "block text-sm font-medium leading-snug text-[var(--hp-text-primary)]",
+        className
+      )}
       {...props}
     >
       {children}
@@ -28,7 +31,7 @@ export function FormDescription({ className, children, ...props }: React.HTMLAtt
 export function FormError({ className, children, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
   if (!children) return null;
   return (
-    <p role="alert" className={cn("text-xs font-medium text-[var(--hp-error-fg)]", className)} {...props}>
+    <p role="alert" className={cn("text-xs font-medium leading-relaxed text-[var(--hp-error-fg)]", className)} {...props}>
       {children}
     </p>
   );
@@ -45,7 +48,7 @@ export interface FormFieldProps {
 }
 
 /**
- * 统一表单字段包装器：标签、必填标记、控件插槽、辅助说明与错误提示。
+ * 统一表单字段包装器：标签权重显著高于占位符，提供清晰间距与校验反馈。
  */
 export function FormField({
   label,
@@ -57,7 +60,7 @@ export function FormField({
   className,
 }: FormFieldProps) {
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("space-y-2", className)}>
       {label ? (
         <FormLabel htmlFor={htmlFor} required={required}>
           {label}

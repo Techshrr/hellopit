@@ -1,7 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import {
+  useRealtimeStream,
+  type IncomingStreamEvent,
+} from "@/components/realtime/useRealtimeStream";
 import {
   TradeIntentStatusBadge,
   TradePartyIdentity,
@@ -28,6 +32,8 @@ export interface TradeIntentsWorkspaceProps {
   focusPublicId?: string;
 }
 
+const TRADE_INTENT_EVENT_KINDS = ["trade.intent_updated"] as const;
+
 export function TradeIntentsWorkspace({
   initialItems,
   focusPublicId,
@@ -48,13 +54,28 @@ export function TradeIntentsWorkspace({
     return true;
   });
 
-  async function refreshList() {
+  const refreshList = useCallback(async () => {
     const res = await fetch("/api/v1/trade-intents", { cache: "no-store" });
     if (res.ok) {
       const data = (await res.json()) as { items?: TradeIntentView[] };
       if (data.items) setItems(data.items);
     }
-  }
+  }, []);
+
+  const handleIntentEvent = useCallback(
+    (evt: IncomingStreamEvent) => {
+      if (evt.kind !== "trade.intent_updated") return;
+      void refreshList();
+    },
+    [refreshList]
+  );
+
+  useRealtimeStream({
+    url: "/api/v1/notifications/stream",
+    eventKinds: TRADE_INTENT_EVENT_KINDS,
+    onEvent: handleIntentEvent,
+    onFallbackPoll: refreshList,
+  });
 
   async function handleAccept(intentPublicId: string, confirmMultiTransaction = false) {
     setBusyId(intentPublicId);
@@ -293,7 +314,7 @@ export function TradeIntentsWorkspace({
         open={confirmDialog !== null}
         onOpenChange={(next) => !next && setConfirmDialog(null)}
         title={`防误操作二次确认：已有 ${confirmDialog?.activeTransactionCount ?? 0} 笔进行中的交易`}
-        description={`该交易主题当前已有 ${confirmDialog?.activeTransactionCount ?? 0} 笔进行中的交易记录。若属单件商品请勿重复承诺；若属多库存商品或持续服务容量允许，请确认并发起第 ${(confirmDialog?.activeTransactionCount ?? 0) + 1} 笔独立交易。`}
+        description={`该交易帖当前已有 ${confirmDialog?.activeTransactionCount ?? 0} 笔进行中的交易记录。若属单件商品请勿重复承诺；若属多库存商品或持续服务容量允许，请确认并发起第 ${(confirmDialog?.activeTransactionCount ?? 0) + 1} 笔独立交易。`}
         confirmText="确认并发起新交易"
         loading={confirmDialog !== null && busyId === confirmDialog.intentPublicId}
         onConfirm={() =>

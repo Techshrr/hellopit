@@ -40,14 +40,15 @@ export const TYPOGRAPHY_TOKENS = {
     mono: 'ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace',
   },
   scale: [
-    { role: "Page Title (H1)", token: "--hp-text-2xl", size: "1.375rem (22px)", lineHeight: "1.35", weight: "600", tracking: "-0.02em" },
-    { role: "Section Heading (H2)", token: "--hp-text-lg", size: "1.125rem (18px)", lineHeight: "1.4", weight: "600", tracking: "-0.015em" },
-    { role: "Card / Sub Heading (H3)", token: "--hp-text-base", size: "0.9375rem (15px)", lineHeight: "1.45", weight: "600", tracking: "-0.01em" },
-    { role: "Body Text", token: "--hp-text-sm", size: "0.875rem (14px)", lineHeight: "1.65", weight: "400", tracking: "0" },
-    { role: "Dense UI / List", token: "--hp-text-dense", size: "0.8125rem (13px)", lineHeight: "1.55", weight: "400", tracking: "0" },
-    { role: "Label / Action", token: "--hp-text-label", size: "0.75rem (12px)", lineHeight: "1.4", weight: "500", tracking: "0.01em" },
-    { role: "Caption / Meta", token: "--hp-text-xs", size: "0.6875rem (11px)", lineHeight: "1.35", weight: "400", tracking: "0.01em" },
-    { role: "Code / Inline Mono", token: "--hp-text-code", size: "0.8125rem (13px)", lineHeight: "1.6", weight: "400", tracking: "0" },
+    { role: "页面主标题 (Page Title)", token: "--hp-text-page-title", size: "1.5rem–1.75rem (24–28px)", lineHeight: "1.3", weight: "600–700", tracking: "-0.02em" },
+    { role: "模块标题 (Section)", token: "--hp-text-section", size: "1.125rem–1.25rem (18–20px)", lineHeight: "1.4", weight: "600", tracking: "-0.015em" },
+    { role: "卡片 / 帖子标题", token: "--hp-text-card-title", size: "0.9375rem–1.125rem (15–18px)", lineHeight: "1.45", weight: "500–600", tracking: "-0.01em" },
+    { role: "正文内容 (Body)", token: "--hp-text-body", size: "0.875rem–1rem (14–16px)", lineHeight: "1.65–1.75", weight: "400", tracking: "0" },
+    { role: "表单字段标签 (Form Label)", token: "--hp-text-form-label", size: "0.875rem (14px)", lineHeight: "1.4", weight: "500", tracking: "0" },
+    { role: "输入框文字与占位符", token: "--hp-text-input", size: "0.875rem (14px)", lineHeight: "1.5", weight: "400", tracking: "0" },
+    { role: "辅助与校验提示", token: "--hp-text-helper", size: "0.75rem–0.8125rem (12–13px)", lineHeight: "1.5", weight: "400", tracking: "0" },
+    { role: "按钮文字", token: "--hp-text-button", size: "0.875rem (14px)", lineHeight: "1.2", weight: "500", tracking: "0" },
+    { role: "元信息与徽章", token: "--hp-text-meta", size: "0.6875rem–0.8125rem (11–13px)", lineHeight: "1.35", weight: "400–500", tracking: "0" },
   ],
 } as const;
 

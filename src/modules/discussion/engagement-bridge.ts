@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { listNodesByIds } from "@/modules/taxonomy";
 import type { Database } from "@/shared/db";
 import { replies, topics } from "./schema";
 
@@ -8,6 +9,8 @@ export interface UpvoteTargetMeta {
   status: string;
   upvoteCount: number;
   topicPublicId: string;
+  nodeSlug?: string;
+  tabSlug?: string;
   floor: number | null;
   titleExcerpt: string;
 }
@@ -28,13 +31,26 @@ export async function getUpvoteTargetMeta(
         status: topics.status,
         upvoteCount: topics.upvoteCount,
         topicPublicId: topics.publicId,
+        nodeId: topics.nodeId,
         titleExcerpt: topics.title,
       })
       .from(topics)
       .where(and(eq(topics.publicId, publicId), eq(topics.status, "active")))
       .limit(1);
     const row = rows[0];
-    return row ? { ...row, floor: null } : null;
+    if (!row) return null;
+    const nodes = await listNodesByIds(db as Database, [row.nodeId]).catch(() => []);
+    return {
+      internalId: row.internalId,
+      authorAccountId: row.authorAccountId,
+      status: row.status,
+      upvoteCount: row.upvoteCount,
+      topicPublicId: row.topicPublicId,
+      nodeSlug: nodes[0]?.slug,
+      tabSlug: nodes[0]?.tabSlug,
+      floor: null,
+      titleExcerpt: row.titleExcerpt,
+    };
   }
 
   const rows = await db
@@ -44,6 +60,7 @@ export async function getUpvoteTargetMeta(
       status: replies.status,
       upvoteCount: replies.upvoteCount,
       topicPublicId: topics.publicId,
+      nodeId: topics.nodeId,
       floor: replies.floor,
       titleExcerpt: topics.title,
     })
@@ -51,7 +68,20 @@ export async function getUpvoteTargetMeta(
     .innerJoin(topics, eq(replies.topicId, topics.id))
     .where(and(eq(replies.publicId, publicId), eq(replies.status, "active")))
     .limit(1);
-  return rows[0] ?? null;
+  const row = rows[0];
+  if (!row) return null;
+  const nodes = await listNodesByIds(db as Database, [row.nodeId]).catch(() => []);
+  return {
+    internalId: row.internalId,
+    authorAccountId: row.authorAccountId,
+    status: row.status,
+    upvoteCount: row.upvoteCount,
+    topicPublicId: row.topicPublicId,
+    nodeSlug: nodes[0]?.slug,
+    tabSlug: nodes[0]?.tabSlug,
+    floor: row.floor,
+    titleExcerpt: row.titleExcerpt,
+  };
 }
 
 /**
