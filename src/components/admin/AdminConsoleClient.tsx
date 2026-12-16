@@ -43,15 +43,23 @@ import {
   NativeSelect,
   Textarea,
 } from "@/components/ui";
+import type { PublicSiteBranding } from "@/shared/branding/specs";
 import {
+  formatAccountRole,
+  formatAllowlistAuditAction,
+  formatInviteCodeStatus,
   formatMerchantApplicationStatus,
   formatMerchantOperatingStatus,
   formatMerchantType,
   formatPrivacyRequestStatus,
 } from "@/shared/copy/labels";
+import { AdminBrandingPanel } from "./AdminBrandingPanel";
+import type { AdminSectionKey } from "./admin-sections";
 import { AdminV2GovernancePanels } from "./AdminV2GovernancePanels";
 
 export interface AdminConsoleClientProps {
+  activeSection?: AdminSectionKey;
+  initialBranding?: PublicSiteBranding | null;
   initialTabs: AdminTabRecord[];
   initialNodes: AdminNodeRecord[];
   initialModeratorBindings: AdminModeratorBindingItem[];
@@ -73,6 +81,8 @@ export interface AdminConsoleClientProps {
 }
 
 export function AdminConsoleClient({
+  activeSection = "overview",
+  initialBranding = null,
   initialTabs,
   initialNodes,
   initialModeratorBindings,
@@ -194,6 +204,10 @@ export function AdminConsoleClient({
     setError(null);
   }
 
+  function isVisible(...sections: AdminSectionKey[]) {
+    return sections.includes(activeSection);
+  }
+
   async function refreshInvitesAndMode() {
     const res = await fetch("/api/v1/admin/registration");
     if (res.ok) {
@@ -225,14 +239,14 @@ export function AdminConsoleClient({
         error?: { message?: string };
       };
       if (!res.ok || !data.tab) {
-        setError(data.error?.message ?? "创建 Tab 失败");
+        setError(data.error?.message ?? "创建频道失败");
         return;
       }
       setTabs((prev) => [...prev, data.tab!]);
       if (!nodeTabSlug) setNodeTabSlug(data.tab.slug);
       setTabSlug("");
       setTabName("");
-      setNotice(`已创建 Tab "${data.tab.name}" (${data.tab.slug})`);
+      setNotice(`已创建频道「${data.tab.name}」(${data.tab.slug})`);
       router.refresh();
     } finally {
       setBusy(false);
@@ -253,11 +267,11 @@ export function AdminConsoleClient({
         error?: { message?: string };
       };
       if (!res.ok || !data.tab) {
-        setError(data.error?.message ?? "更新 Tab 失败");
+        setError(data.error?.message ?? "更新频道失败");
         return;
       }
       setTabs((prev) => prev.map((t) => (t.slug === tab.slug ? data.tab! : t)));
-      setNotice(`Tab "${data.tab.slug}" 已${data.tab.isActive ? "启用" : "停用"}`);
+      setNotice(`频道「${data.tab.name}」已${data.tab.isActive ? "启用" : "停用"}`);
       router.refresh();
     } finally {
       setBusy(false);
@@ -284,14 +298,14 @@ export function AdminConsoleClient({
         error?: { message?: string };
       };
       if (!res.ok || !data.node) {
-        setError(data.error?.message ?? "创建 Node 失败");
+        setError(data.error?.message ?? "创建节点失败");
         return;
       }
       setNodes((prev) => [...prev, data.node!]);
       if (!modNodeSlug) setModNodeSlug(data.node.slug);
       setNodeSlug("");
       setNodeName("");
-      setNotice(`已创建 Node "${data.node.name}" (${data.node.slug})`);
+      setNotice(`已创建节点「${data.node.name}」(${data.node.slug})`);
       router.refresh();
     } finally {
       setBusy(false);
@@ -322,11 +336,11 @@ export function AdminConsoleClient({
         error?: { message?: string };
       };
       if (!res.ok || !data.node) {
-        setError(data.error?.message ?? "更新 Node 失败");
+        setError(data.error?.message ?? "更新节点失败");
         return;
       }
       setNodes((prev) => prev.map((n) => (n.slug === node.slug ? data.node! : n)));
-      setNotice(`Node "${data.node.slug}" 配置已更新`);
+      setNotice(`节点「${data.node.name}」配置已更新`);
       router.refresh();
     } finally {
       setBusy(false);
@@ -362,7 +376,7 @@ export function AdminConsoleClient({
         setBindings(listData.items);
       }
       setNotice(
-        `已完成 Moderator ${revoke ? "撤销" : "授予"}：@${data.result?.username ?? modTarget}（当前角色：${data.result?.role ?? ""}）`
+        `已完成版主权限${revoke ? "撤销" : "授予"}：@${data.result?.username ?? modTarget}（当前角色：${formatAccountRole(data.result?.role ?? "")}）`
       );
       router.refresh();
     } finally {
@@ -390,12 +404,12 @@ export function AdminConsoleClient({
         error?: { message?: string };
       };
       if (!res.ok || !data.overview) {
-        setError(data.error?.message ?? "查询账户 TL 状态失败");
+        setError(data.error?.message ?? "查询账户信任等级失败");
         setTlLookupResult(null);
         return;
       }
       setTlLookupResult(
-        `@${data.username} (${data.status})：有效 TL${data.overview.effectiveLevel} / 自动 TL${data.overview.automaticLevel} / 手动覆盖：${
+        `@${data.username}（${data.status === "active" ? "正常" : data.status}）：有效等级 ${data.overview.effectiveLevel} 级 / 自动评估 ${data.overview.automaticLevel} 级 / 手动覆盖：${
           data.overview.manualOverride
             ? `开启（${data.overview.manualReason ?? ""}）`
             : "未开启"
@@ -428,10 +442,10 @@ export function AdminConsoleClient({
         error?: { message?: string };
       };
       if (!res.ok || !data.overview) {
-        setError(data.error?.message ?? "手动设置 TL 失败");
+        setError(data.error?.message ?? "手动设置信任等级失败");
         return;
       }
-      setNotice(`已将 @${data.username} 手动覆盖为 TL${data.overview.effectiveLevel} 并记录审计日志`);
+      setNotice(`已将 @${data.username} 手动覆盖为信任等级 ${data.overview.effectiveLevel} 级并记录审计日志`);
       await handleLookupTrustLevel();
     } finally {
       setBusy(false);
@@ -456,11 +470,11 @@ export function AdminConsoleClient({
         error?: { message?: string };
       };
       if (!res.ok || !data.overview) {
-        setError(data.error?.message ?? "解除 TL 覆盖失败");
+        setError(data.error?.message ?? "解除信任等级覆盖失败");
         return;
       }
       setNotice(
-        `已解除 @${data.username} 的手动 TL 覆盖（当前回归自动 TL${data.overview.effectiveLevel}），已记录审计日志`
+        `已解除 @${data.username} 的手动覆盖（当前回归自动评估 ${data.overview.effectiveLevel} 级），已记录审计日志`
       );
       await handleLookupTrustLevel();
     } finally {
@@ -634,11 +648,20 @@ export function AdminConsoleClient({
         </Alert>
       ) : null}
 
+      {isVisible("settings") ? (
+        <AdminBrandingPanel
+          initialBranding={initialBranding}
+          onNotice={setNotice}
+          onError={setError}
+        />
+      ) : null}
+
       {/* 1. Tab 与 Node 编排 */}
+      {isVisible("community") ? (
       <Card id="admin-taxonomy">
         <CardHeader>
           <CardTitle>1. 版块分类与节点编排</CardTitle>
-          <CardDescription>维护首页一级分类（Tab）与社区节点（Node）及交易属性开关</CardDescription>
+          <CardDescription>维护首页一级频道与社区节点及交易属性开关</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
@@ -646,13 +669,13 @@ export function AdminConsoleClient({
               onSubmit={handleCreateTab}
               className="space-y-2.5 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] p-3"
             >
-              <div className="font-medium text-[var(--hp-text-primary)]">新建 Tab</div>
+              <div className="font-medium text-[var(--hp-text-primary)]">新建一级频道</div>
               <div className="grid grid-cols-3 gap-2">
                 <Input
                   size="sm"
                   type="text"
                   required
-                  placeholder="slug (如 tech)"
+                  placeholder="路径标识 (如 tech)"
                   value={tabSlug}
                   onChange={(e) => setTabSlug(e.target.value)}
                 />
@@ -673,7 +696,7 @@ export function AdminConsoleClient({
                 />
               </div>
               <Button type="submit" size="sm" disabled={busy}>
-                创建 Tab
+                创建频道
               </Button>
             </form>
 
@@ -681,7 +704,7 @@ export function AdminConsoleClient({
               onSubmit={handleCreateNode}
               className="space-y-2.5 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] p-3"
             >
-              <div className="font-medium text-[var(--hp-text-primary)]">新建 Node</div>
+              <div className="font-medium text-[var(--hp-text-primary)]">新建社区节点</div>
               <div className="grid grid-cols-3 gap-2">
                 <NativeSelect
                   selectSize="sm"
@@ -698,7 +721,7 @@ export function AdminConsoleClient({
                   size="sm"
                   type="text"
                   required
-                  placeholder="slug"
+                  placeholder="节点标识"
                   value={nodeSlug}
                   onChange={(e) => setNodeSlug(e.target.value)}
                 />
@@ -706,7 +729,7 @@ export function AdminConsoleClient({
                   size="sm"
                   type="text"
                   required
-                  placeholder="Node 名称"
+                  placeholder="节点显示名称"
                   value={nodeName}
                   onChange={(e) => setNodeName(e.target.value)}
                 />
@@ -717,10 +740,10 @@ export function AdminConsoleClient({
                     checked={nodeTrade}
                     onCheckedChange={(checked) => setNodeTrade(checked === true)}
                   />
-                  <span>启用 Trade Topic 交易属性</span>
+                  <span>启用交易主题发布属性</span>
                 </label>
                 <Button type="submit" size="sm" disabled={busy || !nodeTabSlug}>
-                  创建 Node
+                  创建节点
                 </Button>
               </div>
             </form>
@@ -729,7 +752,7 @@ export function AdminConsoleClient({
           <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-1.5">
               <div className="font-medium text-[var(--hp-text-secondary)]">
-                全部 Tab ({tabs.length})
+                全部频道 ({tabs.length})
               </div>
               <List>
                 {tabs.map((tab) => (
@@ -757,7 +780,7 @@ export function AdminConsoleClient({
 
             <div className="space-y-1.5">
               <div className="font-medium text-[var(--hp-text-secondary)]">
-                全部 Node ({nodes.length})
+                全部节点 ({nodes.length})
               </div>
               <div className="max-h-52 overflow-y-auto">
                 <List>
@@ -803,8 +826,10 @@ export function AdminConsoleClient({
           </div>
         </CardContent>
       </Card>
+      ) : null}
 
       {/* 2. Moderator 授权管理 */}
+      {isVisible("users") ? (
       <Card id="admin-moderators">
         <CardHeader>
           <CardTitle>2. 全站及节点版主委任与撤销</CardTitle>
@@ -814,7 +839,7 @@ export function AdminConsoleClient({
             <Input
               size="sm"
               type="text"
-              placeholder="用户名或 PublicID"
+              placeholder="用户名或公开编号"
               value={modTarget}
               onChange={(e) => setModTarget(e.target.value)}
             />
@@ -823,8 +848,8 @@ export function AdminConsoleClient({
               value={modScope}
               onChange={(e) => setModScope(e.target.value === "global" ? "global" : "node")}
             >
-              <option value="node">指定 Node 范围</option>
-              <option value="global">全站 Moderator</option>
+              <option value="node">指定节点范围</option>
+              <option value="global">全站版主</option>
             </NativeSelect>
             {modScope === "node" ? (
               <NativeSelect
@@ -856,7 +881,7 @@ export function AdminConsoleClient({
               disabled={busy}
               onClick={() => handleAssignModerator(false)}
             >
-              授予 Moderator 权限
+              授予版主权限
             </Button>
             <Button
               type="button"
@@ -865,7 +890,7 @@ export function AdminConsoleClient({
               disabled={busy}
               onClick={() => handleAssignModerator(true)}
             >
-              撤销 Moderator 权限
+              撤销版主权限
             </Button>
           </div>
           {bindings.length > 0 ? (
@@ -886,8 +911,10 @@ export function AdminConsoleClient({
           ) : null}
         </CardContent>
       </Card>
+      ) : null}
 
       {/* 3. Trust Level 手动赋权与解除 */}
+      {isVisible("users") ? (
       <Card id="admin-trust-level">
         <CardHeader>
           <CardTitle>3. 信任等级手动调整与覆盖解除</CardTitle>
@@ -899,7 +926,7 @@ export function AdminConsoleClient({
                 size="sm"
                 type="text"
                 required
-                placeholder="用户名或 PublicID"
+                placeholder="用户名或公开编号"
                 value={tlTarget}
                 onChange={(e) => setTlTarget(e.target.value)}
               />
@@ -910,7 +937,7 @@ export function AdminConsoleClient({
               >
                 {[0, 1, 2, 3, 4, 5, 6, 7].map((lvl) => (
                   <option key={lvl} value={String(lvl)}>
-                    手动覆盖至 TL{lvl}
+                    手动覆盖至 {lvl} 级
                   </option>
                 ))}
               </NativeSelect>
@@ -955,8 +982,10 @@ export function AdminConsoleClient({
           </form>
         </CardContent>
       </Card>
+      ) : null}
 
       {/* 4. 注册模式开关与一次性邀请码 */}
+      {isVisible("users") ? (
       <Card id="admin-registration">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <CardTitle>4. 注册准入开关与一次性邀请码管理</CardTitle>
@@ -1018,7 +1047,7 @@ export function AdminConsoleClient({
                   className="flex items-center justify-between gap-2 px-2.5 py-1.5"
                 >
                   <span>
-                    <span className="font-mono">{inv.codePreview}</span> · [{inv.status}]
+                    <span className="font-mono">{inv.codePreview}</span> · [{formatInviteCodeStatus(inv.status)}]
                     {inv.note ? ` · ${inv.note}` : ""}
                     {inv.usedByUsername ? ` · 使用者 @${inv.usedByUsername}` : ""}
                   </span>
@@ -1039,86 +1068,91 @@ export function AdminConsoleClient({
           </div>
         </CardContent>
       </Card>
+      ) : null}
 
-      {/* 5. 永久封禁与系统配置 */}
-      <section id="admin-config" className="grid gap-6 md:grid-cols-2">
-        <Card className="border-[var(--hp-error-border)]">
-          <CardHeader>
-            <CardTitle className="text-[var(--hp-error-fg)]">
-              5A. 永久封禁账号（即时吊销全部会话）
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handlePermanentBan} className="space-y-2.5">
+      {/* 5A. 永久封禁账号 */}
+      {isVisible("users") ? (
+      <Card id="admin-ban" className="border-[var(--hp-error-border)]">
+        <CardHeader>
+          <CardTitle className="text-[var(--hp-error-fg)]">
+            5A. 永久封禁账号（即时吊销全部会话）
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handlePermanentBan} className="space-y-2.5">
+            <Input
+              size="sm"
+              type="text"
+              required
+              placeholder="目标用户名或公开编号"
+              value={banTarget}
+              onChange={(e) => setBanTarget(e.target.value)}
+            />
+            <Input
+              size="sm"
+              type="text"
+              required
+              placeholder="永久封禁依据与原因（必填，记入审计日志）"
+              value={banReason}
+              onChange={(e) => setBanReason(e.target.value)}
+            />
+            <Button type="submit" variant="destructive" size="sm" disabled={busy}>
+              确认永久封禁
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+      ) : null}
+
+      {/* 5B. 系统可配置策略参数 */}
+      {isVisible("settings") ? (
+      <Card id="admin-config">
+        <CardHeader>
+          <CardTitle>5B. 系统可配置策略参数</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSaveConfig} className="space-y-2.5">
+            <NativeSelect
+              selectSize="sm"
+              value={selectedConfigKey}
+              onChange={(e) => {
+                const nextKey = e.target.value;
+                setSelectedConfigKey(nextKey as typeof selectedConfigKey);
+                const found = configs.find((c) => c.key === nextKey);
+                setConfigJsonText(JSON.stringify(found?.value ?? null, null, 2));
+              }}
+            >
+              {configs.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.key} — {c.description}
+                </option>
+              ))}
+            </NativeSelect>
+            <Textarea
+              rows={4}
+              value={configJsonText}
+              onChange={(e) => setConfigJsonText(e.target.value)}
+              className="font-mono text-[11px]"
+            />
+            <div className="flex gap-2">
               <Input
                 size="sm"
                 type="text"
-                required
-                placeholder="目标用户名或 PublicID"
-                value={banTarget}
-                onChange={(e) => setBanTarget(e.target.value)}
+                placeholder="修改备注（可选）"
+                value={configReason}
+                onChange={(e) => setConfigReason(e.target.value)}
+                className="flex-1"
               />
-              <Input
-                size="sm"
-                type="text"
-                required
-                placeholder="永久封禁依据与原因（必填，记入审计日志）"
-                value={banReason}
-                onChange={(e) => setBanReason(e.target.value)}
-              />
-              <Button type="submit" variant="destructive" size="sm" disabled={busy}>
-                确认永久封禁
+              <Button type="submit" size="sm" disabled={busy}>
+                保存配置
               </Button>
-            </form>
-          </CardContent>
-        </Card>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+      ) : null}
 
-        <Card>
-          <CardHeader>
-            <CardTitle>5B. 系统可配置策略参数</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSaveConfig} className="space-y-2.5">
-              <NativeSelect
-                selectSize="sm"
-                value={selectedConfigKey}
-                onChange={(e) => {
-                  const nextKey = e.target.value;
-                  setSelectedConfigKey(nextKey as typeof selectedConfigKey);
-                  const found = configs.find((c) => c.key === nextKey);
-                  setConfigJsonText(JSON.stringify(found?.value ?? null, null, 2));
-                }}
-              >
-                {configs.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.key} — {c.description}
-                  </option>
-                ))}
-              </NativeSelect>
-              <Textarea
-                rows={4}
-                value={configJsonText}
-                onChange={(e) => setConfigJsonText(e.target.value)}
-                className="font-mono text-[11px]"
-              />
-              <div className="flex gap-2">
-                <Input
-                  size="sm"
-                  type="text"
-                  placeholder="修改备注（可选）"
-                  value={configReason}
-                  onChange={(e) => setConfigReason(e.target.value)}
-                  className="flex-1"
-                />
-                <Button type="submit" size="sm" disabled={busy}>
-                  保存配置
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      </section>
-
+      {isVisible("settings") ? (
       <Card id="admin-email-allowlist">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <div>
@@ -1312,7 +1346,7 @@ export function AdminConsoleClient({
               <EmptyState
                 compact
                 title="当前无匹配的邮箱域名记录"
-                description="若全站无启用记录则处于 EMPTY_ALLOWLIST → DENY 保护态。"
+                description="若全站无启用记录，系统将处于默认拒绝保护态（禁止未配置域名注册与收发邮件）。"
               />
             ) : (
               <List>
@@ -1393,7 +1427,7 @@ export function AdminConsoleClient({
               <div className="font-medium text-[var(--hp-text-secondary)]">最近修改记录：</div>
               {allowlistAudits.slice(0, 5).map((a) => (
                 <div key={a.publicId}>
-                  {a.createdAt.slice(0, 16).replace("T", " ")} UTC · {a.action} ·{" "}
+                  {a.createdAt.slice(0, 16).replace("T", " ")} UTC · {formatAllowlistAuditAction(a.action)} ·{" "}
                   <span className="font-mono">{a.normalizedDomain}</span> · {a.actorLabel}（
                   {a.reason}）
                 </div>
@@ -1402,13 +1436,15 @@ export function AdminConsoleClient({
           ) : null}
         </CardContent>
       </Card>
+      ) : null}
 
       {/* 地区准入开关（V2-T05） */}
+      {isVisible("trade") ? (
       <Card id="admin-jurisdictions">
         <CardHeader>
-          <CardTitle>地区准入与合规开关（Jurisdiction Feature Gate）</CardTitle>
+          <CardTitle>地区准入与合规开关</CardTitle>
           <CardDescription>
-            未配置的 ISO 3166-1 国家/地区默认拒绝商家入驻；请求 IP 仅作风控参考，绝不替代声明地校验。
+            未配置的国家或地区代码（ISO 3166-1 两位代码）默认拒绝商家入驻；请求来源地址仅作风控参考，绝不替代声明地校验。
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -1480,7 +1516,7 @@ export function AdminConsoleClient({
               type="number"
               min={1}
               max={365}
-              placeholder="隐私 SLA 天数（可留空）"
+              placeholder="隐私请求处理期限天数（可留空）"
               value={jurSlaDays}
               onChange={(e) => setJurSlaDays(e.target.value)}
             />
@@ -1555,7 +1591,7 @@ export function AdminConsoleClient({
                     </Badge>
                     {item.minimumAge !== null ? <span>最小年龄：{item.minimumAge}</span> : null}
                     {item.privacyRequestSlaDays !== null ? (
-                      <span>隐私 SLA：{item.privacyRequestSlaDays}天</span>
+                      <span>处理期限：{item.privacyRequestSlaDays} 天</span>
                     ) : null}
                   </div>
                   {item.notes ? (
@@ -1567,8 +1603,10 @@ export function AdminConsoleClient({
           )}
         </CardContent>
       </Card>
+      ) : null}
 
       {/* 隐私权利请求队列（V2-T06） */}
+      {isVisible("settings") ? (
       <Card id="admin-privacy-requests">
         <CardHeader>
           <CardTitle>隐私权利请求处理队列</CardTitle>
@@ -1585,7 +1623,7 @@ export function AdminConsoleClient({
               try {
                 const target = privacyActionTarget.trim();
                 if (!target) {
-                  setError("请输入需要处置的隐私请求单号 Public ID");
+                  setError("请输入需要处置的隐私请求单号");
                   return;
                 }
                 const res = await fetch(
@@ -1616,7 +1654,7 @@ export function AdminConsoleClient({
                   };
                   setPrivacyList(listData.requests);
                 }
-                setNotice(`已处置隐私请求 ${target} -> ${privacyActionStatus}`);
+                setNotice(`已处置隐私请求 ${target}（状态更新为：${formatPrivacyRequestStatus(privacyActionStatus)}）`);
                 router.refresh();
               } finally {
                 setBusy(false);
@@ -1628,7 +1666,7 @@ export function AdminConsoleClient({
               size="sm"
               type="text"
               required
-              placeholder="请求单号 Public ID"
+              placeholder="请求单号（公开编号）"
               value={privacyActionTarget}
               onChange={(e) => setPrivacyActionTarget(e.target.value)}
             />
@@ -1637,10 +1675,10 @@ export function AdminConsoleClient({
               value={privacyActionStatus}
               onChange={(e) => setPrivacyActionStatus(e.target.value as PrivacyRequestStatus)}
             >
-              <option value="under_review">under_review（审核中）</option>
-              <option value="in_progress">in_progress（处理中）</option>
-              <option value="completed">completed（完成 / 执行删除）</option>
-              <option value="rejected">rejected（驳回）</option>
+              <option value="under_review">审核中</option>
+              <option value="in_progress">处理中</option>
+              <option value="completed">已完成 / 执行删除</option>
+              <option value="rejected">已驳回</option>
             </NativeSelect>
             <Input
               size="sm"
@@ -1702,8 +1740,10 @@ export function AdminConsoleClient({
           )}
         </CardContent>
       </Card>
+      ) : null}
 
       {/* 商家主体认证审核（V2-T10） */}
+      {isVisible("merchants") ? (
       <Card id="admin-merchant-applications">
         <CardHeader>
           <CardTitle>商家认证审核队列</CardTitle>
@@ -1749,7 +1789,7 @@ export function AdminConsoleClient({
                   };
                   setMerchantAppList(listData.applications);
                 }
-                setNotice(`已审核商家申请 ${target} -> ${appDecision}`);
+                setNotice(`已审核商家申请 ${target}（结果：${formatMerchantApplicationStatus(appDecision)}）`);
                 router.refresh();
               } finally {
                 setBusy(false);
@@ -1761,7 +1801,7 @@ export function AdminConsoleClient({
               size="sm"
               type="text"
               required
-              placeholder="申请单号 Public ID"
+              placeholder="申请单号（公开编号）"
               value={appTargetId}
               onChange={(e) => setAppTargetId(e.target.value)}
             />
@@ -1770,10 +1810,10 @@ export function AdminConsoleClient({
               value={appDecision}
               onChange={(e) => setAppDecision(e.target.value as MerchantVerificationDecision)}
             >
-              <option value="under_review">under_review（标记审核中）</option>
-              <option value="needs_information">needs_information（退回补件）</option>
-              <option value="verified">verified（核验通过）</option>
-              <option value="rejected">rejected（拒绝申请）</option>
+              <option value="under_review">标记为审核中</option>
+              <option value="needs_information">退回补充材料</option>
+              <option value="verified">核验通过</option>
+              <option value="rejected">拒绝申请</option>
             </NativeSelect>
             <Input
               size="sm"
@@ -1818,8 +1858,10 @@ export function AdminConsoleClient({
           )}
         </CardContent>
       </Card>
+      ) : null}
 
       <AdminV2GovernancePanels
+        activeSection={activeSection}
         initialReauthenticated={initialReauthenticated}
         initialLegalDocuments={initialLegalDocuments}
         initialReports={initialReports}

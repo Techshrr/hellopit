@@ -32,7 +32,7 @@ export default async function ModerationPage() {
     return (
       <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
         <Alert variant="error" className="text-xs">
-          无权访问社区治理与审计页面（仅 Moderator 与 Admin 可见）。
+          无权访问社区治理与审计页面（仅版主与管理员可见）。
         </Alert>
       </SiteShell>
     );
@@ -50,7 +50,7 @@ export default async function ModerationPage() {
         <CardHeader>
           <CardTitle as="h1" className="text-base">社区治理与审计日志工作台</CardTitle>
           <CardDescription>
-            严格受节点级权限与角色等级边界约束；全部操作不可篡改记录至 Moderation Log。
+            严格受节点级权限与角色等级边界约束；全部操作不可篡改记录至治理审计日志。
           </CardDescription>
         </CardHeader>
         <CardContent>

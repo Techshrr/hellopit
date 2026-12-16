@@ -105,7 +105,7 @@ export function NewMerchantClient() {
           />
         </FormField>
 
-        <FormField label="主页路径 Slug（3–63 位小写字母/数字/连字符）" htmlFor="merchant-slug" required>
+        <FormField label="主页路径标识（3–63 位小写字母/数字/连字符）" htmlFor="merchant-slug" required>
           <Input
             id="merchant-slug"
             type="text"
@@ -128,13 +128,13 @@ export function NewMerchantClient() {
               value={identityDocType}
               onChange={(e) => setIdentityDocType(e.target.value)}
             >
-              <option value="national_id">居民身份证 / National ID</option>
-              <option value="passport">护照 / Passport</option>
-              <option value="drivers_license">驾照 / Driver License</option>
+              <option value="national_id">居民身份证</option>
+              <option value="passport">护照</option>
+              <option value="drivers_license">驾驶证</option>
             </NativeSelect>
           </FormField>
 
-          <FormField label="证件号（仅单向 HMAC 去重，绝不落盘明文）" htmlFor="merchant-doc-number" required>
+          <FormField label="证件号（仅单向加密摘要去重，绝不落盘明文）" htmlFor="merchant-doc-number" required>
             <Input
               id="merchant-doc-number"
               type="text"
@@ -153,7 +153,7 @@ export function NewMerchantClient() {
           rows={3}
           value={bio}
           onChange={(e) => setBio(e.target.value)}
-          placeholder="介绍主营业务、服务 SLA 或适用区域"
+          placeholder="介绍主营业务、服务承诺或适用区域"
         />
       </FormField>
 

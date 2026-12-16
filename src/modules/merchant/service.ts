@@ -1526,17 +1526,17 @@ function getVerificationFactBadgeLabel(
 ): string {
   if (row.operatingStatus === "verified") {
     return row.merchantType === "individual"
-      ? "Verified Individual Merchant（个人主体核验通过）"
-      : "Verified Business Merchant（企业主体核验通过）";
+      ? "已认证个人商家"
+      : "已认证企业商家";
   }
-  if (row.operatingStatus === "expired") return "核验已过期（Expired）";
-  if (row.operatingStatus === "withdrawn") return "已主动退出（Withdrawn）";
-  if (row.operatingStatus === "suspended") return "已被平台暂停（Suspended）";
-  return "待完成核验（Pending Verification）";
+  if (row.operatingStatus === "expired") return "认证已过期";
+  if (row.operatingStatus === "withdrawn") return "已主动退出";
+  if (row.operatingStatus === "suspended") return "已被平台暂停";
+  return "待完成核验";
 }
 
 const PUBLIC_MERCHANT_DISCLAIMER =
-  "主体核验徽章仅证明平台曾审核对应申报材料，绝不代表 HelloPit 对商品、服务、付款或实际履约提供担保，亦不提升成员社区信任等级（TL）。";
+  "主体核验徽章仅证明平台曾审核对应申报材料，绝不代表 HelloPit 对商品、服务、付款或实际履约提供担保，亦不提升成员社区信任等级。";
 
 /**
  * 公开商家主页视图（V2-T11）：严禁返回 legalName、个人身份摘要、内部审核笔记或未勾选公开的联系方式。

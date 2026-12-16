@@ -10,6 +10,7 @@ import { cn } from "@/design-system";
 import { getIdentityDeps, isSessionReauthenticated } from "@/modules/identity";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { getUpdateOverview, getUpdaterDeps } from "@/modules/updater";
+import { safeGetPublicSiteBranding } from "@/shared/branding";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -40,13 +41,14 @@ export default async function AdminUpdatesPage() {
     );
   }
 
-  const [overview, reauthenticated] = await Promise.all([
+  const [overview, reauthenticated, branding] = await Promise.all([
     getUpdateOverview(getUpdaterDeps().db),
     isSessionReauthenticated(getIdentityDeps(), access.auth.sessionPublicId),
+    safeGetPublicSiteBranding(),
   ]);
 
   return (
-    <AdminShell viewer={access.auth.user} activePath="/admin/updates">
+    <AdminShell viewer={access.auth.user} activePath="/admin/updates" branding={branding}>
       <Card>
         <CardHeader className="flex-row flex-wrap items-start justify-between gap-2">
           <div>
@@ -55,8 +57,8 @@ export default async function AdminUpdatesPage() {
               Ed25519 签名清单验签 · SHA-256 制品校验 · 自动备份与两阶段迁移 · 进程隔离原子切换与失败自动回滚。
             </CardDescription>
           </div>
-          <Link href="/admin" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
-            ← 返回管理后台总览
+          <Link href="/admin?section=overview" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+            ← 返回运营概览
           </Link>
         </CardHeader>
 

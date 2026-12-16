@@ -27,7 +27,7 @@ export default async function AdminLoginPage() {
     <AuthShell
       title="管理员后台登录"
       badgeText="受限权限通道"
-      description="本入口仅用于已授权超级管理员登录系统治理后台，服务端将严格核验 RBAC 角色与操作重验证。"
+      description="本入口仅用于已授权超级管理员登录系统治理后台，服务端将严格核验管理员角色权限与高敏操作重验证。"
     >
       <AdminLoginForm systemInitialized={initStatus.initialized} />
     </AuthShell>

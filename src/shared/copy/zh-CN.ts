@@ -7,7 +7,7 @@ export const zhCN = {
   },
   nav: {
     allTabs: "全部",
-    searchPlaceholder: "搜索主题或节点 (按 / 聚焦)",
+    searchPlaceholder: "搜索主题或节点",
     login: "登录",
     register: "注册",
     themeLight: "日间",
@@ -62,7 +62,7 @@ export const zhCN = {
     goToRegister: "还没有账号？去注册",
     goToLogin: "已有账号？去登录",
     verifyTitle: "邮箱验证门禁",
-    verifyDesc: "所有账户须完成邮箱验证后方可成为正式 Member（初始等级 TL0）。",
+    verifyDesc: "所有账户须完成邮箱验证后方可成为正式成员（初始为信任等级 0 级）。",
     verifyConfirmButton: "确认激活邮箱",
     resendVerifyButton: "重新发送验证邮件",
     logoutButton: "退出登录",

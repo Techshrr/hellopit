@@ -232,18 +232,18 @@ export function ModerationWorkbenchClient({
           <CardHeader>
             <CardTitle className="flex items-center gap-1.5">
               <Shield className="h-4 w-4 text-[var(--hp-accent)]" aria-hidden="true" />
-              <span>Topic 治理与节点移动</span>
+              <span>主题治理与节点移动</span>
             </CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={(e) => void handleTopicSubmit(e)} className="space-y-3">
-              <FormField label="主题公开 ID" required>
+              <FormField label="主题公开编号" required>
                 <Input
                   size="sm"
                   required
                   value={topicId}
                   onChange={(e) => setTopicId(e.target.value)}
-                  placeholder="Topic Public ID"
+                  placeholder="输入主题公开编号"
                 />
               </FormField>
               <FormField label="治理动作" required>
@@ -252,23 +252,23 @@ export function ModerationWorkbenchClient({
                   value={topicAction}
                   onChange={(e) => setTopicAction(e.target.value)}
                 >
-                  <option value="pin">置顶 (pin)</option>
-                  <option value="unpin">取消置顶 (unpin)</option>
-                  <option value="sink">下沉 (sink)</option>
-                  <option value="unsink">取消下沉 (unsink)</option>
-                  <option value="lock">锁定回复 (lock)</option>
-                  <option value="unlock">解除锁定 (unlock)</option>
-                  <option value="move">移动 Node (move)</option>
+                  <option value="pin">置顶主题</option>
+                  <option value="unpin">取消置顶</option>
+                  <option value="sink">下沉主题</option>
+                  <option value="unsink">取消下沉</option>
+                  <option value="lock">锁定回复</option>
+                  <option value="unlock">解除锁定</option>
+                  <option value="move">移动至其他节点</option>
                 </NativeSelect>
               </FormField>
               {topicAction === "move" ? (
-                <FormField label="目标 Node Slug" required>
+                <FormField label="目标节点路径标识" required>
                   <Input
                     size="sm"
                     required
                     value={targetNodeSlug}
                     onChange={(e) => setTargetNodeSlug(e.target.value)}
-                    placeholder="目标 Node Slug"
+                    placeholder="目标节点路径标识"
                   />
                 </FormField>
               ) : null}
@@ -282,7 +282,7 @@ export function ModerationWorkbenchClient({
                 />
               </FormField>
               <Button type="submit" size="sm" loading={topicBusy}>
-                执行 Topic 治理
+                执行主题治理
               </Button>
             </form>
           </CardContent>
@@ -290,17 +290,17 @@ export function ModerationWorkbenchClient({
 
         <Card>
           <CardHeader>
-            <CardTitle>Member 限时禁言</CardTitle>
+            <CardTitle>成员限时禁言</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={(e) => void handleMuteSubmit(e)} className="space-y-3">
-              <FormField label="目标用户公开 ID" required>
+              <FormField label="目标用户公开编号" required>
                 <Input
                   size="sm"
                   required
                   value={muteAccountId}
                   onChange={(e) => setMuteAccountId(e.target.value)}
-                  placeholder="目标用户 Public ID"
+                  placeholder="目标用户公开编号"
                 />
               </FormField>
               <FormField label="禁言时长（小时）" description="填写 0 表示立即解除禁言" required>
@@ -459,7 +459,7 @@ export function ModerationWorkbenchClient({
 
       <section className="space-y-2.5">
         <h2 className="text-sm font-semibold text-[var(--hp-text-primary)]">
-          {`不可篡改 Moderation Log（最近 ${logs.length} 条）`}
+          {`不可篡改治理审计日志（最近 ${logs.length} 条）`}
         </h2>
         <AuditLogViewer logs={logs} />
       </section>

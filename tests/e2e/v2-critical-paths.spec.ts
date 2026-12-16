@@ -213,7 +213,7 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
       await adminPage.getByRole("button", { name: "登录" }).click();
       await expect(adminPage).toHaveURL(`${server.baseUrl}/`);
 
-      await adminPage.goto(`${server.baseUrl}/admin`);
+      await adminPage.goto(`${server.baseUrl}/admin?section=merchants`);
       await expect(adminPage.getByRole("heading", { name: "商家认证审核队列" })).toBeVisible();
       await adminPage.locator("#admin-merchant-applications").getByRole("button", { name: "选中审核" }).first().click();
       await adminPage
@@ -285,13 +285,13 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
       transactionUrl = page.url();
 
       // 卖方授权披露两条联系方式，再撤回第一条；并追加进度备注；然后声明完成
-      await page.getByPlaceholder("联系方式内容（如 @handle）").fill("@e2e_temp_revoked");
+      await page.getByPlaceholder("联系方式内容（如社交账号或邮箱）").fill("@e2e_temp_revoked");
       await page.getByRole("button", { name: "授权披露" }).click();
       await expect(page.getByText("@e2e_temp_revoked")).toBeVisible({ timeout: 10_000 });
       await page.getByRole("button", { name: "撤回授权" }).first().click();
       await expect(page.getByText("@e2e_temp_revoked")).toHaveCount(0);
 
-      await page.getByPlaceholder("联系方式内容（如 @handle）").fill("@e2e_live_tg_999");
+      await page.getByPlaceholder("联系方式内容（如社交账号或邮箱）").fill("@e2e_live_tg_999");
       await page.getByRole("button", { name: "授权披露" }).click();
       await expect(page.getByText("@e2e_live_tg_999")).toBeVisible({ timeout: 10_000 });
 

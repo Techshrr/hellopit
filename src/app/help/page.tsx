@@ -35,10 +35,10 @@ export default async function HelpPage() {
           <CardContent className="space-y-2.5 px-5 py-4 text-xs leading-relaxed text-[var(--hp-text-secondary)]">
             <h2 className="text-sm font-semibold text-[var(--hp-text-primary)]">1. 账号注册、邮箱验证与信任等级</h2>
             <p>
-              新用户须使用平台允许域名内的邮箱完成注册，并在验证邮箱后激活正式会员身份（初始为 TL0）。持续参与优质讨论、每日签到与按规发帖将随时间自动评估升级至 TL1–TL7。
+              新用户须使用平台允许域名内的邮箱完成注册，并在验证邮箱后激活正式会员身份（初始为信任等级 0 级）。持续参与优质讨论、每日签到与按规发帖将随时间自动评估升级至 1 级至 7 级。
             </p>
             <p>
-              仅达到 <strong className="text-[var(--hp-text-primary)]">TL3 及以上</strong> 的个人会员或已完成认证的商家，方可在交易版块发布出售、求购与服务主题；所有已验证会员均可作为买方或卖方响应交易意向。
+              仅达到 <strong className="text-[var(--hp-text-primary)]">信任等级 3 级及以上</strong> 的个人会员或已完成认证的商家，方可在交易版块发布出售、求购与服务主题；所有已验证会员均可作为买方或卖方响应交易意向。
             </p>
           </CardContent>
 

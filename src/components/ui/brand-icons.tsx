@@ -11,17 +11,17 @@ export function HelloPitLogoMark({
   size?: number;
 }) {
   return (
-    <span
+    <svg
       style={{ width: size, height: size }}
-      className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-[var(--hp-radius-md)] bg-[var(--hp-primary)] text-[var(--hp-primary-fg)] font-bold tracking-tight select-none",
-        size <= 24 ? "text-[11px]" : "text-xs",
-        className
-      )}
+      className={cn("shrink-0 select-none", className)}
+      viewBox="0 0 32 32"
+      fill="none"
       aria-hidden="true"
     >
-      H
-    </span>
+      <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill="#162033" />
+      <path d="M10.25 9.5V22.5M21.75 13V22.5M10.25 16H21.75" stroke="#FCFCFD" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="21.75" cy="9.25" r="2.25" fill="#4C6EF5" />
+    </svg>
   );
 }
 

@@ -29,7 +29,7 @@ export default async function SetupPage() {
       <Card variant="elevated" className="mx-auto max-w-lg">
         <CardHeader className="border-b border-[var(--hp-divider)] pb-3">
           <CardTitle as="h1" className="text-base">
-            HelloPit 系统首次安装与 Super Admin 初始化
+            HelloPit 系统首次安装与超级管理员初始化
           </CardTitle>
           <CardDescription>
             使用一次性初始化凭证创建首位超级管理员，随后登录后台完成中央邮箱域名白名单配置。

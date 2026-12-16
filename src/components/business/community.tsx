@@ -5,7 +5,7 @@ import { Avatar, Badge, Card, MarkdownRenderer } from "@/components/ui";
 import { cn } from "@/design-system";
 import type { PublicReplyItem, TopicDetail, TopicListItem } from "@/modules/discussion";
 import type { PublicAuthorSummary } from "@/modules/identity";
-import { formatAccountRole, formatDateTimeCn, formatTradeKind, formatTradeTopicStatus } from "@/shared/copy/labels";
+import { formatAccountRole, formatDateTimeCn, formatTradeKind, formatTradeTopicStatus, formatTrustLevelBadge } from "@/shared/copy/labels";
 
 export function TrustLevelBadge({
   trustLevel,
@@ -17,8 +17,8 @@ export function TrustLevelBadge({
   const variant =
     trustLevel >= 5 ? "info" : trustLevel >= 3 ? "success" : trustLevel >= 1 ? "neutral" : "subtle";
   return (
-    <Badge variant={variant} className={cn("font-mono tabular-nums", className)}>
-      TL{trustLevel}
+    <Badge variant={variant} data-trust-level={trustLevel} className={cn("tabular-nums", className)}>
+      {formatTrustLevelBadge(trustLevel)}
     </Badge>
   );
 }
@@ -119,7 +119,7 @@ export function UserProfile({
             {bio ? <p className="text-[13px] text-[var(--hp-text-secondary)]">{bio}</p> : null}
             <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--hp-text-muted)]">
               {typeof creditTotal === "number" ? (
-                <span className="tabular-nums">总 Credit：{creditTotal}</span>
+                <span className="tabular-nums">总积分：{creditTotal}</span>
               ) : null}
               {createdAt ? <span>加入于 {formatDateTimeCn(createdAt)}</span> : null}
             </div>
@@ -148,7 +148,7 @@ export function TopicItem({
       data-topic-row
       tabIndex={-1}
       className={cn(
-        "flex items-center justify-between gap-3 px-4 py-3 outline-none transition-colors hover:bg-[var(--hp-surface-hover)]/75 focus:bg-[var(--hp-surface-hover)]",
+        "group flex items-center justify-between gap-3 px-4 py-2.5 outline-none hover:bg-[var(--hp-surface-hover)]/65 focus:bg-[var(--hp-surface-hover)]/80",
         className
       )}
     >
@@ -163,7 +163,7 @@ export function TopicItem({
             ) : null}
             <Link
               href={`/t/${item.publicId}`}
-              className="truncate text-[var(--hp-text-primary)] hover:text-[var(--hp-accent)] no-underline"
+              className="truncate text-[var(--hp-text-primary)] group-hover:text-[var(--hp-accent)] hover:text-[var(--hp-accent)] no-underline"
             >
               {item.title}
             </Link>

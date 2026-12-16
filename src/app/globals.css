@@ -10,41 +10,41 @@
   color-scheme: light;
 
   /* 表面层次 Tokens */
-  --hp-bg: #f3f5f8;
-  --hp-surface: #fafbfd;
-  --hp-surface-secondary: #e9edf3;
+  --hp-bg: #f5f6f8;
+  --hp-surface: #fcfcfd;
+  --hp-surface-secondary: #eceff4;
   --hp-surface-elevated: #ffffff;
   --hp-surface-subtle: var(--hp-surface-secondary);
   --hp-surface-sunken: var(--hp-surface-secondary);
   --hp-surface-muted: var(--hp-surface-secondary);
-  --hp-surface-hover: #e2e8f0;
-  --hp-surface-active: #dbe2ec;
+  --hp-surface-hover: #e4e9f2;
+  --hp-surface-active: #dce2ee;
 
   /* 边框与分割线 */
-  --hp-border: #d8dfe9;
-  --hp-border-strong: #bec8d6;
-  --hp-divider: #e4e9f0;
+  --hp-border: #d9e0ec;
+  --hp-border-strong: #bfc8da;
+  --hp-divider: #e7ebf2;
   --hp-border-soft: var(--hp-divider);
 
   /* 文字层级 */
-  --hp-text-primary: #1f2733;
-  --hp-text-secondary: #475467;
-  --hp-text-muted: #637083;
+  --hp-text-primary: #131a26;
+  --hp-text-secondary: #435066;
+  --hp-text-muted: #5d6b82;
   --hp-text-subtle: var(--hp-text-muted);
   --hp-text-disabled: var(--hp-disabled-fg);
   --hp-text: var(--hp-text-primary);
 
-  /* 品牌与交互语义色 */
-  --hp-primary: #1e293b;
-  --hp-primary-hover: #0f172a;
+  /* 品牌与交互语义色 (Cobalt-Indigo) */
+  --hp-primary: #162033;
+  --hp-primary-hover: #0d1524;
   --hp-primary-fg: #f8fafc;
-  --hp-secondary: #e9edf3;
-  --hp-secondary-hover: #dce3ec;
-  --hp-secondary-fg: #1f2733;
-  --hp-accent: #2563eb;
-  --hp-accent-hover: #1d4ed8;
-  --hp-accent-soft: #eff6ff;
-  --hp-accent-fg: #1e40af;
+  --hp-secondary: #eceff4;
+  --hp-secondary-hover: #e1e6ef;
+  --hp-secondary-fg: #131a26;
+  --hp-accent: #3b5bdb;
+  --hp-accent-hover: #364fc7;
+  --hp-accent-soft: #eef2ff;
+  --hp-accent-fg: #2b45b3;
   --hp-accent-text: var(--hp-accent-fg);
 
   /* 状态反馈色 */
@@ -65,7 +65,7 @@
   --hp-info-border: #bae6fd;
 
   /* 交互状态 */
-  --hp-focus: #2563eb;
+  --hp-focus: #3b5bdb;
   --hp-disabled-bg: #edf1f5;
   --hp-disabled-fg: #94a3b8;
 
@@ -79,12 +79,13 @@
   --hp-radius-md: 0.375rem;
   --hp-radius-lg: 0.5rem;
   --hp-radius-xl: 0.75rem;
-  --hp-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --hp-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
   --hp-shadow-md: 0 6px 16px rgba(15, 23, 42, 0.08);
   --hp-shadow-lg: 0 14px 36px rgba(15, 23, 42, 0.12);
   --hp-duration-fast: 150ms;
   --hp-duration-normal: 200ms;
-  --hp-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --hp-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --hp-ease-standard: cubic-bezier(0.23, 1, 0.32, 1);
 
   /* 代码块高亮 Tokens (Light) */
   --hp-code-bg: #f4f6f9;
@@ -106,42 +107,42 @@
 .dark {
   color-scheme: dark;
 
-  /* 表面层次 Tokens (Graphite 中性深色) */
-  --hp-bg: #11151c;
-  --hp-surface: #191f29;
-  --hp-surface-secondary: #232b38;
-  --hp-surface-elevated: #283140;
+  /* 表面层次 Tokens (Graphite-Cobalt 深色) */
+  --hp-bg: #0e1117;
+  --hp-surface: #151a23;
+  --hp-surface-secondary: #1e2533;
+  --hp-surface-elevated: #1d2432;
   --hp-surface-subtle: var(--hp-surface-secondary);
   --hp-surface-sunken: var(--hp-surface-secondary);
   --hp-surface-muted: var(--hp-surface-secondary);
-  --hp-surface-hover: #2d3748;
-  --hp-surface-active: #354155;
+  --hp-surface-hover: #252e3f;
+  --hp-surface-active: #2e384d;
 
   /* 边框与分割线 */
-  --hp-border: #303b4b;
-  --hp-border-strong: #425066;
-  --hp-divider: #273141;
+  --hp-border: #273142;
+  --hp-border-strong: #39465e;
+  --hp-divider: #202838;
   --hp-border-soft: var(--hp-divider);
 
   /* 文字层级 */
-  --hp-text-primary: #e7ebf1;
-  --hp-text-secondary: #b8c1ce;
-  --hp-text-muted: #96a3b6;
+  --hp-text-primary: #e8ecf4;
+  --hp-text-secondary: #b6c0d1;
+  --hp-text-muted: #93a1b7;
   --hp-text-subtle: var(--hp-text-muted);
   --hp-text-disabled: var(--hp-disabled-fg);
   --hp-text: var(--hp-text-primary);
 
   /* 品牌与交互语义色 */
-  --hp-primary: #e7ebf1;
+  --hp-primary: #e8ecf4;
   --hp-primary-hover: #ffffff;
-  --hp-primary-fg: #11151c;
-  --hp-secondary: #232b38;
-  --hp-secondary-hover: #2d3748;
-  --hp-secondary-fg: #e7ebf1;
-  --hp-accent: #60a5fa;
-  --hp-accent-hover: #93c5fd;
-  --hp-accent-soft: rgba(59, 130, 246, 0.16);
-  --hp-accent-fg: #bfdbfe;
+  --hp-primary-fg: #0e1117;
+  --hp-secondary: #1e2533;
+  --hp-secondary-hover: #273142;
+  --hp-secondary-fg: #e8ecf4;
+  --hp-accent: #748ffc;
+  --hp-accent-hover: #91a7ff;
+  --hp-accent-soft: rgba(59, 91, 219, 0.18);
+  --hp-accent-fg: #bac8ff;
   --hp-accent-text: var(--hp-accent-fg);
 
   /* 状态反馈色 */
@@ -162,7 +163,7 @@
   --hp-info-border: rgba(56, 189, 248, 0.38);
 
   /* 交互状态 */
-  --hp-focus: #60a5fa;
+  --hp-focus: #748ffc;
   --hp-disabled-bg: #1e2531;
   --hp-disabled-fg: #66748a;
 
@@ -211,13 +212,17 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+h1 {
+  text-wrap: balance;
+}
+
 ::selection {
-  background-color: rgba(37, 99, 235, 0.2);
+  background-color: rgba(59, 91, 219, 0.2);
   color: inherit;
 }
 
 .dark ::selection {
-  background-color: rgba(96, 165, 250, 0.3);
+  background-color: rgba(116, 143, 252, 0.3);
 }
 
 :focus-visible {
@@ -336,7 +341,7 @@ body {
    社区正文 & 回复 Markdown 阅读排版 + highlight.js 语法高亮主题映射
    ========================================================================== */
 .hp-markdown {
-  line-height: 1.72;
+  line-height: 1.7;
   word-break: break-word;
   color: var(--hp-text-primary);
 }

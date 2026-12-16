@@ -241,3 +241,204 @@ export function formatDateTimeCn(iso: string | Date): string {
   const str = typeof iso === "string" ? iso : iso.toISOString();
   return str.slice(0, 16).replace("T", " ");
 }
+
+export function formatTrustLevelLabel(level: number): string {
+  return `信任等级 ${level} 级`;
+}
+
+export function formatTrustLevelBadge(level: number): string {
+  return `${level} 级`;
+}
+
+export function formatInviteCodeStatus(status: string): string {
+  switch (status) {
+    case "unused":
+      return "未使用";
+    case "used":
+      return "已使用";
+    case "revoked":
+      return "已作废";
+    case "expired":
+      return "已过期";
+    default:
+      return status;
+  }
+}
+
+export function formatAllowlistAuditAction(action: string): string {
+  switch (action) {
+    case "bootstrap_add":
+      return "初始化导入域名";
+    case "add":
+      return "新增域名";
+    case "enable":
+      return "重新启用";
+    case "disable":
+    case "remove":
+      return "移出白名单";
+    default:
+      return action;
+  }
+}
+
+export function formatPrivacyRequestType(type: string): string {
+  switch (type) {
+    case "export":
+      return "数据导出";
+    case "access":
+      return "信息查阅";
+    case "deletion":
+      return "账号与数据删除";
+    case "rectification":
+      return "信息更正";
+    default:
+      return type;
+  }
+}
+
+export function formatPrivacyDeliveryChannel(channel: string): string {
+  switch (channel) {
+    case "authenticated_session":
+      return "已登录安全会话下载";
+    case "manual_compliance":
+      return "人工合规交付";
+    case "email_verified_link":
+      return "白名单邮箱安全下载";
+    default:
+      return channel;
+  }
+}
+
+export function formatUpdateChannel(channel: string): string {
+  switch (channel) {
+    case "stable":
+      return "稳定通道";
+    case "preview":
+      return "预览测试通道";
+    default:
+      return channel;
+  }
+}
+
+export function formatUpdateSeverity(severity: string): string {
+  switch (severity) {
+    case "critical":
+      return "紧急安全";
+    case "high":
+      return "高危修复";
+    case "medium":
+    case "normal":
+      return "常规更新";
+    case "low":
+      return "低风险维护";
+    default:
+      return severity;
+  }
+}
+
+export function formatModerationTargetType(targetType: string): string {
+  switch (targetType) {
+    case "topic":
+      return "主题";
+    case "reply":
+      return "回复";
+    case "account":
+      return "账户";
+    case "report":
+      return "举报工单";
+    case "config":
+      return "系统配置";
+    case "merchant":
+      return "商家主体";
+    case "merchant_application":
+      return "商家认证申请";
+    case "email_allowlist":
+      return "邮箱域名白名单";
+    case "legal_document":
+      return "法律政策文档";
+    case "jurisdiction":
+      return "地区准入策略";
+    case "privacy_request":
+      return "隐私权利请求";
+    case "trade_transaction":
+      return "交易记录";
+    case "trade_review":
+      return "交易评价";
+    default:
+      return targetType;
+  }
+}
+
+export function formatModerationAction(action: string): string {
+  const map: Record<string, string> = {
+    topic_pin: "置顶主题",
+    topic_unpin: "取消置顶",
+    topic_sink: "下沉主题",
+    topic_unsink: "取消下沉",
+    topic_lock: "锁定回复",
+    topic_unlock: "解除锁定",
+    topic_move: "移动节点",
+    topic_hide: "隐藏主题",
+    topic_unhide: "恢复主题显示",
+    reply_hide: "隐藏回复",
+    account_mute: "限时禁言",
+    account_unmute: "解除禁言",
+    account_ban: "永久封禁",
+    trust_level_override: "手动调整信任等级",
+    trust_level_override_clear: "解除信任等级覆盖",
+    moderator_assign: "委任版主",
+    moderator_revoke: "撤销版主",
+    config_update: "更新系统配置",
+    branding_asset_update: "更新网站品牌资产",
+    branding_asset_updated: "更新网站品牌资产",
+    branding_asset_reset: "重置网站品牌资产",
+    email_allowlist_add: "添加白名单域名",
+    email_allowlist_remove: "移出白名单域名",
+    merchant_application_review: "审核商家认证申请",
+    merchant_status_suspended: "暂停商家经营状态",
+    merchant_status_verified: "恢复商家认证状态",
+    merchant_status_expired: "标记商家认证过期",
+    merchant_status_withdrawn: "强制退出商家资格",
+    merchant_owner_recovery: "失联商家所有者恢复",
+    legal_document_publish: "发布法律政策版本",
+    jurisdiction_upsert: "更新地区准入策略",
+    privacy_request_process: "处置隐私权利请求",
+    report_resolve: "采纳并结案举报",
+    report_dismiss: "驳回举报",
+    trade_topic_dispute: "冻结交易主题警示",
+    trade_review_hide: "隐藏违规交易评价",
+    trade_review_restore: "恢复交易评价展示",
+  };
+  return map[action] ?? action;
+}
+
+export function formatLegalScope(scope: string): string {
+  switch (scope) {
+    case "registration":
+      return "账户注册与基础使用";
+    case "merchant_onboarding":
+      return "商家入驻与主体认证";
+    case "trade_action":
+      return "交易发布与履约交互";
+    case "informational":
+      return "公开规则与说明";
+    default:
+      return scope;
+  }
+}
+
+export function formatTradeEventReason(reason: string): string {
+  if (!reason) return "";
+  if (reason === "INTENT_ACCEPTED") return "交易意向已接受建单";
+  if (reason.startsWith("DISCLOSED_")) return "已授权披露联系方式";
+  if (reason.startsWith("REVOKED_")) return "已撤回联系方式授权";
+  if (reason.startsWith("PROGRESS_ADDED")) return "已追加交易进度备注";
+  if (reason === "COMPLETION_CLAIMED" || reason.startsWith("CLAIM_")) return "已发起完成确认声明";
+  if (reason === "COMPLETION_CONFIRMED") return "对方已确认交易完成";
+  if (reason === "COMPLETION_REJECTED") return "对方已退回继续交易";
+  if (reason === "COMPLETION_WITHDRAWN") return "已撤回完成确认声明";
+  if (reason === "COMPLETION_TIMEOUT") return "确认超时自动退回进行中";
+  if (reason === "INACTIVITY_EXPIRED") return "长期无有效活动自动过期";
+  if (reason === "CANCELLED") return "已终止交易记录";
+  return reason;
+}

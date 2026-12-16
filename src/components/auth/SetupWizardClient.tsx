@@ -58,14 +58,14 @@ export function SetupWizardClient({ hasPendingSetupToken }: SetupWizardClientPro
     <div className="space-y-4">
       <Alert variant="warning" title="安全初始化说明（ADR-0014）" className="text-xs">
         <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px]">
-          <li>全站当前处于受控初始化状态，邮箱域名白名单默认为空（EMPTY_ALLOWLIST → DENY）。</li>
+          <li>全站当前处于受控初始化状态，邮箱域名白名单默认为空（未配置允许域名时拒绝注册与登录）。</li>
           <li>
             {hasPendingSetupToken
               ? "检测到当前已存在有效的一次性初始化凭证（由运维终端签发），消费后将立即失效。"
               : "若您尚未获取一次性初始化凭证，请在部署服务器运行：node dist/init-setup-token.cjs（或 pnpm db:init-setup-token）。"}
           </li>
           <li>
-            创建首位 Super Admin 后请立即进入「系统管理后台 → 中央邮箱域名白名单」添加允许注册和收发的邮箱域名。
+            创建首位超级管理员后请立即进入「系统管理后台 → 中央邮箱域名白名单」添加允许注册和收发的邮箱域名。
           </li>
         </ul>
       </Alert>
@@ -77,7 +77,7 @@ export function SetupWizardClient({ hasPendingSetupToken }: SetupWizardClientPro
           </Alert>
         ) : null}
 
-        <FormField label="一次性初始化凭证（Setup Token）" htmlFor="setup-token" required>
+        <FormField label="一次性初始化凭证" htmlFor="setup-token" required>
           <Input
             id="setup-token"
             type="password"
@@ -86,7 +86,7 @@ export function SetupWizardClient({ hasPendingSetupToken }: SetupWizardClientPro
             autoComplete="off"
             value={setupToken}
             onChange={(e) => setSetupToken(e.target.value)}
-            placeholder="粘贴终端输出的 Setup Token"
+            placeholder="粘贴终端输出的一次性初始化凭证"
             className="font-mono text-xs"
           />
         </FormField>
@@ -138,7 +138,7 @@ export function SetupWizardClient({ hasPendingSetupToken }: SetupWizardClientPro
         </FormField>
 
         <Button type="submit" size="lg" loading={submitting} className="w-full">
-          {submitting ? "正在初始化..." : "完成首位 Super Admin 初始化并进入后台"}
+          {submitting ? "正在初始化..." : "完成首位超级管理员初始化并进入后台"}
         </Button>
       </form>
 

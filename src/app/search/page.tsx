@@ -93,7 +93,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         <CardHeader>
           <CardTitle as="h1" className="text-base">站内搜索</CardTitle>
           <CardDescription>
-            检索公开 Topic 与 Reply 内容（自动排除已撤回、隐藏或受限信息）。
+            检索公开主题与回复内容（自动排除已撤回、隐藏或受限信息）。
           </CardDescription>
         </CardHeader>
 
@@ -117,7 +117,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
               defaultValue={nodeSlug}
               aria-label="按节点筛选"
             >
-              <option value="">全部 Node</option>
+              <option value="">全部节点</option>
               {nodes.map((node) => (
                 <option key={node.slug} value={node.slug}>
                   {node.name}
@@ -173,7 +173,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
               compact
               icon={<Search className="h-4 w-4" />}
               title="准备就绪"
-              description="输入关键词、选择 Node 或指定作者即可开始搜索。"
+              description="输入关键词、选择节点或指定作者即可开始搜索。"
             />
           ) : searchResult.items.length === 0 ? (
             <EmptyState

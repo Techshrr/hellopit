@@ -262,18 +262,25 @@ describe("V2-T17 统一 Admin 治理台、Moderator 越权隔离、高敏重验�
     );
     expect(blockLastDomainDel.status).toBe(409);
 
-    // 5. 验证 /admin 统一聚合页面对 Admin 返回 200 并呈现全部 V2 治理聚合区块与审计日志
-    const adminPageRes = await fetch(`${server.baseUrl}/admin`, {
-      headers: { Cookie: admin.cookie },
-    });
-    expect(adminPageRes.status).toBe(200);
-    const adminHtml = await adminPageRes.text();
-    expect(adminHtml).toContain("高敏管理员操作重验证");
-    expect(adminHtml).toContain("商家经营状态切换与失联 Owner 恢复");
-    expect(adminHtml).toContain("不可变法律政策版本发布");
-    expect(adminHtml).toContain("交易异常举报联动治理与违规评价隐藏");
-    expect(adminHtml).toContain("全站不可篡改治理审计日志");
-    expect(adminHtml).toContain("高敏授权已激活");
+    // 5. 验证 /admin 8 大分组路由对 Admin 返回 200 并呈现对应治理工作台与审计日志
+    const sectionAssertions: Array<[string, string[]]> = [
+      ["overview", ["高敏管理员操作重验证", "高敏授权已激活", "管理功能分组导航"]],
+      ["merchants", ["商家认证审核队列", "商家经营状态切换与失联所有者恢复"]],
+      ["settings", ["网站品牌资产与标识设置", "中央邮箱域名白名单", "不可变法律政策版本发布"]],
+      ["trade", ["交易异常举报联动治理与违规评价隐藏", "地区准入与合规开关"]],
+      ["audit", ["全站不可篡改治理审计日志"]],
+    ];
+
+    for (const [section, expectedTexts] of sectionAssertions) {
+      const sectionRes = await fetch(`${server.baseUrl}/admin?section=${section}`, {
+        headers: { Cookie: admin.cookie },
+      });
+      expect(sectionRes.status).toBe(200);
+      const html = await sectionRes.text();
+      for (const expected of expectedTexts) {
+        expect(html).toContain(expected);
+      }
+    }
 
     const logsRes = await fetch(`${server.baseUrl}/api/v1/moderation/logs?targetType=merchant`, {
       headers: { Cookie: admin.cookie },

@@ -29,7 +29,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui";
-import { formatAccountRole } from "@/shared/copy/labels";
+import { formatAccountRole, formatTrustLevelBadge, formatTrustLevelLabel } from "@/shared/copy/labels";
 
 export interface UserMenuProps {
   username: string;
@@ -71,8 +71,8 @@ export function UserMenu({ username, trustLevel, role }: UserMenuProps) {
         >
           <Avatar name={username} size="xs" />
           <span className="hidden truncate font-medium sm:inline">{username}</span>
-          <Badge variant="subtle" className="hidden px-1 py-0 text-[10px] sm:inline-flex font-mono tabular-nums">
-            TL{trustLevel}
+          <Badge variant="subtle" className="hidden px-1 py-0 text-[10px] sm:inline-flex tabular-nums">
+            {formatTrustLevelBadge(trustLevel)}
           </Badge>
           <ChevronDown
             className="h-3.5 w-3.5 shrink-0 text-[var(--hp-text-muted)]"
@@ -85,7 +85,7 @@ export function UserMenu({ username, trustLevel, role }: UserMenuProps) {
         <DropdownMenuLabel className="font-normal">
           <div className="text-[13px] font-semibold text-[var(--hp-text-primary)]">{username}</div>
           <div className="mt-0.5 text-[11px] text-[var(--hp-text-muted)]">
-            {formatAccountRole(role)} · 信任等级 TL{trustLevel}
+            {formatAccountRole(role)} · {formatTrustLevelLabel(trustLevel)}
           </div>
         </DropdownMenuLabel>
 

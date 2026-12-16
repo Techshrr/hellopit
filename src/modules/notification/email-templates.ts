@@ -2009,6 +2009,7 @@ export interface RenderEmailTemplateInput {
   timeZone?: string | null;
   appUrl?: string;
   unsubscribeUrl?: string | null;
+  brandLogoUrl?: string | null;
   variables: EmailTemplateVariables;
   overrideDefinition?: EmailTemplateDefinition;
 }
@@ -2142,6 +2143,15 @@ export function renderEmailTemplate(
     ? ` &middot; <a href="${escapeHtml(sanitizeHref(unsubscribeUrl))}" style="color:#4b5563;text-decoration:underline;">${escapeHtml(footerLabels.unsubscribe)}</a>`
     : "";
 
+  const safeBrandLogoUrl =
+    input.brandLogoUrl && /^https?:\/\//i.test(input.brandLogoUrl.trim())
+      ? input.brandLogoUrl.trim().replace(/[\r\n\0"<>]/g, "")
+      : null;
+
+  const headerBrandHtml = safeBrandLogoUrl
+    ? `<img src="${escapeHtml(safeBrandLogoUrl)}" alt="HelloPit" style="max-height:32px;width:auto;display:block;border:0;" />`
+    : `HelloPit`;
+
   const html = [
     `<!DOCTYPE html>`,
     `<html lang="${effectiveLocale}">`,
@@ -2150,7 +2160,7 @@ export function renderEmailTemplate(
     `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f3f4f6;padding:24px 12px;">`,
     `<tr><td align="center">`,
     `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border-radius:8px;border:1px solid #e5e7eb;overflow:hidden;">`,
-    `<tr><td style="padding:18px 24px;background-color:#111827;color:#ffffff;font-size:16px;font-weight:700;letter-spacing:0.3px;">HelloPit</td></tr>`,
+    `<tr><td style="padding:18px 24px;background-color:#111827;color:#ffffff;font-size:16px;font-weight:700;letter-spacing:0.3px;">${headerBrandHtml}</td></tr>`,
     `<tr><td style="padding:24px;">`,
     `<h1 style="margin:0 0 16px 0;font-size:19px;line-height:1.4;color:#111827;">${headingHtml}</h1>`,
     ...bodyHtmlParagraphs,

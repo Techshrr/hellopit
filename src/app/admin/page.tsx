@@ -2,12 +2,24 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
+import {
+  ArrowUpCircle,
+  Layers,
+  LayoutDashboard,
+  ScrollText,
+  Settings,
+  ShieldCheck,
+  Store,
+  Users,
+} from "lucide-react";
 import { AdminConsoleClient } from "@/components/admin/AdminConsoleClient";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { ADMIN_SECTIONS, parseAdminSection, type AdminSectionMeta } from "@/components/admin/admin-sections";
 import { StatisticsPanel } from "@/components/business";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { Alert, buttonVariants, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
 import { cn } from "@/design-system";
+import { safeGetPublicSiteBranding } from "@/shared/branding";
 import {
   getIdentityDeps,
   isSessionReauthenticated,
@@ -39,7 +51,14 @@ export const metadata: Metadata = {
   title: `超级管理员后台 — ${zhCN.site.name}`,
 };
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ section?: string | string[] }>;
+}) {
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const activeSection = parseAdminSection(resolvedSearchParams?.section);
+
   const access = await getServerViewerAccess();
   if (access.state === "anonymous") {
     redirect("/admin/login");
@@ -78,6 +97,7 @@ export default async function AdminPage() {
     reports,
     governanceReviews,
     moderationLogs,
+    branding,
   ] = await Promise.all([
     adminListTaxonomy(modDb, actor),
     adminListNodeModerators(modDb, actor),
@@ -92,6 +112,7 @@ export default async function AdminPage() {
     listReports(modDb, actor, { limit: 50 }),
     adminListGovernanceTradeReviews(db, 30),
     listModerationLogs(modDb, actor, { limit: 50 }),
+    safeGetPublicSiteBranding(),
   ]);
 
   const pendingMerchantCount = merchantApplications.filter((app) =>
@@ -106,22 +127,32 @@ export default async function AdminPage() {
     ["open", "pending", "under_review", "investigating", "needs_info"].includes(r.status)
   ).length;
 
-  return (
-    <AdminShell viewer={access.auth.user} activePath="/admin">
-      <Card id="admin-overview">
-        <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle as="h1" className="text-base">HelloPit 系统与社区治理控制台</CardTitle>
-            <CardDescription>
-              独立后台空间：统一管理邮箱域名白名单、系统在线更新、商家认证与失联所有者恢复、地区准入、法律政策、隐私请求及交易治理，所有高敏操作强制审计留痕。
-            </CardDescription>
-          </div>
-          <Link href="/admin/updates" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
-            系统更新中心 →
-          </Link>
-        </CardHeader>
+  const currentSectionMeta =
+    ADMIN_SECTIONS.find((section) => section.key === activeSection) ?? ADMIN_SECTIONS[0]!;
 
-        <CardContent className="space-y-4">
+  return (
+    <AdminShell
+      viewer={access.auth.user}
+      activePath="/admin"
+      activeSection={activeSection}
+      branding={branding}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3 rounded-[var(--hp-radius-lg)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-5 py-4">
+        <div>
+          <h1 className="text-base font-semibold text-[var(--hp-text-primary)]">
+            {currentSectionMeta.label} — HelloPit 管理后台
+          </h1>
+          <p className="mt-1 text-xs text-[var(--hp-text-muted)]">
+            {currentSectionMeta.description}；所有高敏操作强制执行身份验证并留痕。
+          </p>
+        </div>
+        <Link href="/admin/updates" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+          前往在线升级中心 →
+        </Link>
+      </div>
+
+      {activeSection === "overview" ? (
+        <div id="admin-overview" className="space-y-4">
           <StatisticsPanel
             items={[
               { label: "启用邮箱白名单域名", value: emailAllowlist.totalEnabledCount },
@@ -134,33 +165,78 @@ export default async function AdminPage() {
           {emailAllowlist.totalEnabledCount === 0 ? (
             <Alert variant="warning" className="text-xs">
               <strong>安装后待初始化提醒：</strong>
-              当前中央邮箱域名白名单为空，普通用户注册、登录及发信处于受控关闭状态。请先在「密码重验证」确认管理员身份，再前往「
-              <a href="#admin-email-allowlist" className="underline">
-                中央邮箱域名白名单
-              </a>
+              当前中央邮箱域名白名单为空，普通用户注册、登录及发信处于受控关闭状态。请先在下方完成高敏身份密码重验证，再前往「
+              <Link href="/admin?section=settings#admin-email-allowlist" className="underline">
+                系统设置 · 中央邮箱域名白名单
+              </Link>
               」添加首个允许域名。
             </Alert>
           ) : null}
 
-          <AdminConsoleClient
-            initialTabs={taxonomy.tabs}
-            initialNodes={taxonomy.nodes}
-            initialModeratorBindings={moderatorBindings}
-            initialRegistrationMode={regOverview.mode}
-            initialInviteCodes={regOverview.inviteCodes}
-            initialConfigs={configs}
-            initialEmailAllowlist={emailAllowlist}
-            initialJurisdictionPolicies={jurisdictionPolicies}
-            initialPrivacyRequests={privacyRequests}
-            initialMerchantApplications={merchantApplications}
-            initialReauthenticated={reauthenticated}
-            initialLegalDocuments={legalDocuments}
-            initialReports={reports}
-            initialReviews={governanceReviews}
-            initialModerationLogs={moderationLogs}
-          />
-        </CardContent>
-      </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>管理功能分组导航</CardTitle>
+              <CardDescription>
+                按业务域分栏操作，点击对应分组卡片即可直达管理工作台。
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {ADMIN_SECTIONS.filter((item) => item.key !== "overview").map((item) => {
+                  const IconMap: Record<AdminSectionMeta["key"], typeof LayoutDashboard> = {
+                    overview: LayoutDashboard,
+                    users: Users,
+                    community: Layers,
+                    merchants: Store,
+                    trade: ShieldCheck,
+                    settings: Settings,
+                    audit: ScrollText,
+                    updates: ArrowUpCircle,
+                  };
+                  const Icon = IconMap[item.key];
+                  return (
+                    <Link
+                      key={item.key}
+                      href={item.href}
+                      className="flex items-start gap-3 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)]/55 p-3 text-xs transition-colors hover:border-[var(--hp-accent)] hover:bg-[var(--hp-surface-hover)]/65 no-underline"
+                    >
+                      <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--hp-radius-md)] bg-[var(--hp-accent-soft)] text-[var(--hp-accent-fg)]">
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="font-semibold text-[var(--hp-text-primary)]">{item.label}</div>
+                        <p className="text-[11px] leading-relaxed text-[var(--hp-text-muted)]">
+                          {item.description}
+                        </p>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
+
+      <AdminConsoleClient
+        activeSection={activeSection}
+        initialBranding={branding}
+        initialTabs={taxonomy.tabs}
+        initialNodes={taxonomy.nodes}
+        initialModeratorBindings={moderatorBindings}
+        initialRegistrationMode={regOverview.mode}
+        initialInviteCodes={regOverview.inviteCodes}
+        initialConfigs={configs}
+        initialEmailAllowlist={emailAllowlist}
+        initialJurisdictionPolicies={jurisdictionPolicies}
+        initialPrivacyRequests={privacyRequests}
+        initialMerchantApplications={merchantApplications}
+        initialReauthenticated={reauthenticated}
+        initialLegalDocuments={legalDocuments}
+        initialReports={reports}
+        initialReviews={governanceReviews}
+        initialModerationLogs={moderationLogs}
+      />
     </AdminShell>
   );
 }

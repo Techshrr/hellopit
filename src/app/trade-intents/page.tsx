@@ -36,9 +36,9 @@ export default async function TradeIntentsPage(props: {
     <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
       <Card>
         <CardHeader>
-          <CardTitle as="h1" className="text-base">交易意向工作台（Trade Intents）</CardTitle>
+          <CardTitle as="h1" className="text-base">交易意向工作台</CardTitle>
           <CardDescription>
-            覆盖 sell / service / buy 主题意向的发起、撤回、拒绝与接受原子建单；仅显示个人及有权管理（Owner / Trade Manager）的企业商家意向。
+            覆盖出售、服务与求购主题意向的发起、撤回、拒绝与接受建单；仅显示个人及有权管理（所有者 / 交易管理员）的企业商家意向。
           </CardDescription>
         </CardHeader>
         <CardContent>

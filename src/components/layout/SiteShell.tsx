@@ -7,7 +7,6 @@ import { NotificationBell } from "@/components/notification/NotificationBell";
 import {
   Badge,
   buttonVariants,
-  HelloPitLogoMark,
   Input,
   MobileNavigation,
   Sidebar,
@@ -18,8 +17,10 @@ import { listTopics } from "@/modules/discussion";
 import { listIgnoredTopicIds } from "@/modules/engagement";
 import { resolveAccountIdByPublicId, type PublicSessionUser } from "@/modules/identity";
 import type { PublicNode, PublicTab } from "@/modules/taxonomy";
+import { safeGetPublicSiteBranding } from "@/shared/branding";
 import { getDb } from "@/shared/db";
 import { t, type LanguageCode } from "@/shared/i18n";
+import { SiteBrandMark } from "./SiteBrandMark";
 import { SiteFooter } from "./SiteFooter";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserMenu } from "./UserMenu";
@@ -64,6 +65,7 @@ export async function SiteShell({
       }).catch(() => ({ items: [] }))
     : { items: [] };
   const hotTopics = hotTopicsResult.items;
+  const branding = await safeGetPublicSiteBranding();
 
   const firstTradeTab = tabs.find((tab) => tab.slug === "trade" || tab.name.includes("交易"));
   const firstTradeNode = nodes.find((node) => node.isTradeEnabled);
@@ -97,8 +99,7 @@ export async function SiteShell({
               href="/"
               className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold tracking-tight text-[var(--hp-text-primary)] no-underline sm:gap-2 sm:text-base"
             >
-              <HelloPitLogoMark size={26} />
-              <span>{t(locale, "site.name")}</span>
+              <SiteBrandMark branding={branding} size={26} labelClassName="text-sm sm:text-base" />
             </Link>
 
             <form action="/search" method="GET" className="hidden w-44 md:block lg:w-64">
@@ -168,14 +169,14 @@ export async function SiteShell({
         className="border-b border-[var(--hp-border)] bg-[var(--hp-surface)]"
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 sm:px-4">
-          <div className="flex items-center gap-1 overflow-x-auto py-2">
+          <div className="flex items-center gap-1 overflow-x-auto">
             <Link
               href="/"
               className={cn(
-                "shrink-0 rounded-[var(--hp-radius-md)] px-2.5 py-1 text-xs font-medium no-underline transition-colors",
+                "shrink-0 border-b-2 px-2.5 py-2.5 text-xs no-underline transition-colors",
                 !activeTabSlug && !activeNodeSlug
-                  ? "bg-[var(--hp-primary)] text-[var(--hp-primary-fg)]"
-                  : "text-[var(--hp-text-secondary)] hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text-primary)]"
+                  ? "border-[var(--hp-accent)] font-semibold text-[var(--hp-text-primary)]"
+                  : "border-transparent font-medium text-[var(--hp-text-secondary)] hover:text-[var(--hp-text-primary)]"
               )}
             >
               {t(locale, "nav.allTabs")}
@@ -187,10 +188,10 @@ export async function SiteShell({
                   key={tab.slug}
                   href={`/?tab=${encodeURIComponent(tab.slug)}`}
                   className={cn(
-                    "shrink-0 rounded-[var(--hp-radius-md)] px-2.5 py-1 text-xs font-medium no-underline transition-colors",
+                    "shrink-0 border-b-2 px-2.5 py-2.5 text-xs no-underline transition-colors",
                     isActive
-                      ? "bg-[var(--hp-primary)] text-[var(--hp-primary-fg)]"
-                      : "text-[var(--hp-text-secondary)] hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text-primary)]"
+                      ? "border-[var(--hp-accent)] font-semibold text-[var(--hp-text-primary)]"
+                      : "border-transparent font-medium text-[var(--hp-text-secondary)] hover:text-[var(--hp-text-primary)]"
                   )}
                 >
                   {tab.name}
@@ -201,10 +202,10 @@ export async function SiteShell({
               <Link
                 href={`/n/${encodeURIComponent(firstTradeNode.slug)}`}
                 className={cn(
-                  "shrink-0 rounded-[var(--hp-radius-md)] px-2.5 py-1 text-xs font-medium no-underline transition-colors",
+                  "shrink-0 border-b-2 px-2.5 py-2.5 text-xs no-underline transition-colors",
                   activeNodeSlug === firstTradeNode.slug
-                    ? "bg-[var(--hp-primary)] text-[var(--hp-primary-fg)]"
-                    : "text-[var(--hp-text-secondary)] hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text-primary)]"
+                    ? "border-[var(--hp-accent)] font-semibold text-[var(--hp-text-primary)]"
+                    : "border-transparent font-medium text-[var(--hp-text-secondary)] hover:text-[var(--hp-text-primary)]"
                 )}
               >
                 交易市场
@@ -360,7 +361,7 @@ export async function SiteShell({
         </Sidebar>
       </div>
 
-      <SiteFooter tradeHref={tradeHref} />
+      <SiteFooter tradeHref={tradeHref} branding={branding} />
     </div>
   );
 }

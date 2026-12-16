@@ -259,7 +259,7 @@ describe("V2-T16 真实 Next.js HTTP 双盲评价、1 次公开回复、商家�
     const merchPageRes = await fetch(`${server.baseUrl}/merchants/${merchSlug}`);
     expect(merchPageRes.status).toBe(200);
     const merchPageHtml = await merchPageRes.text();
-    expect(merchPageHtml).toContain("Merchant Reputation");
+    expect(merchPageHtml).toContain("商家信誉与社区信任等级");
     expect(merchPageHtml).toContain("100.00%");
     expect(merchPageHtml).toContain("BLIND_SECRET_BUYER_COMMENT_88");
     expect(merchPageHtml).toContain("感谢支持，欢迎再次合作");

@@ -163,7 +163,7 @@ export function TradeTopicCard({
         ) : (
           <p className="text-[var(--hp-text-muted)]">
             {trade.contact.requiredVisibility === "tl1"
-              ? "外部联系方式仅对 TL1 及以上已认证会员可见。"
+              ? "外部联系方式仅对信任等级 1 级及以上已认证会员可见。"
               : "外部联系方式仅对已完成邮箱验证的登录会员可见。"}
           </p>
         )}
@@ -296,7 +296,9 @@ export function TradeTopicCard({
           <ul className="mt-1.5 space-y-1 pl-2">
             {trade.statusHistory.map((item, idx) => (
               <li key={`${item.createdAt}-${idx}`}>
-                {`${formatDateTimeCn(item.createdAt)} · ${item.actorRole}${
+                {`${formatDateTimeCn(item.createdAt)} · ${
+                  item.actorRole === "system" ? "系统" : item.actorRole === "author" ? "作者" : item.actorRole
+                }${
                   item.actorUsername ? `（${item.actorUsername}）` : ""
                 }：${item.fromStatus ? formatTradeTopicStatus(item.fromStatus) : "新建"} -> ${formatTradeTopicStatus(item.toStatus)}`}
               </li>

@@ -3,68 +3,76 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import {
+  ArrowUpCircle,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ScrollText,
+  Settings,
+  ShieldCheck,
+  Store,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import { SiteBrandMark } from "@/components/layout/SiteBrandMark";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
-import { Badge, Button, buttonVariants, HelloPitLogoMark, MobileNavigation } from "@/components/ui";
+import { Badge, Button, buttonVariants, MobileNavigation } from "@/components/ui";
 import { cn } from "@/design-system";
+import type { PublicSiteBranding } from "@/shared/branding/specs";
+import {
+  ADMIN_SECTIONS,
+  type AdminSectionKey,
+  type AdminSectionMeta,
+} from "./admin-sections";
 
 export interface AdminViewerInfo {
   publicId: string;
   username: string;
 }
 
+const ADMIN_SECTION_ICONS: Record<AdminSectionMeta["key"], LucideIcon> = {
+  overview: LayoutDashboard,
+  users: Users,
+  community: Layers,
+  merchants: Store,
+  trade: ShieldCheck,
+  settings: Settings,
+  audit: ScrollText,
+  updates: ArrowUpCircle,
+};
+
 export interface AdminShellProps {
   viewer: AdminViewerInfo;
   activePath: "/admin" | "/admin/updates";
+  activeSection?: AdminSectionKey;
+  branding?: PublicSiteBranding | null;
   children: ReactNode;
 }
 
-interface AdminNavItem {
-  href: string;
-  label: string;
-}
-
-const ADMIN_NAV_GROUPS: Array<{ title: string; items: AdminNavItem[] }> = [
-  {
-    title: "总览与安全门禁",
-    items: [
-      { href: "/admin#admin-overview", label: "运营概览" },
-      { href: "/admin#admin-reauth", label: "高敏密码重验证" },
-      { href: "/admin#admin-email-allowlist", label: "邮箱域名白名单" },
-    ],
-  },
-  {
-    title: "社区与用户治理",
-    items: [
-      { href: "/admin#admin-taxonomy", label: "版块与节点编排" },
-      { href: "/admin#admin-moderators", label: "版主权限委任" },
-      { href: "/admin#admin-trust-level", label: "信任等级覆盖" },
-      { href: "/admin#admin-registration", label: "注册准入与邀请码" },
-      { href: "/admin#admin-config", label: "全站系统参数" },
-    ],
-  },
-  {
-    title: "商家与交易合规",
-    items: [
-      { href: "/admin#admin-merchant-applications", label: "商家认证审核" },
-      { href: "/admin#admin-merchant-governance", label: "商家状态与失联恢复" },
-      { href: "/admin#admin-jurisdictions", label: "地区准入策略" },
-      { href: "/admin#admin-legal-documents", label: "法律政策版本" },
-      { href: "/admin#admin-privacy-requests", label: "隐私权利请求" },
-      { href: "/admin#admin-trade-governance", label: "交易举报与评价治理" },
-      { href: "/admin#admin-audit-logs", label: "不可篡改审计日志" },
-    ],
-  },
-  {
-    title: "系统运维",
-    items: [{ href: "/admin/updates", label: "在线更新中心" }],
-  },
-];
-
-export function AdminShell({ viewer, activePath, children }: AdminShellProps) {
+export function AdminShell({
+  viewer,
+  activePath,
+  activeSection = "overview",
+  branding,
+  children,
+}: AdminShellProps) {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const currentKey = activePath === "/admin/updates" ? "updates" : activeSection;
+
+  const groupedSections = Array.from(
+    ADMIN_SECTIONS.reduce<Map<string, AdminSectionMeta[]>>((acc, item) => {
+      const list = acc.get(item.group) ?? [];
+      list.push(item);
+      acc.set(item.group, list);
+      return acc;
+    }, new Map())
+  );
 
   async function handleLogout() {
     if (loggingOut) return;
@@ -82,23 +90,22 @@ export function AdminShell({ viewer, activePath, children }: AdminShellProps) {
     }
   }
 
-  const mobileLinks = ADMIN_NAV_GROUPS.flatMap((group) =>
-    group.items.map((item) => ({
-      key: item.href,
+  const mobileLinks = ADMIN_SECTIONS.map((item) => {
+    const Icon = ADMIN_SECTION_ICONS[item.key];
+    return {
+      key: item.key,
       label: item.label,
       href: item.href,
-      active:
-        item.href === "/admin/updates"
-          ? activePath === "/admin/updates"
-          : activePath === "/admin" && item.href === "/admin#admin-overview",
-    }))
-  );
+      active: currentKey === item.key,
+      icon: <Icon className="h-4 w-4" aria-hidden="true" />,
+    };
+  });
 
   return (
     <div className="min-h-screen bg-[var(--hp-bg)] text-[var(--hp-text-primary)]">
       <header className="sticky top-0 z-30 border-b border-[var(--hp-border)] bg-[var(--hp-surface)]/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-12 max-w-[1360px] items-center justify-between gap-3 px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="mx-auto flex h-13 max-w-[1360px] items-center justify-between gap-2.5 px-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
             <MobileNavigation title="管理后台导航" links={mobileLinks} className="lg:hidden" />
 
             <Button
@@ -118,19 +125,19 @@ export function AdminShell({ viewer, activePath, children }: AdminShellProps) {
             </Button>
 
             <Link
-              href="/admin"
+              href="/admin?section=overview"
               className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm font-bold tracking-tight text-[var(--hp-text-primary)] no-underline"
             >
-              <HelloPitLogoMark size={24} />
-              <span>HelloPit</span>
+              <SiteBrandMark branding={branding} size={24} />
               <Badge variant="warning">管理后台</Badge>
             </Link>
-            <span className="hidden truncate text-xs text-[var(--hp-text-muted)] sm:inline">
-              · {activePath === "/admin/updates" ? "在线更新中心" : "全站运营与风控控制台"}
+
+            <span className="hidden truncate text-xs text-[var(--hp-text-muted)] md:inline">
+              · {ADMIN_SECTIONS.find((s) => s.key === currentKey)?.label ?? "全站运营与风控控制台"}
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <span className="hidden text-xs text-[var(--hp-text-muted)] md:inline">
               管理员：@{viewer.username}
             </span>
@@ -158,80 +165,58 @@ export function AdminShell({ viewer, activePath, children }: AdminShellProps) {
         </div>
       </header>
 
+      {/* 平板及移动端水平分组切换条 */}
       <nav
-        aria-label="后台移动导航"
-        className="border-b border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-4 py-2 lg:hidden"
+        aria-label="后台分区快速切换"
+        className="border-b border-[var(--hp-border)] bg-[var(--hp-surface)] px-3 py-2 lg:hidden"
       >
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs">
-          <Link
-            href="/admin"
-            className={cn(
-              "shrink-0 rounded-[var(--hp-radius-sm)] px-2.5 py-1 font-medium no-underline",
-              activePath === "/admin"
-                ? "bg-[var(--hp-primary)] text-[var(--hp-primary-fg)]"
-                : "border border-[var(--hp-border)] bg-[var(--hp-surface)] text-[var(--hp-text-muted)]"
-            )}
-          >
-            治理总览
-          </Link>
-          <Link
-            href="/admin#admin-merchant-applications"
-            className="shrink-0 rounded-[var(--hp-radius-sm)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2.5 py-1 text-[var(--hp-text-muted)] no-underline"
-          >
-            商家审核
-          </Link>
-          <Link
-            href="/admin#admin-email-allowlist"
-            className="shrink-0 rounded-[var(--hp-radius-sm)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2.5 py-1 text-[var(--hp-text-muted)] no-underline"
-          >
-            邮箱白名单
-          </Link>
-          <Link
-            href="/admin#admin-trade-governance"
-            className="shrink-0 rounded-[var(--hp-radius-sm)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2.5 py-1 text-[var(--hp-text-muted)] no-underline"
-          >
-            交易治理
-          </Link>
-          <Link
-            href="/admin/updates"
-            className={cn(
-              "shrink-0 rounded-[var(--hp-radius-sm)] px-2.5 py-1 font-medium no-underline",
-              activePath === "/admin/updates"
-                ? "bg-[var(--hp-primary)] text-[var(--hp-primary-fg)]"
-                : "border border-[var(--hp-border)] bg-[var(--hp-surface)] text-[var(--hp-text-muted)]"
-            )}
-          >
-            系统更新中心
-          </Link>
+        <div className="flex items-center gap-1.5 overflow-x-auto text-xs">
+          {ADMIN_SECTIONS.map((item) => {
+            const isActive = currentKey === item.key;
+            return (
+              <Link
+                key={item.key}
+                href={item.href}
+                className={cn(
+                  "shrink-0 rounded-[var(--hp-radius-md)] px-2.5 py-1 font-medium no-underline transition-colors",
+                  isActive
+                    ? "bg-[var(--hp-accent)] text-white"
+                    : "border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] text-[var(--hp-text-secondary)]"
+                )}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </div>
       </nav>
 
-      <div className="mx-auto flex w-full max-w-[1360px] gap-5 px-4 py-5">
+      <div className="mx-auto flex w-full max-w-[1360px] gap-5 px-3 py-5 sm:px-4">
         {sidebarOpen ? (
           <aside aria-label="管理后台侧边栏" className="hidden w-56 shrink-0 lg:block">
-            <div className="sticky top-16 space-y-4 rounded-[var(--hp-radius-lg)] border border-[var(--hp-border)] bg-[var(--hp-surface)] p-3 text-xs">
-              {ADMIN_NAV_GROUPS.map((group) => (
-                <div key={group.title} className="space-y-1">
-                  <div className="px-2 text-[11px] font-semibold text-[var(--hp-text-subtle)]">
-                    {group.title}
+            <div className="sticky top-17 space-y-4 rounded-[var(--hp-radius-lg)] border border-[var(--hp-border)] bg-[var(--hp-surface)] p-3 text-xs">
+              {groupedSections.map(([groupTitle, items]) => (
+                <div key={groupTitle} className="space-y-1">
+                  <div className="px-2 text-[11px] font-semibold tracking-wide text-[var(--hp-text-muted)]">
+                    {groupTitle}
                   </div>
                   <ul className="space-y-0.5">
-                    {group.items.map((item) => {
-                      const isUpdatesLink = item.href === "/admin/updates";
-                      const isActive = isUpdatesLink
-                        ? activePath === "/admin/updates"
-                        : activePath === "/admin" && item.href === "/admin#admin-overview";
+                    {items.map((item) => {
+                      const Icon = ADMIN_SECTION_ICONS[item.key];
+                      const isActive = currentKey === item.key;
                       return (
-                        <li key={item.href}>
+                        <li key={item.key}>
                           <Link
                             href={item.href}
+                            aria-current={isActive ? "page" : undefined}
                             className={cn(
-                              "flex items-center justify-between rounded-[var(--hp-radius-sm)] px-2 py-1.5 transition-colors no-underline",
+                              "flex items-center gap-2 rounded-[var(--hp-radius-md)] px-2.5 py-1.5 transition-colors no-underline",
                               isActive
-                                ? "bg-[var(--hp-accent-soft)] font-semibold text-[var(--hp-accent)]"
-                                : "text-[var(--hp-text-muted)] hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text-primary)]"
+                                ? "bg-[var(--hp-accent-soft)] font-semibold text-[var(--hp-accent-fg)]"
+                                : "text-[var(--hp-text-secondary)] hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text-primary)]"
                             )}
                           >
+                            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             <span>{item.label}</span>
                           </Link>
                         </li>

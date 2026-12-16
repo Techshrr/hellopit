@@ -2,8 +2,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
-import { Badge, buttonVariants, Card, HelloPitLogoMark } from "@/components/ui";
+import { SiteBrandMark } from "@/components/layout/SiteBrandMark";
+import { Badge, buttonVariants, Card } from "@/components/ui";
 import { cn } from "@/design-system";
+import { safeGetPublicSiteBranding } from "@/shared/branding";
 
 export interface AuthShellProps {
   title: string;
@@ -12,17 +14,18 @@ export interface AuthShellProps {
   children: ReactNode;
 }
 
-export function AuthShell({ title, description, badgeText, children }: AuthShellProps) {
+export async function AuthShell({ title, description, badgeText, children }: AuthShellProps) {
+  const branding = await safeGetPublicSiteBranding();
+
   return (
     <div className="flex min-h-screen flex-col justify-between bg-[var(--hp-bg)] text-[var(--hp-text-primary)]">
-      <header className="border-b border-[var(--hp-border)] bg-[var(--hp-surface)]">
+      <header className="border-b border-[var(--hp-border)] bg-[var(--hp-surface)]/95 backdrop-blur-sm">
         <div className="mx-auto flex h-13 max-w-5xl items-center justify-between px-4">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-base font-bold tracking-tight text-[var(--hp-text-primary)] no-underline"
+            className="inline-flex items-center text-base font-bold tracking-tight text-[var(--hp-text-primary)] no-underline"
           >
-            <HelloPitLogoMark size={28} />
-            <span>HelloPit</span>
+            <SiteBrandMark branding={branding} size={28} labelClassName="text-base" />
           </Link>
 
           <div className="flex items-center gap-2">

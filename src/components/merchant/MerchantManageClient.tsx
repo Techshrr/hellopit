@@ -75,7 +75,7 @@ export function MerchantManageClient({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ reason: "商家 Owner 主动退出认证" }),
+          body: JSON.stringify({ reason: "商家所有者主动退出认证" }),
         }
       );
       const data = (await res.json().catch(() => ({}))) as {
@@ -190,9 +190,9 @@ export function MerchantManageClient({
       {isOwner ? (
         <Card>
           <CardHeader>
-            <CardTitle>商家主体认证工作流（Owner）</CardTitle>
+            <CardTitle>商家主体认证工作流（所有者）</CardTitle>
             <CardDescription>
-              认证材料严格加密存放于独立私有存储空间；通过核验仅代表主体审核状态，不自动提升账户 Trust Level。
+              认证材料严格加密存放于独立私有存储空间；通过核验仅代表主体审核状态，不自动提升账户信任等级。
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -424,13 +424,13 @@ export function MerchantManageClient({
                 }}
                 className="space-y-2"
               >
-                <div className="font-medium text-[var(--hp-text-primary)]">接受团队邀请 Token</div>
+                <div className="font-medium text-[var(--hp-text-primary)]">接受团队邀请令牌</div>
                 <Input
                   type="text"
                   size="sm"
                   value={inviteToken}
                   onChange={(e) => setInviteToken(e.target.value)}
-                  placeholder="inviteToken"
+                  placeholder="粘贴邀请令牌"
                   className="font-mono"
                 />
                 <Button
@@ -465,10 +465,10 @@ export function MerchantManageClient({
                           error?: { message?: string };
                         };
                         if (!res.ok || !data.ok) {
-                          setError(data.error?.message ?? "发起 Owner 转移失败");
+                          setError(data.error?.message ?? "发起所有者转移失败");
                         } else {
-                          setNotice("已发送 Owner 转移邀请邮件");
-                          toast.success("已发送 Owner 转移邀请");
+                          setNotice("已发送所有者转移邀请邮件");
+                          toast.success("已发送所有者转移邀请");
                         }
                       } finally {
                         setBusy(false);
@@ -477,12 +477,12 @@ export function MerchantManageClient({
                     className="space-y-2"
                   >
                     <div className="font-medium text-[var(--hp-text-primary)]">
-                      发起原子 Owner 转移（需先重认证）
+                      发起所有权转移（需先完成重验证）
                     </div>
                     <Input
                       type="text"
                       size="sm"
-                      placeholder="目标成员 Account Public ID"
+                      placeholder="目标成员公开编号"
                       value={transferTargetId}
                       onChange={(e) => setTransferTargetId(e.target.value)}
                       className="font-mono"
@@ -516,10 +516,10 @@ export function MerchantManageClient({
                         error?: { message?: string };
                       };
                       if (!res.ok || !data.ok) {
-                        setError(data.error?.message ?? "接收 Owner 失败");
+                        setError(data.error?.message ?? "接收所有权失败");
                       } else {
-                        setNotice("已完成原子 Owner 转移，原 Owner 已同步降级");
-                        toast.success("已完成原子 Owner 转移");
+                        setNotice("已完成所有权转移，原所有者已同步降级");
+                        toast.success("已完成所有权转移");
                         router.refresh();
                       }
                     } finally {
@@ -529,12 +529,12 @@ export function MerchantManageClient({
                   className="space-y-2"
                 >
                   <div className="font-medium text-[var(--hp-text-primary)]">
-                    确认接收 Owner 转移（需先重认证）
+                    确认接收所有权转移（需先完成重验证）
                   </div>
                   <Input
                     type="text"
                     size="sm"
-                    placeholder="transferToken"
+                    placeholder="粘贴转移授权令牌"
                     value={transferToken}
                     onChange={(e) => setTransferToken(e.target.value)}
                     className="font-mono"
@@ -545,7 +545,7 @@ export function MerchantManageClient({
                     size="sm"
                     disabled={busy || transferToken.trim().length < 16}
                   >
-                    接受 Owner 转移
+                    接受所有权转移
                   </Button>
                 </form>
               </div>

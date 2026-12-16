@@ -41,7 +41,7 @@ export function VerifyEmailPanel({ token, viewerState }: VerifyEmailPanelProps) 
       }
 
       const tl = payload.user?.trustLevel ?? 0;
-      setStatusMessage(`邮箱验证成功，您已成为正式 Member（初始等级 TL${tl}）。`);
+      setStatusMessage(`邮箱验证成功，您已成为正式成员（初始为信任等级 ${tl} 级）。`);
       router.refresh();
     } catch {
       setError("网络请求失败，请稍后重试");

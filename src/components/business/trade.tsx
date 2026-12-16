@@ -14,6 +14,7 @@ import type {
 } from "@/modules/marketplace";
 import {
   formatDateTimeCn,
+  formatTradeEventReason,
   formatTradeIntentStatus,
   formatTradeKind,
   formatTransactionStatus,
@@ -187,7 +188,7 @@ export function TransactionTimeline({
             <p className="mt-0.5 text-[var(--hp-text-secondary)]">
               {ev.actorUsername ? `操作人 @${ev.actorUsername}` : ""}
               {ev.actorUsername && ev.reason ? " · " : ""}
-              {ev.reason}
+              {formatTradeEventReason(ev.reason)}
             </p>
           ) : null}
         </li>

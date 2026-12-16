@@ -42,9 +42,9 @@ export default async function TransactionsListPage() {
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle as="h1" className="text-base">我的轻量交易记录（Trade Transactions）</CardTitle>
+            <CardTitle as="h1" className="text-base">我的轻量交易记录</CardTitle>
             <CardDescription>
-              仅双方参与主体及企业 Owner / Trade Manager 可查阅；Completed 仅代表双方确认完成，平台不提供担保。
+              仅双方参与主体及企业所有者或交易管理员可查阅；交易完成仅代表双方确认结束，平台不提供担保。
             </CardDescription>
           </div>
           <Link href="/trade-intents" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>

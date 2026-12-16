@@ -21,7 +21,12 @@ import {
   toast,
 } from "@/components/ui";
 import type { UpdateOverview, UpdatePreflightReport } from "@/modules/updater";
-import { formatDateTimeCn, formatUpdateRunStatus } from "@/shared/copy/labels";
+import {
+  formatDateTimeCn,
+  formatUpdateChannel,
+  formatUpdateRunStatus,
+  formatUpdateSeverity,
+} from "@/shared/copy/labels";
 
 interface AdminUpdatesClientProps {
   initialOverview: UpdateOverview;
@@ -116,7 +121,7 @@ export function AdminUpdatesClient({
       if (json.overview) setOverview(json.overview);
       setApplyReason("");
       setApplyConfirmOpen(false);
-      const msg = `在线升级任务 #${json.run.publicId} 已进入隔离 Updater 执行队列。`;
+      const msg = `在线升级任务 #${json.run.publicId} 已进入隔离更新执行队列。`;
       setNotice(msg);
       toast.success("已提交在线升级任务");
       await refreshOverview();
@@ -259,7 +264,7 @@ export function AdminUpdatesClient({
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle>更新源检测与通道设置（Pull 模式 · 零业务数据上报）</CardTitle>
+            <CardTitle>更新源检测与通道设置（定时拉取 · 零业务数据上报）</CardTitle>
             <CardDescription>
               更新检测默认每 12 小时执行一次，遇到远端不可达将指数退避重试，绝不影响社区正常访问。
             </CardDescription>
@@ -357,14 +362,14 @@ export function AdminUpdatesClient({
               />
             </FormField>
 
-            <FormField label="更新通道（Preview 测试通道默认关闭）">
+            <FormField label="更新通道（预览测试通道默认关闭）">
               <NativeSelect
                 selectSize="sm"
                 value={channelInput}
                 onChange={(e) => setChannelInput(e.target.value as "stable" | "preview")}
               >
-                <option value="stable">Stable 稳定通道（推荐）</option>
-                <option value="preview">Preview 测试通道（须显式确认）</option>
+                <option value="stable">稳定通道（推荐）</option>
+                <option value="preview">预览测试通道（须显式确认）</option>
               </NativeSelect>
             </FormField>
 
@@ -373,7 +378,7 @@ export function AdminUpdatesClient({
                 checked={autoCheckInput}
                 onCheckedChange={(v) => setAutoCheckInput(v === true)}
               />
-              <span>启用每 12 小时自动后台 Pull 检测</span>
+              <span>启用每 12 小时自动后台检查更新</span>
             </label>
 
             {channelInput === "preview" ? (
@@ -382,7 +387,7 @@ export function AdminUpdatesClient({
                   checked={confirmPreview}
                   onCheckedChange={(v) => setConfirmPreview(v === true)}
                 />
-                <span>我已了解并同意启用 Preview 测试通道（高敏操作需密码重验证）</span>
+                <span>我已了解并同意启用预览测试通道（高敏操作需密码重验证）</span>
               </label>
             ) : null}
 
@@ -451,8 +456,8 @@ export function AdminUpdatesClient({
                 <span className="font-mono font-semibold text-[var(--hp-text-primary)]">
                   目标版本：{overview.latestManifest.version}
                 </span>
-                <Badge variant="neutral">通道：{overview.latestManifest.channel}</Badge>
-                <Badge variant="warning">安全等级：{overview.latestManifest.securitySeverity}</Badge>
+                <Badge variant="neutral">通道：{formatUpdateChannel(overview.latestManifest.channel)}</Badge>
+                <Badge variant="warning">安全等级：{formatUpdateSeverity(overview.latestManifest.securitySeverity)}</Badge>
                 <Badge variant={overview.signatureValidForCachedManifest ? "success" : "danger"}>
                   {overview.signatureValidForCachedManifest
                     ? `Ed25519 数字签名有效 (${overview.latestManifest.keyId})`
@@ -463,13 +468,13 @@ export function AdminUpdatesClient({
                 发布日期：{overview.latestManifest.releaseDate} · 最低基线：
                 {overview.latestManifest.minimumSupportedVersion} · 数据库迁移要求：
                 {overview.latestManifest.migrationInfo.hasSchemaChanges
-                  ? `有增量迁移（Expand-Contract=${
+                  ? `有增量迁移（仅兼容扩展=${
                       overview.latestManifest.migrationInfo.expandContractOnly ? "是" : "否"
                     }；要求库版本 ${overview.latestManifest.requiredDatabaseVersion}）`
                   : "无结构迁移"}
               </div>
               <div className="break-all font-mono text-[10px] text-[var(--hp-text-muted)]">
-                Artifact SHA-256: {overview.latestManifest.artifactSha256} · Digest:{" "}
+                制品校验摘要（SHA-256）：{overview.latestManifest.artifactSha256} · 镜像摘要：{" "}
                 {overview.latestManifest.dockerImageDigest}
               </div>
               <div className="whitespace-pre-wrap rounded-[var(--hp-radius-sm)] border border-[var(--hp-border)] bg-[var(--hp-surface)] p-2.5 text-[11px] text-[var(--hp-text-primary)]">
@@ -560,8 +565,8 @@ export function AdminUpdatesClient({
                   </div>
                   {run.backupPath ? (
                     <div className="mt-1.5 break-all font-mono text-[10px] text-[var(--hp-text-muted)]">
-                      备份位置：{run.backupPath} · 验签：{run.signatureVerified ? "OK" : "NO"} · SHA256：
-                      {run.checksumVerified ? "OK" : "NO"}
+                      备份位置：{run.backupPath} · 验签：{run.signatureVerified ? "通过" : "未通过"} · 校验和：
+                      {run.checksumVerified ? "通过" : "未通过"}
                     </div>
                   ) : null}
                   {run.errorMessage ? (

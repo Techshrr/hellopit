@@ -17,6 +17,7 @@ import { cn } from "@/design-system";
 import { listPublicLegalDocuments } from "@/modules/legal";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
+import { formatLegalScope } from "@/shared/copy/labels";
 import { getDb } from "@/shared/db";
 
 export const dynamic = "force-dynamic";
@@ -78,7 +79,7 @@ export default async function LegalIndexPage() {
                     ) : null}
                   </div>
                   <div className="text-xs text-[var(--hp-text-muted)]">
-                    当前版本：{doc.activeVersion?.version ?? "未发布"} · 适用范围：{doc.requiredAtScope}
+                    当前版本：{doc.activeVersion?.version ?? "未发布"} · 适用范围：{formatLegalScope(doc.requiredAtScope)}
                   </div>
                 </div>
                 <Link

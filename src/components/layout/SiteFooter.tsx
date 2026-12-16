@@ -1,22 +1,19 @@
 import Link from "next/link";
-import { HelloPitLogoMark } from "@/components/ui";
+import type { PublicSiteBranding } from "@/shared/branding/specs";
+import { SiteBrandMark } from "./SiteBrandMark";
 
 export interface SiteFooterProps {
   tradeHref?: string;
+  branding?: PublicSiteBranding | null;
 }
 
-export function SiteFooter({ tradeHref = "/trade-intents" }: SiteFooterProps) {
+export function SiteFooter({ tradeHref = "/trade-intents", branding }: SiteFooterProps) {
   return (
     <footer className="mt-8 border-t border-[var(--hp-border)] bg-[var(--hp-surface)] text-xs text-[var(--hp-text-muted)]">
       <div className="mx-auto max-w-6xl px-3 py-8 sm:px-4">
         <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
           <div className="col-span-2 sm:col-span-1">
-            <div className="flex items-center gap-2">
-              <HelloPitLogoMark size={24} />
-              <span className="text-sm font-bold tracking-tight text-[var(--hp-text-primary)]">
-                HelloPit
-              </span>
-            </div>
+            <SiteBrandMark branding={branding} size={24} labelClassName="text-sm" />
             <p className="mt-2.5 leading-relaxed text-[var(--hp-text-secondary)]">
               融合秩序感与现代互动体验的技术讨论社区与轻量交易信息撮合平台。
             </p>

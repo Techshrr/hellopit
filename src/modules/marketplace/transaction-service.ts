@@ -153,10 +153,10 @@ export interface TradeTransactionDetailView extends TradeTransactionSummaryView 
 }
 
 const CONTACT_CHANNEL_LABELS: Record<TradeContactChannel, string> = {
-  email: "Email 邮箱",
+  email: "电子邮箱",
   telegram: "Telegram",
   whatsapp: "WhatsApp",
-  phone: "电话",
+  phone: "联系电话",
   other: "其他约定渠道",
 };
 
@@ -164,7 +164,7 @@ const PROGRESS_SELF_REPORTED_DISCLAIMER =
   "参与方自述进度备注，未经 HelloPit 平台核验，不代表付款或履约证明。";
 
 const TRANSACTION_DISCLAIMER_TEXT =
-  "HelloPit 仅提供信息撮合与轻量交易记录工具；Completed 仅表示参与双方各自确认交易完成，平台不核验付款、交付或履约情况，亦不提供资金托管、交易担保或赔付。";
+  "HelloPit 仅提供信息撮合与轻量交易记录工具；交易完成仅表示参与双方各自确认交易结束，平台不核验付款、交付或履约情况，亦不提供资金托管、交易担保或赔付。";
 
 export function getTxAppUrl(deps: Pick<TransactionDeps, "appUrl">): string {
   return (deps.appUrl ?? process.env.APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");

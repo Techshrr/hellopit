@@ -363,9 +363,9 @@ export function TransactionDetailClient({
                 }
               >
                 <option value="telegram">Telegram</option>
-                <option value="email">Email 邮箱</option>
+                <option value="email">电子邮箱</option>
                 <option value="whatsapp">WhatsApp</option>
-                <option value="phone">电话</option>
+                <option value="phone">联系电话</option>
                 <option value="other">其他约定渠道</option>
               </NativeSelect>
               <Input
@@ -374,7 +374,7 @@ export function TransactionDetailClient({
                 maxLength={300}
                 value={contactValue}
                 onChange={(e) => setContactValue(e.target.value)}
-                placeholder="联系方式内容（如 @handle）"
+                placeholder="联系方式内容（如社交账号或邮箱）"
               />
               <div className="flex gap-2">
                 <Input

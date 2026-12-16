@@ -6,6 +6,7 @@ import {
   getAccountPreferences,
 } from "@/modules/identity";
 import type { MailAdapter } from "@/shared/adapters";
+import { getPublicSiteBranding } from "@/shared/branding";
 import { systemClock, type Clock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { createLogger } from "@/shared/logger";
@@ -216,11 +217,16 @@ export function createNotificationEmailDispatchPort(
         timeZone: input.timeZone,
       });
 
+      const appBaseUrl = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
+      const branding = await getPublicSiteBranding(deps.db, deps.redis).catch(() => null);
+      const emailLogoPath = branding?.assets.email_logo?.url ?? null;
+
       const rendered = renderEmailTemplate({
         templateId,
         locale: fmtCtx.locale,
         timeZone: fmtCtx.timeZone,
         appUrl: deps.appUrl,
+        brandLogoUrl: emailLogoPath ? `${appBaseUrl}${emailLogoPath}` : null,
         variables: input.variables,
       });
 
@@ -448,12 +454,16 @@ export async function deliverOutboxEmailJob(
     unsubscribeUrl = `${appUrl}/email/unsubscribe?token=${encodeURIComponent(issued.rawToken)}`;
   }
 
+  const branding = await getPublicSiteBranding(deps.db, deps.redis).catch(() => null);
+  const emailLogoPath = branding?.assets.email_logo?.url ?? null;
+
   const rendered = renderEmailTemplate({
     templateId,
     locale: fmtCtx.locale,
     timeZone: fmtCtx.timeZone,
     appUrl,
     unsubscribeUrl,
+    brandLogoUrl: emailLogoPath ? `${appUrl}${emailLogoPath}` : null,
     variables: payload.variables,
   });
 

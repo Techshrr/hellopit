@@ -31,9 +31,15 @@ import {
 import type { PublishedLegalDocumentView } from "@/modules/legal";
 import type { TradeReviewPublicView } from "@/modules/marketplace";
 import type { PublicModerationLogItem, PublicReportItem } from "@/modules/moderation";
-import { formatReportStatus } from "@/shared/copy/labels";
+import {
+  formatMerchantOperatingStatus,
+  formatModerationTargetType,
+  formatReportStatus,
+} from "@/shared/copy/labels";
+import type { AdminSectionKey } from "./admin-sections";
 
 export interface AdminV2GovernancePanelsProps {
+  activeSection?: AdminSectionKey;
   initialReauthenticated: boolean;
   initialLegalDocuments: PublishedLegalDocumentView[];
   initialReports: PublicReportItem[];
@@ -47,6 +53,7 @@ export interface AdminV2GovernancePanelsProps {
 }
 
 export function AdminV2GovernancePanels({
+  activeSection = "overview",
   initialReauthenticated,
   initialLegalDocuments,
   initialReports,
@@ -162,9 +169,12 @@ export function AdminV2GovernancePanels({
     }
   }
 
+  const isVisible = (...sections: AdminSectionKey[]) => sections.includes(activeSection);
+
   return (
     <div className="space-y-5">
       {/* 顶部高敏身份重验证门禁状态栏 */}
+      {isVisible("overview", "merchants", "settings") ? (
       <Card
         id="admin-reauth"
         className="border-[var(--hp-warning-border)] bg-[var(--hp-warning-bg)]/45 p-4 space-y-3"
@@ -217,7 +227,7 @@ export function AdminV2GovernancePanels({
             type="password"
             size="sm"
             required
-            placeholder="输入当前 Admin 登录密码以解锁超高敏操作"
+            placeholder="输入当前管理员登录密码以解锁超高敏操作"
             value={reauthPassword}
             onChange={(e) => setReauthPassword(e.target.value)}
             className="flex-1 min-w-[200px]"
@@ -227,11 +237,13 @@ export function AdminV2GovernancePanels({
           </Button>
         </form>
       </Card>
+      ) : null}
 
-      {/* 商家经营状态切换 & 失联 Owner 恢复 */}
+      {/* 商家经营状态切换 & 失联所有者恢复 */}
+      {isVisible("merchants") ? (
       <Card id="admin-merchant-governance">
         <CardHeader>
-          <CardTitle>商家经营状态切换与失联 Owner 恢复（需密码重验证与操作理由）</CardTitle>
+          <CardTitle>商家经营状态切换与失联所有者恢复（需密码重验证与操作理由）</CardTitle>
           <CardDescription>
             切换至暂停状态将实时冻结新业务并向未完结交易对手方发送风险警示（绝不篡改历史或已成交记录）；失联恢复可重新指定唯一有效所有者。
           </CardDescription>
@@ -263,7 +275,7 @@ export function AdminV2GovernancePanels({
                   setError(data.error?.message ?? "更新商家经营状态失败");
                   return;
                 }
-                const msg = `已变更商家 ${target} 经营状态为 ${nextMerchantStatus}`;
+                const msg = `已变更商家 ${target} 经营状态为：${formatMerchantOperatingStatus(nextMerchantStatus)}`;
                 setNotice(msg);
                 toast.success(msg);
                 setStatusReason("");
@@ -279,7 +291,7 @@ export function AdminV2GovernancePanels({
               type="text"
               size="sm"
               required
-              placeholder="商家 Public ID / Slug"
+              placeholder="商家公开编号或主页标识"
               value={statusMerchantId}
               onChange={(e) => setStatusMerchantId(e.target.value)}
             />
@@ -292,10 +304,10 @@ export function AdminV2GovernancePanels({
                 )
               }
             >
-              <option value="suspended">suspended（违规暂停）</option>
-              <option value="verified">verified（恢复核验）</option>
-              <option value="expired">expired（标记过期）</option>
-              <option value="withdrawn">withdrawn（强制退出）</option>
+              <option value="suspended">违规暂停</option>
+              <option value="verified">恢复核验</option>
+              <option value="expired">标记过期</option>
+              <option value="withdrawn">强制退出</option>
             </NativeSelect>
             <Input
               type="text"
@@ -333,10 +345,10 @@ export function AdminV2GovernancePanels({
                   error?: { message?: string };
                 };
                 if (!res.ok || !data.ok) {
-                  setError(data.error?.message ?? "执行失联 Owner 恢复失败");
+                  setError(data.error?.message ?? "执行失联所有者恢复失败");
                   return;
                 }
-                const msg = `已完成商家 ${recMerchantId.trim()} 的失联 Owner 恢复`;
+                const msg = `已完成商家 ${recMerchantId.trim()} 的失联所有者恢复`;
                 setNotice(msg);
                 toast.success(msg);
                 setRecReason("");
@@ -352,7 +364,7 @@ export function AdminV2GovernancePanels({
               type="text"
               size="sm"
               required
-              placeholder="企业商家 Public ID"
+              placeholder="企业商家公开编号"
               value={recMerchantId}
               onChange={(e) => setRecMerchantId(e.target.value)}
             />
@@ -360,14 +372,14 @@ export function AdminV2GovernancePanels({
               type="text"
               size="sm"
               required
-              placeholder="新任 Owner 账号 Public ID"
+              placeholder="新任所有者账号公开编号"
               value={recNewOwnerId}
               onChange={(e) => setRecNewOwnerId(e.target.value)}
             />
             <Input
               type="text"
               size="sm"
-              placeholder="撤权的原失联 Owner ID（可选）"
+              placeholder="撤权的原失联所有者编号（可选）"
               value={recLostOwnerId}
               onChange={(e) => setRecLostOwnerId(e.target.value)}
             />
@@ -380,13 +392,15 @@ export function AdminV2GovernancePanels({
               onChange={(e) => setRecReason(e.target.value)}
             />
             <Button type="submit" variant="outline" size="sm" disabled={busy} className="sm:w-fit">
-              执行失联 Owner 恢复
+              执行失联所有者恢复
             </Button>
           </form>
         </CardContent>
       </Card>
+      ) : null}
 
       {/* 法律政策版本发布与目录 */}
+      {isVisible("settings") ? (
       <Card id="admin-legal-documents">
         <CardHeader>
           <CardTitle>不可变法律政策版本发布</CardTitle>
@@ -448,7 +462,7 @@ export function AdminV2GovernancePanels({
               type="text"
               size="sm"
               required
-              placeholder="文档 Slug（如 terms-of-service）"
+              placeholder="文档路径标识（如 terms-of-service）"
               value={docSlug}
               onChange={(e) => setDocSlug(e.target.value)}
             />
@@ -465,8 +479,8 @@ export function AdminV2GovernancePanels({
               value={docLocale}
               onChange={(e) => setDocLocale(e.target.value as "zh-CN" | "en")}
             >
-              <option value="zh-CN">zh-CN（简体中文基准）</option>
-              <option value="en">en（英文译文）</option>
+              <option value="zh-CN">简体中文基准</option>
+              <option value="en">英文译文</option>
             </NativeSelect>
             <Input
               type="text"
@@ -517,11 +531,13 @@ export function AdminV2GovernancePanels({
                 className="flex flex-wrap items-center justify-between gap-2 py-2 text-[11px]"
               >
                 <span>
-                  <span className="font-mono font-semibold text-[var(--hp-text-primary)]">{d.slug}</span>{" "}
+                  <span className="font-medium text-[var(--hp-text-primary)]">
+                    {d.activeVersion ? d.activeVersion.title : d.defaultTitleZhCn}
+                  </span>{" "}
                   ·{" "}
                   {d.activeVersion
-                    ? `${d.activeVersion.title} · v${d.activeVersion.version} (${d.activeVersion.effectiveLocale})`
-                    : `${d.defaultTitleZhCn} · 尚无正式版本`}
+                    ? `版本 ${d.activeVersion.version}（${d.activeVersion.effectiveLocale === "en" ? "英文" : "简体中文"}）`
+                    : "尚无正式版本"}
                 </span>
                 {d.activeVersion ? (
                   <span className="font-mono text-[10px] text-[var(--hp-text-muted)]">
@@ -533,8 +549,10 @@ export function AdminV2GovernancePanels({
           </List>
         </CardContent>
       </Card>
+      ) : null}
 
       {/* 交易异常举报处置 & 违规评价治理 */}
+      {isVisible("trade") ? (
       <Card id="admin-trade-governance">
         <CardHeader>
           <CardTitle>交易异常举报联动治理与违规评价隐藏</CardTitle>
@@ -644,7 +662,7 @@ export function AdminV2GovernancePanels({
               type="text"
               size="sm"
               required
-              placeholder="关联交易 Public ID"
+              placeholder="关联交易公开编号"
               value={govTxId}
               onChange={(e) => setGovTxId(e.target.value)}
             />
@@ -660,14 +678,14 @@ export function AdminV2GovernancePanels({
                 )
               }
             >
-              <option value="freeze_topic_dispute">冻结公开主题警示 (Disputed)</option>
-              <option value="suspend_merchant">暂停涉事商家 (Suspended)</option>
+              <option value="freeze_topic_dispute">冻结公开主题并展示风险警示</option>
+              <option value="suspend_merchant">暂停涉事商家资格</option>
               <option value="mute_party_account">禁言涉事个人账号</option>
             </NativeSelect>
             <Input
               type="text"
               size="sm"
-              placeholder="目标账号 ID（仅禁言必填）"
+              placeholder="目标账号编号（仅禁言必填）"
               value={govTargetAccId}
               onChange={(e) => setGovTargetAccId(e.target.value)}
             />
@@ -734,7 +752,7 @@ export function AdminV2GovernancePanels({
                 type="text"
                 size="sm"
                 required
-                placeholder="评价 Public ID"
+                placeholder="评价公开编号"
                 value={hideReviewId}
                 onChange={(e) => setHideReviewId(e.target.value)}
                 className="w-44"
@@ -785,8 +803,10 @@ export function AdminV2GovernancePanels({
           </div>
         </CardContent>
       </Card>
+      ) : null}
 
       {/* 全站不可篡改 Moderation Log 审计台 */}
+      {isVisible("audit") ? (
       <Card id="admin-audit-logs">
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle>全站不可篡改治理审计日志</CardTitle>
@@ -803,17 +823,23 @@ export function AdminV2GovernancePanels({
               className="w-44 text-[11px]"
             >
               <option value="">全部对象类型</option>
-              <option value="merchant">merchant</option>
-              <option value="merchant_application">merchant_application</option>
-              <option value="email_allowlist">email_allowlist</option>
-              <option value="legal_document">legal_document</option>
-              <option value="jurisdiction">jurisdiction</option>
-              <option value="privacy_request">privacy_request</option>
-              <option value="trade_transaction">trade_transaction</option>
-              <option value="trade_review">trade_review</option>
-              <option value="report">report</option>
-              <option value="account">account</option>
-              <option value="config">config</option>
+              {[
+                "merchant",
+                "merchant_application",
+                "email_allowlist",
+                "legal_document",
+                "jurisdiction",
+                "privacy_request",
+                "trade_transaction",
+                "trade_review",
+                "report",
+                "account",
+                "config",
+              ].map((t) => (
+                <option key={t} value={t}>
+                  {formatModerationTargetType(t)}
+                </option>
+              ))}
             </NativeSelect>
             <Button type="button" variant="outline" size="xs" onClick={() => void refreshLogs()}>
               刷新日志
@@ -824,6 +850,7 @@ export function AdminV2GovernancePanels({
           <AuditLogViewer logs={logs} emptyText="当前筛选下暂无审计记录。" />
         </CardContent>
       </Card>
+      ) : null}
 
       <Dialog open={resolveModal !== null} onOpenChange={(next) => !next && setResolveModal(null)}>
         <DialogContent className="max-w-md">

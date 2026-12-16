@@ -427,7 +427,7 @@ export function TopicThreadClient({
             <p className="text-[var(--hp-text-muted)]">该账号已完成注销。</p>
           ) : (
             <p className="text-[var(--hp-text-secondary)]">
-              当前信任等级：TL{popover.trustLevel ?? 0}
+              当前信任等级：{popover.trustLevel ?? 0} 级
             </p>
           )}
         </div>

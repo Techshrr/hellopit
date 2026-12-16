@@ -21,7 +21,11 @@ import {
 } from "@/components/ui";
 import { cn } from "@/design-system";
 import type { PrivacyRequestType, PublicPrivacyRequestView } from "@/modules/legal";
-import { formatPrivacyRequestStatus } from "@/shared/copy/labels";
+import {
+  formatPrivacyDeliveryChannel,
+  formatPrivacyRequestStatus,
+  formatPrivacyRequestType,
+} from "@/shared/copy/labels";
 
 export interface PrivacyRequestsClientProps {
   isAuthenticated: boolean;
@@ -82,7 +86,7 @@ export function PrivacyRequestsClient({
       }
       setRequests((prev) => [data.request!, ...prev]);
       setDetails("");
-      const msg = `已受理隐私请求：${data.request.publicId}（交付渠道：${data.request.deliveryChannel}）`;
+      const msg = `已受理隐私请求：${data.request.publicId}（交付渠道：${formatPrivacyDeliveryChannel(data.request.deliveryChannel)}）`;
       setNotice(msg);
       toast.success("已受理隐私权利请求");
     } finally {
@@ -262,11 +266,11 @@ export function PrivacyRequestsClient({
                     <div>
                       <div className="flex flex-wrap items-center gap-2 font-medium text-[var(--hp-text-primary)]">
                         <span className="font-mono">{item.publicId}</span>
-                        <span>· {item.requestType}</span>
+                        <span>· {formatPrivacyRequestType(item.requestType)}</span>
                         <Badge variant="neutral">{formatPrivacyRequestStatus(item.status)}</Badge>
                       </div>
                       <div className="mt-0.5 text-[11px] text-[var(--hp-text-muted)]">
-                        交付方式：{item.deliveryChannel}
+                        交付方式：{formatPrivacyDeliveryChannel(item.deliveryChannel)}
                         {item.resolutionSummary ? ` · 摘要：${item.resolutionSummary}` : ""}
                       </div>
                     </div>
@@ -334,11 +338,11 @@ export function PrivacyRequestsClient({
 
       <Card className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2">
         <form onSubmit={handleVerifyToken} className="space-y-2.5">
-          <h3 className="text-sm font-semibold text-[var(--hp-text-primary)]">确认邮件核验 Token</h3>
+          <h3 className="text-sm font-semibold text-[var(--hp-text-primary)]">确认邮件核验令牌</h3>
           <Input
             type="text"
             size="sm"
-            placeholder="粘贴邮件中的一次性 verifyToken"
+            placeholder="粘贴邮件中的一次性核验令牌"
             value={verifyToken}
             onChange={(e) => setVerifyToken(e.target.value)}
             className="font-mono"
@@ -355,7 +359,7 @@ export function PrivacyRequestsClient({
           <Input
             type="text"
             size="sm"
-            placeholder="请求单号 (Public ID)"
+            placeholder="请求单号（公开编号）"
             value={lookupId}
             onChange={(e) => setLookupId(e.target.value)}
             className="font-mono"
@@ -363,7 +367,7 @@ export function PrivacyRequestsClient({
           <Input
             type="text"
             size="sm"
-            placeholder="跟踪凭据 (Receipt Code)"
+            placeholder="一次性跟踪凭据"
             value={lookupReceipt}
             onChange={(e) => setLookupReceipt(e.target.value)}
             className="font-mono"
@@ -379,7 +383,7 @@ export function PrivacyRequestsClient({
           {lookupResult ? (
             <Alert variant="neutral" className="text-[11px]">
               单号 {lookupResult.publicId} · 状态：{formatPrivacyRequestStatus(lookupResult.status)} · 交付方式：
-              {lookupResult.deliveryChannel}
+              {formatPrivacyDeliveryChannel(lookupResult.deliveryChannel)}
               {lookupResult.resolutionSummary ? ` · ${lookupResult.resolutionSummary}` : ""}
             </Alert>
           ) : null}

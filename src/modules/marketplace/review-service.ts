@@ -30,7 +30,7 @@ export const TRADE_REVIEW_SENTIMENTS = ["positive", "neutral", "negative"] as co
 export type TradeReviewSentiment = (typeof TRADE_REVIEW_SENTIMENTS)[number];
 
 export const TRADE_REVIEW_DISCLAIMER =
-  "评价与 Merchant Reputation 均属于交易参与方的个人体验，不代表 HelloPit 对商品、服务、付款或实际履约作出核验或担保；Merchant Reputation 与 Trust Level、Credit 及 Merchant Verification 完全独立。";
+  "评价与商家信誉均属于交易参与方的个人体验，不代表 HelloPit 对商品、服务、付款或实际履约作出核验或担保；商家信誉与社区信任等级、社区积分及商家主体核验状态完全独立。";
 
 export interface ReviewDeps extends TransactionDeps {
   redis?: Redis;

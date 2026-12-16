@@ -78,10 +78,10 @@ export function EmailPreferencesClient({ initial }: EmailPreferencesClientProps)
         <div className="flex items-start justify-between gap-4 p-4 text-sm">
           <div>
             <div className="font-medium text-[var(--hp-text-primary)]">
-              社区互动邮件通知（Community Activity）
+              社区互动邮件通知
             </div>
             <div className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
-              包含讨论中 @提及、主题收到新回复、关注（Watch）动态与赞同聚合提醒。
+              包含讨论中提及通知、主题收到新回复、关注动态与赞同聚合提醒。
             </div>
           </div>
           <Switch
@@ -95,7 +95,7 @@ export function EmailPreferencesClient({ initial }: EmailPreferencesClientProps)
         <div className="flex items-start justify-between gap-4 p-4 text-sm">
           <div>
             <div className="font-medium text-[var(--hp-text-primary)]">
-              非关键交易进度与评价邮件（Trade Updates）
+              非关键交易进度与评价邮件
             </div>
             <div className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
               包含交易进度记录提醒、评价邀请与公开评价/回复通知。关键交易状态变更、取消与风险警示不受此开关影响。
@@ -112,7 +112,7 @@ export function EmailPreferencesClient({ initial }: EmailPreferencesClientProps)
         <div className="flex items-start justify-between gap-4 p-4 text-sm">
           <div>
             <div className="font-medium text-[var(--hp-text-primary)]">
-              产品更新动态（Product Updates，默认关闭）
+              产品更新动态（默认关闭）
             </div>
             <div className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
               独立可选，绝不与注册、商家认证或法律条款绑定。

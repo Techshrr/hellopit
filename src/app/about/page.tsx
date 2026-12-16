@@ -41,7 +41,7 @@ export default async function AboutPage() {
             </p>
             <ul className="list-disc space-y-1.5 pl-5 text-xs">
               <li>严格执行邮箱验证与白名单准入，保障社区账户真实性与低垃圾信息密度；</li>
-              <li>通过 TL0–TL7 八级信任等级评估与追加式积分账本，区分新成员与长期贡献者权限；</li>
+              <li>通过 0 级至 7 级信任等级评估与追加式积分账本，区分新成员与长期贡献者权限；</li>
               <li>所有治理操作均记录不可篡改审计日志，节点版主权限与超级管理员职责明确分离。</li>
             </ul>
           </CardContent>
@@ -52,7 +52,7 @@ export default async function AboutPage() {
               HelloPit 仅提供信息展示、交易意向建单、五态进度追踪与双盲交易评价工具，不介入线下沟通、物流交付或合同款项结算：
             </p>
             <ul className="list-disc space-y-1.5 pl-5 text-xs">
-              <li>支持已达 TL3 的个人会员及通过主体核验的个人/企业认证商家发布交易主题；</li>
+              <li>支持已达信任等级 3 级及以上的个人会员及通过主体核验的个人或企业认证商家发布交易主题；</li>
               <li>平台严格不提供站内支付、资金托管、余额充值、赔付或线上交易仲裁；</li>
               <li>交易正式成立后，双方可按单笔交易授权交换外部联系方式，并在终态自动隐藏。</li>
             </ul>

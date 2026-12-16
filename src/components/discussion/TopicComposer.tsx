@@ -139,7 +139,7 @@ export function TopicComposer({
         error?: { message?: string };
       };
       if (!res.ok || !data.topic) {
-        const msg = data.error?.message ?? "发布 Topic 失败，请检查内容后重试";
+        const msg = data.error?.message ?? "发布主题失败，请检查内容后重试";
         setError(msg);
         toast.error(msg);
         return;
@@ -213,10 +213,10 @@ export function TopicComposer({
                   }
                 }}
               >
-                <option value="">个人社区账号（TL{viewerTrustLevel}）</option>
+                <option value="">个人社区账号（信任等级 {viewerTrustLevel} 级）</option>
                 {eligibleMerchants.map((m) => (
                   <option key={m.publicId} value={m.publicId}>
-                    认证商家：{m.displayName}（{formatMerchantRole(m.role)}，豁免 TL0–TL2 门槛）
+                    认证商家：{m.displayName}（{formatMerchantRole(m.role)}，不受个人等级门槛限制）
                   </option>
                 ))}
               </NativeSelect>
@@ -238,7 +238,7 @@ export function TopicComposer({
             </label>
             {!canPublishTrade ? (
               <span className="text-[11px] text-[var(--hp-warning-fg)]">
-                当前信任等级 TL{viewerTrustLevel}，需达到 TL3 或代表已认证商家才可发布交易主题
+                当前信任等级为 {viewerTrustLevel} 级，需达到 3 级或代表已认证商家才可发布交易主题
               </span>
             ) : null}
           </div>
@@ -314,7 +314,7 @@ export function TopicComposer({
                   onChange={(e) => setContactVisibility(e.target.value as ContactVisibility)}
                 >
                   <option value="member">所有已验证会员</option>
-                  <option value="tl1">仅 TL1 及以上会员</option>
+                  <option value="tl1">仅信任等级 1 级及以上会员</option>
                 </NativeSelect>
               </FormField>
             </div>

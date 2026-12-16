@@ -1,5 +1,6 @@
 import http from "node:http";
 import { expect, test } from "@playwright/test";
+import sharp from "sharp";
 import { eq } from "drizzle-orm";
 import { ensureEmailDispatchRegistered } from "@/app/_lib/email-dispatch-bootstrap";
 import { createTopic } from "@/modules/discussion";
@@ -40,6 +41,8 @@ test.describe("UI/UX 全站整改专项 Playwright E2E 验收", () => {
   let codeTopicPublicId = "";
 
   async function cleanup() {
+    await pool.query("DELETE FROM moderation_logs WHERE target_type = 'config' AND target_public_id = 'site.branding'");
+    await pool.query("DELETE FROM system_configs WHERE key LIKE 'site.branding%'");
     await pool.query("DELETE FROM legal_acceptances WHERE account_id IN (SELECT id FROM accounts WHERE username_lower LIKE 'e2e_uirem_%')");
     await pool.query("DELETE FROM outbox_events WHERE payload->>'topicPublicId' IN (SELECT public_id FROM topics WHERE title LIKE '[UI-E2E]%')");
     await pool.query("DELETE FROM search_documents WHERE node_slug LIKE 'e2e-uirem-%'");
@@ -52,6 +55,7 @@ test.describe("UI/UX 全站整改专项 Playwright E2E 验收", () => {
       ...(await redis.keys("*e2e_uirem_*")),
       ...(await redis.keys("*auth:regcode:*e2e_uirem_*")),
       ...(await redis.keys("*auth:login:*")),
+      "site:branding:meta:v1",
     ];
     if (keys.length > 0) {
       await redis.del(...keys);
@@ -207,16 +211,20 @@ test.describe("UI/UX 全站整改专项 Playwright E2E 验收", () => {
     await page.fill("#admin-login-identifier", adminUser.username);
     await page.fill("#admin-login-password", "Password!234");
     await page.getByRole("button", { name: "登录管理后台" }).click();
-    await expect(page).toHaveURL(`${server.baseUrl}/admin`, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/admin(\?|$)/, { timeout: 15_000 });
 
-    await expect(page.getByRole("heading", { name: "HelloPit 系统与社区治理控制台" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "运营概览 — HelloPit 管理后台" })).toBeVisible();
     await expect(page.getByRole("link", { name: "返回前台社区" })).toBeVisible();
     await expect(page.getByText("启用邮箱白名单域名")).toBeVisible();
     await expect(page.getByText("暂无热议主题")).toHaveCount(0);
 
+    await page.getByRole("link", { name: "用户管理" }).first().click();
+    await expect(page).toHaveURL(/\/admin\?section=users/);
+    await expect(page.getByRole("heading", { name: "用户管理 — HelloPit 管理后台" })).toBeVisible();
+
     await page.goto(`${server.baseUrl}/admin/updates`);
     await expect(page.getByRole("heading", { name: "HelloPit 在线更新与维护中心" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "← 返回管理后台总览" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "← 返回运营概览" })).toBeVisible();
   });
 
   test("2. /register 验证码、确认密码与条款勾选拦截及完整激活闭环", async ({ page }) => {
@@ -288,5 +296,46 @@ test.describe("UI/UX 全站整改专项 Playwright E2E 验收", () => {
     await expect(page.locator("#reply-2")).toBeVisible({ timeout: 10_000 });
     await expect(page.locator("#reply-2 [data-floor-ref='1']")).toBeVisible();
     expect(dialogTriggered).toBe(false);
+  });
+
+  test("4. 管理后台八分组切换与网站品牌资产动态上传、全站即时生效及恢复默认闭环", async ({ page }) => {
+    await page.goto(`${server.baseUrl}/admin/login`);
+    await page.fill("#admin-login-identifier", adminUser.username);
+    await page.fill("#admin-login-password", "Password!234");
+    await page.getByRole("button", { name: "登录管理后台" }).click();
+    await expect(page).toHaveURL(/\/admin(\?|$)/, { timeout: 15_000 });
+
+    await page.goto(`${server.baseUrl}/admin?section=settings`);
+    await expect(page.getByRole("heading", { name: "网站品牌资产与标识设置" })).toBeVisible();
+
+    const logoPng = await sharp({
+      create: { width: 180, height: 48, channels: 4, background: { r: 59, g: 91, b: 219, alpha: 1 } },
+    })
+      .png()
+      .toBuffer();
+
+    const lightSlot = page.getByTestId("brand-slot-logo_light");
+    await lightSlot.getByTestId("brand-file-logo_light").setInputFiles({
+      name: "custom-light-logo.png",
+      mimeType: "image/png",
+      buffer: logoPng,
+    });
+    await lightSlot.getByRole("button", { name: "上传并生效" }).click();
+    await expect(lightSlot.getByTestId("brand-preview-logo_light")).toBeVisible({ timeout: 10_000 });
+
+    await page.goto(`${server.baseUrl}/`);
+    const customLogo = page.getByTestId("site-brand-logo-light").first();
+    await expect(customLogo).toBeVisible();
+    await expect(customLogo).toHaveAttribute("src", /\/api\/v1\/branding\/assets\/logo_light\?v=/);
+
+    await page.goto(`${server.baseUrl}/admin?section=settings`);
+    await page.getByTestId("brand-slot-logo_light").getByRole("button", { name: "恢复默认" }).click();
+    await page.getByRole("button", { name: "确认恢复默认" }).click();
+    await expect(page.getByTestId("brand-slot-logo_light").getByText("默认标识")).toBeVisible({
+      timeout: 10_000,
+    });
+
+    await page.goto(`${server.baseUrl}/`);
+    await expect(page.getByTestId("site-brand-default").first()).toBeVisible();
   });
 });

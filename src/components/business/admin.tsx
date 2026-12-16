@@ -15,7 +15,12 @@ import {
 } from "@/components/ui";
 import { cn } from "@/design-system";
 import type { PublicModerationLogItem } from "@/modules/moderation";
-import { formatDateTimeCn } from "@/shared/copy/labels";
+import {
+  formatAccountRole,
+  formatDateTimeCn,
+  formatModerationAction,
+  formatModerationTargetType,
+} from "@/shared/copy/labels";
 
 export function StatusIndicator({
   tone = "neutral",
@@ -216,8 +221,8 @@ export function AuditLogViewer({
           cell: (log) => (
             <div className="text-xs">
               <span className="font-medium">{log.actorUsername ?? log.actorDisplayName}</span>
-              <Badge variant="subtle" className="ml-1.5">
-                {log.actorRole}
+              <Badge variant="subtle" className="ml-1.5" data-actor-role={log.actorRole}>
+                {formatAccountRole(log.actorRole)}
               </Badge>
             </div>
           ),
@@ -226,10 +231,10 @@ export function AuditLogViewer({
           key: "action",
           header: "动作 / 对象",
           cell: (log) => (
-            <div className="text-xs">
-              <span className="font-mono font-medium">{log.action}</span>
+            <div className="text-xs" data-audit-action={log.action} data-target-type={log.targetType}>
+              <span className="font-medium">{formatModerationAction(log.action)}</span>
               <span className="ml-1.5 text-[var(--hp-text-muted)]">
-                {log.targetType}#{log.targetPublicId}
+                {formatModerationTargetType(log.targetType)} · <span className="font-mono">#{log.targetPublicId}</span>
               </span>
             </div>
           ),

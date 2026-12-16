@@ -102,7 +102,7 @@ export default async function SettingsPage() {
               </dd>
             </div>
             <div>
-              <dt className="text-[var(--hp-text-muted)]">公开 ID</dt>
+              <dt className="text-[var(--hp-text-muted)]">公开编号</dt>
               <dd className="mt-0.5 font-mono text-[var(--hp-text-primary)]">
                 {access.auth.user.publicId}
               </dd>
@@ -110,7 +110,7 @@ export default async function SettingsPage() {
             <div>
               <dt className="text-[var(--hp-text-muted)]">信任等级 / 状态</dt>
               <dd className="mt-0.5 font-medium text-[var(--hp-text-primary)]">
-                {`TL${access.auth.user.trustLevel} · 已验证邮箱 · ${
+                {`信任等级 ${access.auth.user.trustLevel} 级 · 已验证邮箱 · ${
                   tlOverview?.manualOverride ? "管理员手动设定" : "自动评估"
                 }`}
               </dd>
@@ -151,14 +151,14 @@ export default async function SettingsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold text-[var(--hp-text-primary)]">
-                  社区积分（Credit）与流水明细
+                  社区积分与流水明细
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
                   追加式不可变账本记录 · {creditSummary.checkedInToday ? "今日已签到" : "今日尚未签到"}
                 </p>
               </div>
               <Badge variant="neutral" size="md" className="font-semibold tabular-nums">
-                {`总 Credit：${creditSummary.totalCredit}`}
+                {`总积分：${creditSummary.totalCredit}`}
               </Badge>
             </div>
 
