@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Button, Skeleton } from "@/components/ui";
 
 interface TurnstileApi {
   render: (
@@ -81,7 +82,8 @@ export function TurnstileWidget({
   const onVerifyRef = useRef(onVerify);
   const onExpireRef = useRef(onExpire);
   const onErrorRef = useRef(onError);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [reloadSeq, setReloadSeq] = useState(0);
 
   useEffect(() => {
     onVerifyRef.current = onVerify;
@@ -91,11 +93,17 @@ export function TurnstileWidget({
 
   useEffect(() => {
     let active = true;
+    const timeoutId = window.setTimeout(() => {
+      if (active) {
+        setStatus((prev) => (prev === "loading" ? "error" : prev));
+      }
+    }, 8000);
 
     void ensureTurnstileScript()
       .then(() => {
         if (!active || !containerRef.current || !window.turnstile) return;
-        setLoadFailed(false);
+        window.clearTimeout(timeoutId);
+        setStatus("ready");
         if (widgetIdRef.current) {
           try {
             window.turnstile.remove(widgetIdRef.current);
@@ -117,13 +125,15 @@ export function TurnstileWidget({
         });
       })
       .catch(() => {
+        window.clearTimeout(timeoutId);
         if (active) {
-          setLoadFailed(true);
+          setStatus("error");
         }
       });
 
     return () => {
       active = false;
+      window.clearTimeout(timeoutId);
       if (widgetIdRef.current && window.turnstile) {
         try {
           window.turnstile.remove(widgetIdRef.current);
@@ -133,7 +143,7 @@ export function TurnstileWidget({
         widgetIdRef.current = null;
       }
     };
-  }, [siteKey]);
+  }, [siteKey, reloadSeq]);
 
   useEffect(() => {
     if (resetKey > 0 && widgetIdRef.current && window.turnstile) {
@@ -146,17 +156,39 @@ export function TurnstileWidget({
   }, [resetKey]);
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2" id="reg-turnstile-widget">
+      {status === "loading" ? (
+        <div
+          aria-live="polite"
+          className="flex h-[65px] items-center justify-between rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-3.5 text-xs text-[var(--hp-text-muted)]"
+        >
+          <span>正在加载人机安全验证组件…</span>
+          <Skeleton className="h-5 w-20" />
+        </div>
+      ) : null}
+
       <div
         ref={containerRef}
-        id="reg-turnstile-widget"
         data-testid="turnstile-widget"
-        className="min-h-[65px] flex items-center"
+        className={status === "ready" ? "min-h-[65px] flex items-center" : "sr-only"}
       />
-      {loadFailed ? (
-        <p className="text-xs text-[var(--hp-error-fg)]">
-          人机验证组件加载失败，请检查网络连接或刷新页面重试。
-        </p>
+
+      {status === "error" ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--hp-radius-md)] border border-[var(--hp-warning-border)] bg-[var(--hp-warning-bg)] px-3 py-2.5 text-xs text-[var(--hp-warning-fg)]">
+          <span>人机安全验证组件加载较慢或网络受限，请重试。</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => {
+              scriptPromise = null;
+              setStatus("loading");
+              setReloadSeq((prev) => prev + 1);
+            }}
+          >
+            重新加载
+          </Button>
+        </div>
       ) : null}
     </div>
   );

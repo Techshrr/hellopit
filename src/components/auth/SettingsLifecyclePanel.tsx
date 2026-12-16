@@ -119,8 +119,8 @@ export function SettingsLifecyclePanel({
   return (
     <div className="space-y-4 border-t border-[var(--hp-divider)] pt-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold tracking-wide text-[var(--hp-text-secondary)]">
-          账号生命周期与资料管理
+        <h2 className="text-sm font-semibold text-[var(--hp-text-primary)]">
+          账号资料与安全变更
         </h2>
         <Link
           href={`/u/${encodeURIComponent(currentUsername)}`}
@@ -144,9 +144,9 @@ export function SettingsLifecyclePanel({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Card className="p-3.5 text-xs">
           <form onSubmit={handleEmailChange} className="space-y-2">
-            <div className="font-medium text-[var(--hp-text-primary)]">更换绑定邮箱（须先重验证）</div>
+            <div className="font-medium text-[var(--hp-text-primary)]">更换绑定邮箱</div>
             <p className="text-[var(--hp-text-muted)]">
-              新邮箱验证确认前，原邮箱及当前登录状态保持有效。
+              请先在上方完成身份验证；新邮箱确认前，原邮箱及当前登录状态保持有效。
             </p>
             <div className="flex gap-1.5 pt-0.5">
               <Input
@@ -197,7 +197,7 @@ export function SettingsLifecyclePanel({
       <Card className="border-[var(--hp-error-border)] bg-[var(--hp-error-bg)]/45 p-3.5 text-xs">
         <form onSubmit={handleDeleteRequest} className="space-y-2.5">
           <div className="font-semibold text-[var(--hp-error-fg)]">
-            注销账户（高风险不可逆操作 · 须先完成重验证）
+            注销账号（不可恢复 · 需先在上方验证当前身份）
           </div>
           <p className="text-[var(--hp-text-secondary)]">
             注销后将立即吊销全部登录会话并匿名化身份；原邮箱可重新验证注册，但原用户名（{currentUsername}）与历史别名将永久保留以防冒用。

@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: `帮助中心 — ${zhCN.site.name}`,
-  description: "HelloPit 账号注册验证、Markdown 语法高亮、信任等级、商家认证与联系渠道指南。",
+  description: "HelloPit 账号注册验证、Markdown 写作、信任等级、商家认证与轻量交易指南。",
 };
 
 export default async function HelpPage() {
@@ -24,63 +24,81 @@ export default async function HelpPage() {
   ]);
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} viewer={viewer}>
-      <Card>
-        <article className="divide-y divide-[var(--hp-divider)]">
-          <CardHeader className="border-none px-5 py-4">
-            <CardTitle as="h1" className="text-lg">帮助中心</CardTitle>
-            <CardDescription>常见操作指南、权限说明与合规联系通道。</CardDescription>
+    <SiteShell tabs={tabs} nodes={nodes} viewer={viewer} hideSidebar>
+      <div className="mx-auto max-w-4xl space-y-4">
+        <Card>
+          <CardHeader className="border-b border-[var(--hp-divider)] px-6 py-5">
+            <CardTitle as="h1" className="text-xl">帮助中心</CardTitle>
+            <CardDescription className="text-sm">
+              快速了解 HelloPit 的账号准入、社区互动规则、商家认证与轻量交易记录流程。
+            </CardDescription>
+            <div className="flex flex-wrap gap-2 pt-2 text-xs">
+              <a href="#getting-started" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                新手入门与信任等级
+              </a>
+              <a href="#writing" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                发帖与 Markdown 语法
+              </a>
+              <a href="#trading" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                商家认证与交易流程
+              </a>
+              <a href="#contact" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                举报与隐私支持
+              </a>
+            </div>
           </CardHeader>
 
-          <CardContent className="space-y-2.5 px-5 py-4 text-xs leading-relaxed text-[var(--hp-text-secondary)]">
-            <h2 className="text-sm font-semibold text-[var(--hp-text-primary)]">1. 账号注册、邮箱验证与信任等级</h2>
-            <p>
-              新用户须使用平台允许域名内的邮箱完成注册，并在验证邮箱后激活正式会员身份（初始为信任等级 0 级）。持续参与优质讨论、每日签到与按规发帖将随时间自动评估升级至 1 级至 7 级。
-            </p>
-            <p>
-              仅达到 <strong className="text-[var(--hp-text-primary)]">信任等级 3 级及以上</strong> 的个人会员或已完成认证的商家，方可在交易版块发布出售、求购与服务帖；所有已验证会员均可作为买方或卖方响应交易意向。
-            </p>
-          </CardContent>
+          <article className="divide-y divide-[var(--hp-divider)]">
+            <CardContent id="getting-started" className="space-y-3 px-6 py-5 text-sm leading-7 text-[var(--hp-text-secondary)]">
+              <h2 className="text-base font-semibold text-[var(--hp-text-primary)]">1. 账号注册、邮箱验证与信任等级</h2>
+              <p>
+                为保持高信噪比的讨论环境，HelloPit 开放使用获准的常用邮箱服务商注册，注册过程中需完成邮箱验证码校验方可成为正式会员（初始为信任等级 0 级）。
+              </p>
+              <p>
+                随着持续参与技术讨论、每日签到、获得他人点赞与保持良好社区记录，系统将定期自动评估并提升您的信任等级（0 至 7 级）。达到 <strong className="text-[var(--hp-text-primary)]">信任等级 3 级及以上</strong> 的个人会员，或已通过主体审核的认证商家，方可在交易版块发布出售、求购与服务信息；所有已验证会员均可响应交易意向。
+              </p>
+            </CardContent>
 
-          <CardContent className="space-y-2.5 px-5 py-4 text-xs leading-relaxed text-[var(--hp-text-secondary)]">
-            <h2 className="text-sm font-semibold text-[var(--hp-text-primary)]">2. 发帖、代码高亮与回复交互</h2>
-            <p>
-              社区正文与回复支持标准 GFM Markdown，代码块支持语言标识（如 <InlineCode>```ts</InlineCode>、<InlineCode>```bash</InlineCode>、<InlineCode>```sql</InlineCode>）与一键复制；为防范跨站脚本风险，原始 HTML 与危险协议将被严格过滤。
-            </p>
-            <p>
-              每条回复拥有固定楼层号（如 <InlineCode>#1</InlineCode>、<InlineCode>#2</InlineCode>），支持点击「回复此楼」快捷引用并在长帖中精确定位。帖子无回复时可在限时窗口内编辑或撤回，超窗后可通过「补充内容」追加正文说明。
-            </p>
-          </CardContent>
+            <CardContent id="writing" className="space-y-3 px-6 py-5 text-sm leading-7 text-[var(--hp-text-secondary)]">
+              <h2 className="text-base font-semibold text-[var(--hp-text-primary)]">2. 发帖写作、代码高亮与楼层引用</h2>
+              <p>
+                帖子与回复支持常用 Markdown 语法，代码块支持语言标识（例如 <InlineCode>```ts</InlineCode>、<InlineCode>```bash</InlineCode>、<InlineCode>```sql</InlineCode>）与一键复制；为保障社区安全，原始脚本标签与不安全协议会被自动过滤。
+              </p>
+              <p>
+                每条回复拥有固定不变的楼层号（如 <InlineCode>#1</InlineCode>、<InlineCode>#2</InlineCode>），在编辑框输入 <InlineCode>@</InlineCode> 可快速提及参与者，输入 <InlineCode>#</InlineCode> 可快捷引用历史楼层；帖子在限时编辑窗口外仍可通过「补充内容」追加最新进展。
+              </p>
+            </CardContent>
 
-          <CardContent className="space-y-2.5 px-5 py-4 text-xs leading-relaxed text-[var(--hp-text-secondary)]">
-            <h2 className="text-sm font-semibold text-[var(--hp-text-primary)]">3. 商家入驻与轻量交易五态流程</h2>
-            <p>
-              支持自然人申请<strong className="text-[var(--hp-text-primary)]">个人商家</strong>（单一实名主体 1:1 绑定）与团队申请<strong className="text-[var(--hp-text-primary)]">企业商家</strong>（所有者、交易管理员、资料编辑员三层最小权限，资料编辑员严格无法读取任何交易数据）。
-            </p>
-            <p>
-              交易意向接受后生成正式交易记录（初始状态为「进行中」），任一方可发起完成声明（「待确认完成」），仅在另一主体明确确认后进入「双方已确认完成」并开启双盲互评。
-            </p>
-          </CardContent>
+            <CardContent id="trading" className="space-y-3 px-6 py-5 text-sm leading-7 text-[var(--hp-text-secondary)]">
+              <h2 className="text-base font-semibold text-[var(--hp-text-primary)]">3. 商家入驻与轻量交易流程</h2>
+              <p>
+                经营主体可申请 <strong className="text-[var(--hp-text-primary)]">个人商家</strong>（实名核验与本人绑定）或 <strong className="text-[var(--hp-text-primary)]">企业商家</strong>（支持所有者、交易管理员与资料编辑员协作，其中资料编辑员仅维护公开资料，无法查看交易与联系方式）。
+              </p>
+              <p>
+                双方达成初步意向并确认建单后，交易进入「进行中」状态，可按需披露或随时撤回本笔交易的外部联系方式、记录履约进度。交易完成后，仅在双方先后确认完成时才正式结单，随后开启为期 14 天的双向互评。
+              </p>
+            </CardContent>
 
-          <CardContent id="contact" className="space-y-3 px-5 py-4 text-xs leading-relaxed text-[var(--hp-text-secondary)]">
-            <h2 className="text-sm font-semibold text-[var(--hp-text-primary)]">4. 联系我们、违规举报与隐私权利</h2>
-            <p>
-              如遇违规内容、疑似欺诈交易或账号隐私问题，请优先使用站内可追溯治理通道处理，管理员将在对应审计流程内响应：
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Link href="/moderation/my-reports" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
-                查看我的举报进度
-              </Link>
-              <Link href="/legal/privacy-requests" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
-                提交隐私导出 / 删除请求
-              </Link>
-              <Link href="/legal/content-reporting-policy" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
-                阅读内容举报政策
-              </Link>
-            </div>
-          </CardContent>
-        </article>
-      </Card>
+            <CardContent id="contact" className="space-y-3 px-6 py-5 text-sm leading-7 text-[var(--hp-text-secondary)]">
+              <h2 className="text-base font-semibold text-[var(--hp-text-primary)]">4. 联系我们、内容举报与隐私权利</h2>
+              <p>
+                如发现违规内容、欺诈线索或需要行使个人数据查阅、更正、导出及删除权利，请通过以下站内通道提交可追溯请求：
+              </p>
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                <Link href="/moderation/my-reports" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                  查看我的举报进度
+                </Link>
+                <Link href="/legal/privacy-requests" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                  提交隐私数据请求
+                </Link>
+                <Link href="/legal/content-reporting-policy" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                  阅读内容举报政策
+                </Link>
+              </div>
+            </CardContent>
+          </article>
+        </Card>
+      </div>
     </SiteShell>
   );
 }

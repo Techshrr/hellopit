@@ -35,11 +35,11 @@ export function SiteFooter({
             <p className="mt-2.5 leading-relaxed text-[var(--hp-text-secondary)]">
               {effectiveSettings.description}
             </p>
-            <p className="mt-2 text-[11px] text-[var(--hp-text-muted)]">
-              快捷键：<kbd className="rounded border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-1 py-0.5 font-mono text-[10px]">/</kbd> 搜索 ·{" "}
-              <kbd className="rounded border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-1 py-0.5 font-mono text-[10px]">j</kbd> /{" "}
-              <kbd className="rounded border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-1 py-0.5 font-mono text-[10px]">k</kbd> 移动 ·{" "}
-              <kbd className="rounded border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-1 py-0.5 font-mono text-[10px]">r</kbd> 快速回复
+            <p className="mt-2 hidden text-xs text-[var(--hp-text-muted)] md:block">
+              快捷键：<kbd className="rounded border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-1.5 py-0.5 font-mono text-[11px]">/</kbd> 搜索 ·{" "}
+              <kbd className="rounded border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-1.5 py-0.5 font-mono text-[11px]">j</kbd> /{" "}
+              <kbd className="rounded border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-1.5 py-0.5 font-mono text-[11px]">k</kbd> 移动 ·{" "}
+              <kbd className="rounded border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-1.5 py-0.5 font-mono text-[11px]">r</kbd> 快速回复
             </p>
           </div>
 
@@ -166,7 +166,7 @@ export function SiteFooter({
           </div>
         </div>
 
-        <div className="mt-6 flex flex-col gap-2 border-t border-[var(--hp-divider)] pt-4 text-[11px] text-[var(--hp-text-muted)] sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-6 flex flex-col gap-2 border-t border-[var(--hp-divider)] pt-4 text-xs text-[var(--hp-text-muted)] sm:flex-row sm:items-center sm:justify-between">
           <p>{effectiveSettings.copyright} · 运营主体声明见服务条款 · 平台仅提供信息撮合与交易过程记录，不提供资金托管、支付或担保。</p>
           <p>简体中文版</p>
         </div>

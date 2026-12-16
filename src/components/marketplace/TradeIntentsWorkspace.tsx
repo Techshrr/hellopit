@@ -25,7 +25,7 @@ import {
 } from "@/components/ui";
 import { cn } from "@/design-system";
 import type { TradeIntentView } from "@/modules/marketplace";
-import { formatDateTimeCn } from "@/shared/copy/labels";
+import { formatDateTimeCn, formatTradeIntentDecisionReason } from "@/shared/copy/labels";
 
 export interface TradeIntentsWorkspaceProps {
   initialItems: TradeIntentView[];
@@ -186,8 +186,8 @@ export function TradeIntentsWorkspace({
         </TabsList>
       </Tabs>
 
-      <Alert variant="warning" className="text-xs">
-        平台定位声明：交易意向仅表示双方初步沟通意愿，接受建单后进入轻量交易记录工具；HelloPit 不提供站内支付、资金托管、第三方担保或赔付服务。
+      <Alert variant="info" className="text-xs leading-relaxed">
+        交易意向仅用于双方初步确认合作意愿，接受建单后将进入轻量交易记录工具。HelloPit 仅提供信息展示与记录协作，不提供站内支付、资金托管或第三方担保服务。
       </Alert>
 
       {message ? (
@@ -218,7 +218,7 @@ export function TradeIntentsWorkspace({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[11px] text-[var(--hp-text-muted)]">
+                      <span className="font-mono text-xs text-[var(--hp-text-muted)]">
                         #{item.publicId}
                       </span>
                       <Link
@@ -234,13 +234,13 @@ export function TradeIntentsWorkspace({
 
                   <div className="grid gap-1.5 text-[var(--hp-text-muted)] sm:grid-cols-2">
                     <div>
-                      <TradePartyIdentity party={item.buyer} roleLabel="买方主体" />
+                      <TradePartyIdentity party={item.buyer} roleLabel="买方" />
                     </div>
                     <div>
-                      <TradePartyIdentity party={item.seller} roleLabel="卖方主体" />
+                      <TradePartyIdentity party={item.seller} roleLabel="卖方" />
                     </div>
-                    <div className="tabular-nums">{`发起时间：${formatDateTimeCn(item.createdAt)} UTC`}</div>
-                    <div className="tabular-nums">{`有效截止：${formatDateTimeCn(item.expiresAt)} UTC`}</div>
+                    <div className="tabular-nums">{`发起时间：${formatDateTimeCn(item.createdAt)}`}</div>
+                    <div className="tabular-nums">{`有效截止：${formatDateTimeCn(item.expiresAt)}`}</div>
                   </div>
 
                   {item.note ? (
@@ -250,8 +250,8 @@ export function TradeIntentsWorkspace({
                   ) : null}
 
                   {item.decisionReason && item.status !== "Pending" ? (
-                    <p className="text-[11px] text-[var(--hp-text-muted)]">
-                      {`处置说明：${item.decisionReason}`}
+                    <p className="text-xs text-[var(--hp-text-muted)]">
+                      {`处理说明：${formatTradeIntentDecisionReason(item.decisionReason)}`}
                     </p>
                   ) : null}
 

@@ -1,7 +1,9 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
-import { TopicHeader } from "@/components/business";
+import { TopicHeader, UserIdentity } from "@/components/business";
+import { CopyLinkButton } from "@/components/discussion/CopyLinkButton";
 import { MarkdownContent } from "@/components/discussion/MarkdownContent";
 import {
   AppendTimeline,
@@ -13,7 +15,8 @@ import { TopicPreferenceBar } from "@/components/engagement/TopicPreferenceBar";
 import { UpvoteButton } from "@/components/engagement/UpvoteButton";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { ReportButton } from "@/components/moderation/ReportButton";
-import { Breadcrumb, Card } from "@/components/ui";
+import { Breadcrumb, buttonVariants, Card, SidebarSection } from "@/components/ui";
+import { cn } from "@/design-system";
 import {
   getPublicTopicByPublicId,
   listTopicReplies,
@@ -166,6 +169,33 @@ export default async function TopicDetailPage({
       activeTabSlug={topic.node.tabSlug}
       activeNodeSlug={topic.node.slug}
       viewer={viewer}
+      sidebarExtra={
+        <SidebarSection title="关于本帖与版块">
+          <div className="space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[var(--hp-text-muted)]">作者</span>
+              <UserIdentity author={topic.author} showAvatar size="xs" />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[var(--hp-text-muted)]">所属版块</span>
+              <Link
+                href={`/n/${encodeURIComponent(topic.node.slug)}`}
+                className="font-medium text-[var(--hp-accent)] hover:underline"
+              >
+                {topic.node.name}
+              </Link>
+            </div>
+            <div className="pt-1 flex gap-2">
+              <Link
+                href={`/n/${encodeURIComponent(topic.node.slug)}`}
+                className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "flex-1")}
+              >
+                浏览版块更多帖子
+              </Link>
+            </div>
+          </div>
+        </SidebarSection>
+      }
     >
       <Card>
         <article>
@@ -214,6 +244,7 @@ export default async function TopicDetailPage({
                 canVote={Boolean(viewer)}
                 isOwnContent={Boolean(viewer && viewer.publicId === topic.author.publicId)}
               />
+              <CopyLinkButton />
               {viewer && topic.status === "active" ? (
                 <>
                   <TopicPreferenceBar

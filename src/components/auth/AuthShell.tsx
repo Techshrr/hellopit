@@ -70,7 +70,7 @@ export async function AuthShell({ title, description, badgeText, children }: Aut
             隐私政策
           </Link>
           <Link href="/legal/acceptable-use-policy" className="hover:text-[var(--hp-text-primary)] hover:underline">
-            行为准则
+            可接受使用政策
           </Link>
           <Link href="/help" className="hover:text-[var(--hp-text-primary)] hover:underline">
             帮助中心

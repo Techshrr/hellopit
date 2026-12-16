@@ -181,11 +181,12 @@ export function AdminShell({
               <Link
                 key={item.key}
                 href={item.href}
+                aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "shrink-0 rounded-[var(--hp-radius-md)] px-2.5 py-1 font-medium no-underline transition-colors",
+                  "shrink-0 rounded-[var(--hp-radius-md)] px-3 py-1.5 font-medium no-underline transition-colors",
                   isActive
-                    ? "bg-[var(--hp-accent)] text-white"
-                    : "border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] text-[var(--hp-text-secondary)]"
+                    ? "border border-[var(--hp-accent)]/35 bg-[var(--hp-accent-soft)] font-semibold text-[var(--hp-accent-fg)]"
+                    : "border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] text-[var(--hp-text-secondary)] hover:text-[var(--hp-text-primary)]"
                 )}
               >
                 {item.label}
@@ -201,7 +202,7 @@ export function AdminShell({
             <div className="sticky top-17 space-y-4 rounded-[var(--hp-radius-lg)] border border-[var(--hp-border)] bg-[var(--hp-surface)] p-3 text-xs">
               {groupedSections.map(([groupTitle, items]) => (
                 <div key={groupTitle} className="space-y-1">
-                  <div className="px-2 text-[11px] font-semibold tracking-wide text-[var(--hp-text-muted)]">
+                  <div className="px-2 text-xs font-semibold tracking-wide text-[var(--hp-text-muted)]">
                     {groupTitle}
                   </div>
                   <ul className="space-y-0.5">

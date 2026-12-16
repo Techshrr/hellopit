@@ -606,7 +606,7 @@ defineTemplate({
     bodyLines: [
       "恭喜，个人商家「{{merchantDisplayName}}」已于 {{verifiedAtFormatted}} 完成平台主体核验。",
       "当前核验有效期至：{{expiresAtFormatted}}。",
-      "注意：商家核验仅确认主体真实性，不代表平台对商品、服务或履约提供担保，亦不改变账号社区信任等级（TL）。",
+      "注意：商家认证仅确认主体真实性，不代表平台对商品、服务或履约提供担保，亦不改变账号社区信任等级。",
       "访问商家主页：{{merchantProfileUrl}}",
     ],
     actionLabel: "查看商家主页",
@@ -637,7 +637,7 @@ defineTemplate({
     bodyLines: [
       "企业商家「{{merchantDisplayName}}」已于 {{verifiedAtFormatted}} 完成组织主体核验。",
       "当前核验有效期至：{{expiresAtFormatted}}。",
-      "注意：商家认证仅确认主体材料核验结果，不代表平台提供交易担保或提升账号 Trust Level。",
+      "注意：商家认证仅确认主体材料真实性，不代表平台提供交易担保或提升账号信任等级。",
       "访问商家主页：{{merchantProfileUrl}}",
     ],
     actionLabel: "查看商家主页",
@@ -697,7 +697,7 @@ defineTemplate({
     heading: "商家认证到期前提醒",
     bodyLines: [
       "商家「{{merchantDisplayName}}」的主体认证将于 {{expiresAtFormatted}} 到期。",
-      "请及时提交复审续期材料，以免过期后暂停新的 Trade Topic 与交易意向受理权限：",
+      "请及时提交复审续期材料，以免过期后暂停新发布交易帖与受理交易意向权限：",
       "{{renewUrl}}",
     ],
     actionLabel: "前往续期认证",
@@ -724,8 +724,8 @@ defineTemplate({
     subject: "商家「{{merchantDisplayName}}」认证已过期",
     heading: "商家认证已到期通知",
     bodyLines: [
-      "商家「{{merchantDisplayName}}」的主体认证已于 {{expiredAtFormatted}} 到期，系统已转为 Expired 状态。",
-      "未完结存量交易记录仍可正常推进或结束，但新发布 Trade Topic 与接受新意向通道已关闭。",
+      "商家「{{merchantDisplayName}}」的主体认证已于 {{expiredAtFormatted}} 到期，当前已进入已过期状态。",
+      "未完结存量交易记录仍可正常推进或结束，但新发布交易帖与接受新意向通道已关闭。",
       "重新认证：{{renewUrl}}",
     ],
     actionLabel: "重新提交认证",
@@ -753,7 +753,7 @@ defineTemplate({
     subject: "商家「{{merchantDisplayName}}」已主动退出商家身份",
     heading: "商家主动退出确认通知",
     bodyLines: [
-      "商家「{{merchantDisplayName}}」已于 {{withdrawnAtFormatted}} 完成主动退出（Withdrawn）。",
+      "商家「{{merchantDisplayName}}」已于 {{withdrawnAtFormatted}} 完成主动退出商家身份。",
       "已终止商家发帖与新交易意向接收；既有历史记录与存量交易仍按规则留存。",
       "商家中心：{{merchantCenterUrl}}",
     ],
@@ -781,7 +781,7 @@ defineTemplate({
     subject: "[重要治理通知] 商家「{{merchantDisplayName}}」已被平台暂停资格",
     heading: "商家资格暂停通知",
     bodyLines: [
-      "商家「{{merchantDisplayName}}」已于 {{suspendedAtFormatted}} 被平台置为暂停状态（Suspended）。",
+      "商家「{{merchantDisplayName}}」已于 {{suspendedAtFormatted}} 被平台暂停服务资格。",
       "处置原因：{{reasonSummary}}",
       "暂停期间商家通道及新增交易操作已冻结，未完结交易对手方将收到独立风险警示并保留主动终止交易记录权限。",
       "申诉或帮助入口：{{supportUrl}}",
@@ -863,7 +863,7 @@ defineTemplate({
     heading: "团队角色权限已变更",
     bodyLines: [
       "商家「{{merchantDisplayName}}」内成员 @{{memberUsername}} 的权限已于 {{changedAtFormatted}} 从 {{previousRole}} 调整为 {{nextRole}}。",
-      "说明：Editor 角色不具备交易操作与联系方式查看权。",
+      "说明：资料编辑员仅可维护公开资料，不具备交易操作与联系方式查看权限。",
     ],
   },
   en: {
@@ -903,14 +903,14 @@ defineTemplate({
   deliveryPath: "direct_a",
   requiredVars: ["merchantDisplayName", "currentOwnerUsername", "transferAcceptUrl", "expiresAtFormatted"],
   zhCN: {
-    subject: "企业商家「{{merchantDisplayName}}」Owner 所有权转移邀请",
-    heading: "商家 Owner 权限转移确认",
+    subject: "企业商家「{{merchantDisplayName}}」所有权转移邀请",
+    heading: "商家所有权转移确认",
     bodyLines: [
-      "当前 Owner @{{currentOwnerUsername}} 发起将企业商家「{{merchantDisplayName}}」的 Owner 权限转移给您。",
-      "请先完成身份重验证并在 {{expiresAtFormatted}} 前访问以下一次性链接确认接收：",
+      "当前所有者 @{{currentOwnerUsername}} 发起将企业商家「{{merchantDisplayName}}」的所有权转移给您。",
+      "请先完成安全验证，并在 {{expiresAtFormatted}} 前访问以下一次性链接确认接收：",
       "{{transferAcceptUrl}}",
     ],
-    actionLabel: "确认接收 Owner 权限",
+    actionLabel: "确认接收所有权",
     actionUrlKey: "transferAcceptUrl",
   },
   en: {
@@ -932,11 +932,11 @@ defineTemplate({
   deliveryPath: "outbox_b",
   requiredVars: ["merchantDisplayName", "previousOwnerUsername", "newOwnerUsername", "completedAtFormatted"],
   zhCN: {
-    subject: "企业商家「{{merchantDisplayName}}」Owner 转移已完成",
-    heading: "商家 Owner 权限转移完成",
+    subject: "企业商家「{{merchantDisplayName}}」所有权转移已完成",
+    heading: "商家所有权转移完成",
     bodyLines: [
-      "企业商家「{{merchantDisplayName}}」的平台 Owner 已于 {{completedAtFormatted}} 由 @{{previousOwnerUsername}} 正式转移至 @{{newOwnerUsername}}。",
-      "原 Owner 已按规则自动降级。",
+      "企业商家「{{merchantDisplayName}}」的管理所有权已于 {{completedAtFormatted}} 由 @{{previousOwnerUsername}} 正式转移至 @{{newOwnerUsername}}。",
+      "原所有者已按规则自动转为普通成员。",
     ],
   },
   en: {
@@ -1184,7 +1184,7 @@ defineTemplate({
     heading: "对方发起了完成确认声明",
     bodyLines: [
       "交易 {{transactionPublicId}} 中，参与方「{{claimantPartyDisplayName}}」已发起完成确认声明。",
-      "请于 {{confirmDeadlineFormatted}} 前登录交易工作台确认完成或说明原因退回继续交易（超时将自动退回 InProgress，绝不会推定成交）：",
+      "请于 {{confirmDeadlineFormatted}} 前登录交易工作台确认完成或说明原因退回继续交易（超时将自动退回进行中，绝不会默认成交）：",
       "{{transactionUrl}}",
     ],
     actionLabel: "处理完成声明",
@@ -1212,7 +1212,7 @@ defineTemplate({
     subject: "交易 {{transactionPublicId}} 的完成声明已撤回",
     heading: "完成确认声明被撤回",
     bodyLines: [
-      "「{{claimantPartyDisplayName}}」已撤回交易 {{transactionPublicId}} 的完成声明，交易已返回 InProgress 状态。",
+      "「{{claimantPartyDisplayName}}」已撤回交易 {{transactionPublicId}} 的完成声明，交易已恢复为进行中。",
       "查看交易：{{transactionUrl}}",
     ],
     actionLabel: "查看交易",
@@ -1237,9 +1237,9 @@ defineTemplate({
   requiredVars: ["transactionPublicId", "responderPartyDisplayName", "transactionUrl"],
   zhCN: {
     subject: "交易 {{transactionPublicId}} 完成声明已被对方退回继续交易",
-    heading: "完成声明已退回 InProgress",
+    heading: "完成声明已退回，交易继续进行中",
     bodyLines: [
-      "交易 {{transactionPublicId}} 中，「{{responderPartyDisplayName}}」选择退回继续交易，当前状态已恢复为 InProgress。",
+      "交易 {{transactionPublicId}} 中，「{{responderPartyDisplayName}}」选择退回继续交易，当前状态已恢复为进行中。",
       "请前往交易工作台查看对方说明：",
       "{{transactionUrl}}",
     ],
@@ -1265,9 +1265,9 @@ defineTemplate({
   requiredVars: ["transactionPublicId", "timedOutAtFormatted", "transactionUrl"],
   zhCN: {
     subject: "交易 {{transactionPublicId}} 完成确认超时，已自动退回进行中",
-    heading: "完成确认超时退回 InProgress",
+    heading: "完成确认超时，已自动退回进行中",
     bodyLines: [
-      "交易 {{transactionPublicId}} 的完成确认请求已于 {{timedOutAtFormatted}} 到期未获另一方确认，系统已自动将其退回 InProgress 状态。",
+      "交易 {{transactionPublicId}} 的完成确认请求已于 {{timedOutAtFormatted}} 到期未获对方确认，系统已自动将其恢复为进行中。",
       "查看交易：{{transactionUrl}}",
     ],
     actionLabel: "查看交易",
@@ -1292,10 +1292,10 @@ defineTemplate({
   requiredVars: ["transactionPublicId", "completedAtFormatted", "transactionUrl"],
   zhCN: {
     subject: "双方已确认交易 {{transactionPublicId}} 完成",
-    heading: "交易记录已进入 Completed",
+    heading: "交易已由双方确认完成",
     bodyLines: [
       "交易 {{transactionPublicId}} 已于 {{completedAtFormatted}} 获得买卖双方明确确认完成。",
-      "免责声明：Completed 仅表示参与双方自行确认，平台不核验付款或真实履约，也不提供资金担保。",
+      "免责声明：已完成仅表示双方在平台上自行确认结束，平台不核验付款或真实履约，也不提供资金担保。",
       "查看记录：{{transactionUrl}}",
     ],
     actionLabel: "查看交易记录",
@@ -1320,7 +1320,7 @@ defineTemplate({
   requiredVars: ["transactionPublicId", "cancelledByRoleLabel", "transactionUrl"],
   zhCN: {
     subject: "交易 {{transactionPublicId}} 已被{{cancelledByRoleLabel}}终止记录",
-    heading: "交易记录已由单方终止（Cancelled）",
+    heading: "交易记录已由单方终止",
     bodyLines: [
       "交易 {{transactionPublicId}} 已被「{{cancelledByRoleLabel}}」主动单方面终止。",
       "声明：单方终止平台交易记录不构成线下合同解除或平台裁定。查看详情：",
@@ -1348,10 +1348,10 @@ defineTemplate({
   requiredVars: ["transactionPublicId", "expiredAtFormatted", "transactionUrl"],
   zhCN: {
     subject: "交易 {{transactionPublicId}} 因长期无活动已自动过期",
-    heading: "交易记录生命周期自动过期（Expired）",
+    heading: "交易记录长期无活动已自动过期",
     bodyLines: [
-      "交易 {{transactionPublicId}} 已于 {{expiredAtFormatted}} 因长期缺乏有效参与方活动而自动进入不可逆 Expired 终态。",
-      "Expired 仅表示系统自动归档结束，不代表任何履约或付款失败。查看历史记录：",
+      "交易 {{transactionPublicId}} 已于 {{expiredAtFormatted}} 因长期无有效互动而自动关闭并归档。",
+      "自动过期仅表示线上记录自然归档结束，不代表任何线下履约或付款失败。查看历史记录：",
       "{{transactionUrl}}",
     ],
     actionLabel: "查看历史记录",
@@ -1375,12 +1375,12 @@ defineTemplate({
   deliveryPath: "outbox_b",
   requiredVars: ["topicTitle", "transactionPublicId", "topicUrl", "transactionUrl"],
   zhCN: {
-    subject: "[风险警示] 交易 {{transactionPublicId}} 关联主题已进入争议冻结",
-    heading: "关联交易主题争议冻结警示",
+    subject: "[风险警示] 交易 {{transactionPublicId}} 关联帖子已进入争议冻结",
+    heading: "关联交易帖争议冻结警示",
     bodyLines: [
-      "您的未完结交易 {{transactionPublicId}} 关联的原始主题「{{topicTitle}}」已被治理冻结为 Disputed。",
-      "请谨慎评估后续外部沟通与交易推进风险（平台不介入资金担保或合同仲裁）。",
-      "主题页面：{{topicUrl}}",
+      "您的未完结交易 {{transactionPublicId}} 关联的原始帖子「{{topicTitle}}」已被平台争议冻结。",
+      "请谨慎评估后续沟通与交易推进风险（平台不介入资金担保或合同仲裁）。",
+      "帖子页面：{{topicUrl}}",
       "交易页面：{{transactionUrl}}",
     ],
     actionLabel: "查看交易警示详情",
@@ -1407,7 +1407,7 @@ defineTemplate({
     subject: "[风险警示] 交易 {{transactionPublicId}} 对手方商家「{{merchantDisplayName}}」已被暂停",
     heading: "对手方商家资格暂停风险警示",
     bodyLines: [
-      "与您进行中交易 {{transactionPublicId}} 关联的商家「{{merchantDisplayName}}」已被平台置为暂停状态（Suspended）。",
+      "与您进行中交易 {{transactionPublicId}} 关联的商家「{{merchantDisplayName}}」已被平台暂停服务资格。",
       "该商家的交易操作权已冻结，您仍可随时查看历史记录或主动终止该笔交易记录：",
       "{{transactionUrl}}",
     ],
@@ -2127,8 +2127,8 @@ export function renderEmailTemplate(
 
   const appUrl = (input.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
   const preferencesUrl = `${appUrl}/settings/notifications/email`;
-  const termsUrl = `${appUrl}/legal/terms`;
-  const privacyUrl = `${appUrl}/legal/privacy`;
+  const termsUrl = `${appUrl}/legal/terms-of-service`;
+  const privacyUrl = `${appUrl}/legal/privacy-policy`;
   const renderedAt = formatDateTimeInZone(new Date(), {
     locale: effectiveLocale,
     timeZone: input.timeZone,
@@ -2173,7 +2173,7 @@ export function renderEmailTemplate(
           terms: "服务条款",
           privacy: "隐私政策",
           unsubscribe: "退订此类邮件",
-          sentAt: `发送时间 (${input.timeZone || "UTC"}): ${renderedAt}`,
+          sentAt: `发送时间：${renderedAt}`,
         };
 
   const textParts = [

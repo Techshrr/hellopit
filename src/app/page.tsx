@@ -94,14 +94,14 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     : "/";
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} activeTabSlug={effectiveTabSlug} viewer={viewer}>
+    <SiteShell tabs={tabs} nodes={nodes} activeTabSlug={effectiveTabSlug} viewer={viewer} hideSidebarNodes>
       <Card>
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hp-divider)] px-4 py-3">
+        <header className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--hp-divider)] px-4 py-3.5">
           <div>
-            <h1 className="text-sm font-semibold text-[var(--hp-text-primary)]">
+            <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--hp-text-primary)]">
               {activeTab ? activeTab.name : zhCN.taxonomy.topicListPlaceholderTitle}
             </h1>
-            <p className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
+            <p className="mt-0.5 text-xs leading-relaxed text-[var(--hp-text-muted)]">
               {activeTab?.description || zhCN.taxonomy.topicListPlaceholderDesc}
             </p>
           </div>
@@ -115,11 +115,11 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           </div>
         </header>
 
-        {/* 紧凑节点子栏 */}
-        <div className="border-b border-[var(--hp-divider)] bg-[var(--hp-surface-sunken)] px-4 py-2">
+        {/* 紧凑版块子栏 */}
+        <div className="border-b border-[var(--hp-divider)] bg-[var(--hp-surface-sunken)]/60 px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-medium text-[var(--hp-text-muted)]">
-              {zhCN.taxonomy.allNodesInTab}:
+              {activeTab ? zhCN.taxonomy.allNodesInTab : "社区版块"}:
             </span>
             {nodes.length === 0 ? (
               <span className="text-xs text-[var(--hp-text-muted)]">
@@ -130,13 +130,11 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                 <Link
                   key={node.slug}
                   href={`/n/${encodeURIComponent(node.slug)}`}
-                  className="inline-flex items-center gap-1 rounded-[var(--hp-radius-sm)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2 py-0.5 text-xs text-[var(--hp-text-primary)] transition-colors hover:border-[var(--hp-accent)] hover:text-[var(--hp-accent)] no-underline"
+                  className="inline-flex items-center gap-1.5 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2.5 py-1 text-xs text-[var(--hp-text-primary)] transition-colors hover:border-[var(--hp-accent)] hover:text-[var(--hp-accent)] no-underline"
                 >
                   <span>{node.name}</span>
                   {node.isTradeEnabled ? (
-                    <Badge variant="trade" className="px-1 py-0 text-[10px]">
-                      {zhCN.taxonomy.tradeEnabledBadge}
-                    </Badge>
+                    <Badge variant="trade">{zhCN.taxonomy.tradeEnabledBadge}</Badge>
                   ) : null}
                 </Link>
               ))

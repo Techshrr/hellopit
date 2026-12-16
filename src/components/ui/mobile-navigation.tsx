@@ -42,9 +42,9 @@ export function MobileNavigation({
           variant="ghost"
           size="sm"
           aria-label={triggerLabel}
-          className={cn("md:hidden", className)}
+          className={cn("h-10 w-10 md:hidden", className)}
         >
-          <Menu className="h-4 w-4" />
+          <Menu className="h-5 w-5" />
         </IconButton>
       </SheetTrigger>
       <SheetContent side="left" className="w-72">

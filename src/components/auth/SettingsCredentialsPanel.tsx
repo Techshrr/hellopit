@@ -131,11 +131,11 @@ export function SettingsCredentialsPanel({
   return (
     <div className="space-y-4 border-t border-[var(--hp-divider)] pt-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold tracking-wide text-[var(--hp-text-secondary)]">
+        <h2 className="text-sm font-semibold text-[var(--hp-text-primary)]">
           多方式登录凭据与安全绑定
         </h2>
         <Badge variant={summary.reauthenticated ? "success" : "neutral"}>
-          {summary.reauthenticated ? "近期已重验证" : "操作前需重验证"}
+          {summary.reauthenticated ? "近期已确认密码" : "变更前需先确认身份"}
         </Badge>
       </div>
 
@@ -193,8 +193,8 @@ export function SettingsCredentialsPanel({
         </Card>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Card className="p-3.5 text-xs space-y-2.5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Card className="p-4 text-xs space-y-2.5">
           <div className="flex items-center justify-between font-medium text-[var(--hp-text-primary)]">
             <span className="inline-flex items-center gap-1.5">
               <GitHubBrandIcon size={14} />
@@ -226,7 +226,7 @@ export function SettingsCredentialsPanel({
           </div>
         </Card>
 
-        <Card className="p-3.5 text-xs space-y-2.5">
+        <Card className="p-4 text-xs space-y-2.5">
           <div className="flex items-center justify-between font-medium text-[var(--hp-text-primary)]">
             <span className="inline-flex items-center gap-1.5">
               <GoogleBrandIcon size={14} />
@@ -260,37 +260,39 @@ export function SettingsCredentialsPanel({
           </div>
         </Card>
 
-        <Card className="p-3.5 text-xs space-y-2.5">
+        <Card className="p-4 text-xs space-y-3 sm:col-span-2">
           <div className="flex items-center justify-between font-medium text-[var(--hp-text-primary)]">
             <span>密码登录</span>
             <span className="text-[var(--hp-text-muted)]">
               {summary.hasPassword ? "已设置" : "未设置"}
             </span>
           </div>
-          <form onSubmit={handleSetPassword} className="flex items-center gap-1.5">
+          <form onSubmit={handleSetPassword} className="flex flex-wrap items-center gap-2">
             <PasswordInput
               size="sm"
               required
               minLength={8}
-              placeholder={summary.hasPassword ? "新密码（至少 8 位）" : "设置初始密码"}
+              placeholder={summary.hasPassword ? "输入新密码（至少 8 位）" : "设置初始登录密码（至少 8 位）"}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="h-8 min-w-0 flex-1 text-xs"
+              className="min-w-[220px] flex-1"
             />
-            <Button type="submit" size="xs" disabled={busy}>
-              {summary.hasPassword ? "更新" : "设置"}
-            </Button>
-            {summary.hasPassword ? (
-              <Button
-                type="button"
-                variant="destructive"
-                size="xs"
-                disabled={busy}
-                onClick={() => setConfirmUnbind("password")}
-              >
-                移除
+            <div className="flex shrink-0 items-center gap-2">
+              <Button type="submit" size="sm" disabled={busy}>
+                {summary.hasPassword ? "更新密码" : "设置密码"}
               </Button>
-            ) : null}
+              {summary.hasPassword ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setConfirmUnbind("password")}
+                >
+                  移除密码
+                </Button>
+              ) : null}
+            </div>
           </form>
         </Card>
       </div>

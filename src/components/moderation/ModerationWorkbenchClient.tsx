@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Shield } from "lucide-react";
@@ -59,9 +60,11 @@ type ActiveReportModalState =
 export function ModerationWorkbenchClient({
   initialReports,
   initialLogs,
+  nodes = [],
 }: {
   initialReports: PublicReportItem[];
   initialLogs: PublicModerationLogItem[];
+  nodes?: Array<{ slug: string; name: string }>;
 }) {
   const router = useRouter();
   const [reports, setReports] = useState(initialReports);
@@ -71,14 +74,16 @@ export function ModerationWorkbenchClient({
 
   const [topicId, setTopicId] = useState("");
   const [topicAction, setTopicAction] = useState("pin");
-  const [targetNodeSlug, setTargetNodeSlug] = useState("");
+  const [targetNodeSlug, setTargetNodeSlug] = useState(nodes[0]?.slug ?? "");
   const [topicReason, setTopicReason] = useState("");
   const [topicBusy, setTopicBusy] = useState(false);
 
   const [muteAccountId, setMuteAccountId] = useState("");
-  const [muteHours, setMuteHours] = useState("24");
+  const [mutePreset, setMutePreset] = useState("24");
+  const [muteCustomHours, setMuteCustomHours] = useState("48");
   const [muteReason, setMuteReason] = useState("");
   const [muteBusy, setMuteBusy] = useState(false);
+  const effectiveMuteHours = mutePreset === "custom" ? Number(muteCustomHours) : Number(mutePreset);
 
   async function handleModalSubmit(e: FormEvent) {
     e.preventDefault();
@@ -206,7 +211,7 @@ export function ModerationWorkbenchClient({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            durationHours: Number(muteHours),
+            durationHours: effectiveMuteHours,
             reason: muteReason.trim(),
           }),
         }
@@ -266,14 +271,29 @@ export function ModerationWorkbenchClient({
                 </NativeSelect>
               </FormField>
               {topicAction === "move" ? (
-                <FormField label="目标版块标识" required>
-                  <Input
-                    size="sm"
-                    required
-                    value={targetNodeSlug}
-                    onChange={(e) => setTargetNodeSlug(e.target.value)}
-                    placeholder="输入目标版块路径标识"
-                  />
+                <FormField label="目标版块" required>
+                  {nodes.length > 0 ? (
+                    <NativeSelect
+                      selectSize="sm"
+                      required
+                      value={targetNodeSlug}
+                      onChange={(e) => setTargetNodeSlug(e.target.value)}
+                    >
+                      {nodes.map((n) => (
+                        <option key={n.slug} value={n.slug}>
+                          {n.name}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  ) : (
+                    <Input
+                      size="sm"
+                      required
+                      value={targetNodeSlug}
+                      onChange={(e) => setTargetNodeSlug(e.target.value)}
+                      placeholder="输入目标版块路径标识"
+                    />
+                  )}
                 </FormField>
               ) : null}
               <FormField label="治理理由" required>
@@ -307,15 +327,33 @@ export function ModerationWorkbenchClient({
                   placeholder="输入会员编号"
                 />
               </FormField>
-              <FormField label="禁言时长（小时）" description="填写 0 表示立即解除禁言" required>
-                <Input
-                  size="sm"
-                  required
-                  type="number"
-                  min={0}
-                  value={muteHours}
-                  onChange={(e) => setMuteHours(e.target.value)}
-                />
+              <FormField label="禁言时长" required>
+                <div className="space-y-2">
+                  <NativeSelect
+                    selectSize="sm"
+                    value={mutePreset}
+                    onChange={(e) => setMutePreset(e.target.value)}
+                  >
+                    <option value="1">1 小时</option>
+                    <option value="12">12 小时</option>
+                    <option value="24">24 小时（1 天）</option>
+                    <option value="72">72 小时（3 天）</option>
+                    <option value="168">168 小时（7 天）</option>
+                    <option value="0">立即解除禁言</option>
+                    <option value="custom">自定义小时数</option>
+                  </NativeSelect>
+                  {mutePreset === "custom" ? (
+                    <Input
+                      size="sm"
+                      required
+                      type="number"
+                      min={0}
+                      value={muteCustomHours}
+                      onChange={(e) => setMuteCustomHours(e.target.value)}
+                      placeholder="输入禁言小时数"
+                    />
+                  ) : null}
+                </div>
               </FormField>
               <FormField label="禁言原因" required>
                 <Input
@@ -362,11 +400,32 @@ export function ModerationWorkbenchClient({
                       </Badge>
                       <span className="font-medium text-[var(--hp-text-primary)]">
                         {formatModerationTargetType(r.targetType)}{" "}
-                        <span className="font-mono">#{r.targetPublicId}</span>
+                        {r.targetType === "topic" ? (
+                          <Link
+                            href={`/t/${encodeURIComponent(r.targetPublicId)}`}
+                            className="font-mono text-[var(--hp-accent-fg)] hover:underline"
+                          >
+                            #{r.targetPublicId}
+                          </Link>
+                        ) : r.targetType === "transaction" ? (
+                          <Link
+                            href={`/transactions/${encodeURIComponent(r.targetPublicId)}`}
+                            className="font-mono text-[var(--hp-accent-fg)] hover:underline"
+                          >
+                            #{r.targetPublicId}
+                          </Link>
+                        ) : (
+                          <span className="font-mono">#{r.targetPublicId}</span>
+                        )}
                       </span>
                       {r.category ? <Badge variant="warning">{formatReportCategory(r.category)}</Badge> : null}
                       {r.relatedTopicPublicId ? (
-                        <Badge variant="subtle" className="font-mono">{`关联帖子 #${r.relatedTopicPublicId}`}</Badge>
+                        <Link
+                          href={`/t/${encodeURIComponent(r.relatedTopicPublicId)}`}
+                          className="no-underline hover:opacity-80"
+                        >
+                          <Badge variant="subtle" className="font-mono">{`查看关联帖子 #${r.relatedTopicPublicId}`}</Badge>
+                        </Link>
                       ) : null}
                       {r.relatedMerchantPublicId ? (
                         <Badge variant="subtle" className="font-mono">{`关联商家 #${r.relatedMerchantPublicId}`}</Badge>

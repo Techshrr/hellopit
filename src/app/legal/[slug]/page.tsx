@@ -1,21 +1,53 @@
-import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getServerLocale, getServerViewerAccess } from "@/app/_lib/viewer";
 import { SiteShell } from "@/components/layout/SiteShell";
-import { LegalAcceptButton } from "@/components/legal/LegalAcceptButton";
-import { Alert, buttonVariants, Card, CardContent, CardHeader, CardTitle, InlineCode } from "@/components/ui";
-import { cn } from "@/design-system";
-import { getPublicLegalDocumentBySlug, LegalError } from "@/modules/legal";
+import { LegalDocumentReader, type LegalTocItem } from "@/components/legal/LegalDocumentReader";
+import { renderSafeMarkdown } from "@/modules/discussion";
+import { getPublicLegalDocumentBySlug, LegalError, listPublicLegalDocuments } from "@/modules/legal";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: `法律文档详情 — ${zhCN.site.name}`,
-};
+function extractH2Toc(markdown: string): LegalTocItem[] {
+  const lines = markdown.split(/\r?\n/);
+  const items: LegalTocItem[] = [];
+  for (const line of lines) {
+    const match = /^##\s+(.+)$/.exec(line.trim());
+    if (match?.[1]) {
+      items.push({
+        id: `sec-${items.length + 1}`,
+        text: match[1].trim(),
+      });
+    }
+  }
+  return items;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const db = getDb();
+  try {
+    const doc = await getPublicLegalDocumentBySlug(db, decodeURIComponent(slug), {
+      locale: "zh-CN",
+    });
+    const title = doc.activeVersion?.title ?? doc.defaultTitleZhCn;
+    return {
+      title: `${title} — ${zhCN.site.name} 法律中心`,
+      description: doc.activeVersion?.summary || undefined,
+    };
+  } catch {
+    return {
+      title: `法律文档详情 — ${zhCN.site.name}`,
+    };
+  }
+}
 
 export default async function LegalDocumentDetailPage({
   params,
@@ -23,6 +55,7 @@ export default async function LegalDocumentDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  const decodedSlug = decodeURIComponent(slug);
   const db = getDb();
   const [tabs, nodes, access, locale] = await Promise.all([
     listActiveTabs(db),
@@ -31,11 +64,12 @@ export default async function LegalDocumentDetailPage({
     getServerLocale(),
   ]);
 
+  const accountId = access.state === "verified" ? access.auth.accountId : null;
   let doc;
   try {
-    doc = await getPublicLegalDocumentBySlug(db, decodeURIComponent(slug), {
+    doc = await getPublicLegalDocumentBySlug(db, decodedSlug, {
       locale,
-      accountId: access.state === "verified" ? access.auth.accountId : null,
+      accountId,
     });
   } catch (err) {
     if (err instanceof LegalError && err.status === 404) {
@@ -44,60 +78,25 @@ export default async function LegalDocumentDetailPage({
     throw err;
   }
 
+  const allDocs = await listPublicLegalDocuments(db, { locale, accountId });
+  const rawMarkdown = doc.activeVersion?.bodyMarkdown ?? "";
+  const tocItems = extractH2Toc(rawMarkdown);
+  const renderedHtml = rawMarkdown ? renderSafeMarkdown(rawMarkdown).html : "";
+
   return (
     <SiteShell
       tabs={tabs}
       nodes={nodes}
       viewer={access.state === "verified" ? access.auth.user : null}
+      hideSidebar
     >
-      <Card>
-        <article>
-          <CardHeader className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle as="h1" className="text-base">
-                {doc.activeVersion?.title ?? doc.defaultTitleZhCn}
-              </CardTitle>
-              <Link href="/legal" className={cn(buttonVariants({ variant: "ghost", size: "xs" }))}>
-                返回目录
-              </Link>
-            </div>
-            {doc.activeVersion ? (
-              <p className="text-xs text-[var(--hp-text-muted)]">
-                版本 {doc.activeVersion.version} · 语言 {doc.activeVersion.effectiveLocale} · SHA-256{" "}
-                <InlineCode>{doc.activeVersion.contentSha256.slice(0, 12)}...</InlineCode>
-              </p>
-            ) : null}
-          </CardHeader>
-
-          <CardContent className="space-y-4">
-            {doc.activeVersion ? (
-              <>
-                {doc.activeVersion.summary ? (
-                  <Alert variant="neutral" title="修订摘要" className="text-xs">
-                    {doc.activeVersion.summary}
-                  </Alert>
-                ) : null}
-                <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-[var(--hp-text-secondary)]">
-                  {doc.activeVersion.bodyMarkdown}
-                </pre>
-
-                {access.state === "verified" ? (
-                  <div className="border-t border-[var(--hp-divider)] pt-4">
-                    <LegalAcceptButton
-                      slug={doc.slug}
-                      version={doc.activeVersion.version}
-                      locale={doc.activeVersion.effectiveLocale}
-                      initialAccepted={Boolean(doc.acceptedByViewer)}
-                    />
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <p className="text-xs text-[var(--hp-text-muted)]">暂无已生效版本。</p>
-            )}
-          </CardContent>
-        </article>
-      </Card>
+      <LegalDocumentReader
+        currentDoc={doc}
+        allDocs={allDocs}
+        renderedHtml={renderedHtml}
+        tocItems={tocItems}
+        viewerAuthenticated={access.state === "verified"}
+      />
     </SiteShell>
   );
 }

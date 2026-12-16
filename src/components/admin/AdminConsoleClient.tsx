@@ -304,14 +304,14 @@ export function AdminConsoleClient({
         error?: { message?: string };
       };
       if (!res.ok || !data.tab) {
-        setError(data.error?.message ?? "创建频道失败");
+        setError(data.error?.message ?? "创建分类失败");
         return;
       }
       setTabs((prev) => [...prev, data.tab!]);
       if (!nodeTabSlug) setNodeTabSlug(data.tab.slug);
       setTabSlug("");
       setTabName("");
-      setNotice(`已创建频道「${data.tab.name}」(${data.tab.slug})`);
+      setNotice(`已创建分类「${data.tab.name}」(${data.tab.slug})`);
       router.refresh();
     } finally {
       setBusy(false);
@@ -726,7 +726,7 @@ export function AdminConsoleClient({
       {isVisible("community") ? (
       <Card id="admin-taxonomy">
         <CardHeader>
-          <CardTitle>1. 分类与版块编排</CardTitle>
+          <CardTitle>分类与版块编排</CardTitle>
           <CardDescription>维护首页一级分类、社区版块及交易开放属性</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -898,7 +898,7 @@ export function AdminConsoleClient({
       {isVisible("community") ? (
       <Card id="admin-pinned-topics">
         <CardHeader>
-          <CardTitle>2. 置顶帖子聚合管理</CardTitle>
+          <CardTitle>置顶帖子聚合管理</CardTitle>
           <CardDescription>
             管理全站与各版块置顶帖子、排序权重及自动过期时间；首页与版块顶部轮播框按优先级自动聚合展示且不与普通列表重复。
           </CardDescription>
@@ -1067,7 +1067,7 @@ export function AdminConsoleClient({
       {isVisible("users") ? (
       <Card id="admin-moderators">
         <CardHeader>
-          <CardTitle>2. 全站及版块版主委任与撤销</CardTitle>
+          <CardTitle>全站及版块版主委任与撤销</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="grid gap-2 sm:grid-cols-4">
@@ -1152,7 +1152,7 @@ export function AdminConsoleClient({
       {isVisible("users") ? (
       <Card id="admin-trust-level">
         <CardHeader>
-          <CardTitle>3. 信任等级手动调整与覆盖解除</CardTitle>
+          <CardTitle>信任等级手动调整与覆盖解除</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSetTlOverride} className="space-y-2.5">
@@ -1223,7 +1223,7 @@ export function AdminConsoleClient({
       {isVisible("users") ? (
       <Card id="admin-registration">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
-          <CardTitle>4. 注册准入开关与一次性邀请码管理</CardTitle>
+          <CardTitle>注册准入开关与一次性邀请码管理</CardTitle>
           <div className="flex items-center gap-2">
             <span className="text-[var(--hp-text-muted)]">
               当前模式：
@@ -1310,7 +1310,7 @@ export function AdminConsoleClient({
       <Card id="admin-ban" className="border-[var(--hp-error-border)]">
         <CardHeader>
           <CardTitle className="text-[var(--hp-error-fg)]">
-            5A. 永久封禁账号（即时吊销全部会话）
+            永久封禁账号（即时吊销全部会话）
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -1343,7 +1343,7 @@ export function AdminConsoleClient({
       {isVisible("settings") ? (
       <Card id="admin-config">
         <CardHeader>
-          <CardTitle>5B. 系统可配置策略参数</CardTitle>
+          <CardTitle>系统可配置策略参数</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSaveConfig} className="space-y-2.5">
@@ -1391,7 +1391,7 @@ export function AdminConsoleClient({
       <Card id="admin-email-allowlist">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <div>
-            <CardTitle>6. 中央邮箱域名白名单管理</CardTitle>
+            <CardTitle>中央邮箱域名白名单管理</CardTitle>
             <CardDescription>
               遵循默认拒绝策略：空白名单期间禁止普通注册、登录与发信；新增或移除域名均要求完成管理员密码重验证并即时生效，禁止删空全站最后一条启用域名。
             </CardDescription>

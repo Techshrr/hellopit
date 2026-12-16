@@ -24,53 +24,55 @@ export default async function AboutPage() {
   ]);
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} viewer={viewer}>
-      <Card>
-        <article className="divide-y divide-[var(--hp-divider)]">
-          <CardHeader className="border-none px-5 py-4">
-            <CardTitle as="h1" className="text-lg">关于 HelloPit</CardTitle>
-            <CardDescription>
-              融合清晰社区秩序与现代流畅交互的技术讨论社区与轻量交易信息撮合平台。
-            </CardDescription>
-          </CardHeader>
+    <SiteShell tabs={tabs} nodes={nodes} viewer={viewer} hideSidebar>
+      <div className="mx-auto max-w-4xl">
+        <Card>
+          <article className="divide-y divide-[var(--hp-divider)]">
+            <CardHeader className="border-none px-6 py-5">
+              <CardTitle as="h1" className="text-xl">关于 HelloPit</CardTitle>
+              <CardDescription className="text-sm">
+                融合清晰社区秩序与流畅现代交互的技术讨论社区与轻量交易信息撮合平台。
+              </CardDescription>
+            </CardHeader>
 
-          <CardContent id="community" className="space-y-3 px-5 py-4 text-sm leading-relaxed text-[var(--hp-text-secondary)]">
-            <h2 className="text-sm font-semibold text-[var(--hp-text-primary)]">社区定位与核心原则</h2>
-            <p>
-              HelloPit 致力于打造克制、高信噪比的技术交流空间：帖子按线性时间顺序推进、支持不可变补充说明与精确楼层引用，避免信息在嵌套讨论中碎片化丢失。
-            </p>
-            <ul className="list-disc space-y-1.5 pl-5 text-xs">
-              <li>严格执行邮箱验证与白名单准入，保障社区账户真实性与低垃圾信息密度；</li>
-              <li>通过 0 级至 7 级信任等级评估与追加式积分明细，区分新会员与长期贡献者权限；</li>
-              <li>所有治理操作均记录不可篡改审计日志，版块版主权限与管理员职责明确分离。</li>
-            </ul>
-          </CardContent>
+            <CardContent id="community" className="space-y-3 px-6 py-5 text-sm leading-7 text-[var(--hp-text-secondary)]">
+              <h2 className="text-base font-semibold text-[var(--hp-text-primary)]">社区定位与核心原则</h2>
+              <p>
+                HelloPit 致力于打造克制、高信噪比的技术交流空间：帖子按线性时间顺序推进，支持正文补充说明与精确楼层引用，避免高质量讨论在碎片化嵌套中流失。
+              </p>
+              <ul className="list-disc space-y-2 pl-5">
+                <li>严格执行邮箱验证与白名单准入，保障社区账户真实性与低垃圾信息密度；</li>
+                <li>通过 0 级至 7 级信任等级评估与透明的积分明细，区分新成员与长期贡献者权限；</li>
+                <li>所有社区治理动作均完整留痕，版块版主权限与平台管理员职责明确分离。</li>
+              </ul>
+            </CardContent>
 
-          <CardContent className="space-y-3 px-5 py-4 text-sm leading-relaxed text-[var(--hp-text-secondary)]">
-            <h2 className="text-sm font-semibold text-[var(--hp-text-primary)]">轻量交易信息与平台边界</h2>
-            <p>
-              HelloPit 仅提供信息展示、交易意向建单、五态进度追踪与双盲交易评价工具，不介入线下沟通、物流交付或合同款项结算：
-            </p>
-            <ul className="list-disc space-y-1.5 pl-5 text-xs">
-              <li>支持已达信任等级 3 级及以上的个人会员及通过主体核验的个人或企业认证商家发布交易帖；</li>
-              <li>平台严格不提供站内支付、资金托管、余额充值、赔付或线上交易仲裁；</li>
-              <li>交易正式成立后，双方可按单笔交易授权交换外部联系方式，并在终态自动隐藏。</li>
-            </ul>
-          </CardContent>
+            <CardContent className="space-y-3 px-6 py-5 text-sm leading-7 text-[var(--hp-text-secondary)]">
+              <h2 className="text-base font-semibold text-[var(--hp-text-primary)]">轻量交易信息与平台边界</h2>
+              <p>
+                HelloPit 仅提供信息发布、交易意向建单、过程进度记录与双向评价工具，不介入线下沟通、物流交付或合同款项结算：
+              </p>
+              <ul className="list-disc space-y-2 pl-5">
+                <li>支持信任等级 3 级及以上的个人会员，以及通过主体审核的个人或企业认证商家发布交易帖；</li>
+                <li>平台不提供站内支付、资金托管、余额充值、赔付或线上交易仲裁服务；</li>
+                <li>双方达成交易意向后，可按单笔交易授权交换外部联系方式，并在交易结束后自动隐藏。</li>
+              </ul>
+            </CardContent>
 
-          <CardFooter className="border-none flex-wrap justify-start gap-2.5 px-5 py-3.5 text-xs">
-            <Link href="/help" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
-              查看帮助中心
-            </Link>
-            <Link href="/merchants/new" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
-              了解商家入驻
-            </Link>
-            <Link href="/legal" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
-              阅读完整法律政策
-            </Link>
-          </CardFooter>
-        </article>
-      </Card>
+            <CardFooter className="border-none flex-wrap justify-start gap-2.5 px-6 py-4 text-xs">
+              <Link href="/help" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                查看帮助中心
+              </Link>
+              <Link href="/merchants/new" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                了解商家入驻
+              </Link>
+              <Link href="/legal" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                阅读完整法律政策
+              </Link>
+            </CardFooter>
+          </article>
+        </Card>
+      </div>
     </SiteShell>
   );
 }

@@ -190,18 +190,18 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
     await expect(page).toHaveURL(`${server.baseUrl}/`);
 
     await page.goto(`${server.baseUrl}/merchants/new`);
-    await page.getByLabel("注册 / 核验国家代码（ISO 2 位）").fill("JP");
+    await page.getByLabel("注册 / 所在地国家或地区").selectOption("JP");
     await page.getByPlaceholder("例如：极客云基础设施服务商").fill("E2E 极客优选商号");
     await page.getByPlaceholder("geek-cloud-host").fill(merchantSlug);
-    await page.getByRole("button", { name: "创建商家主体草稿" }).click();
+    await page.getByRole("button", { name: "创建商家主页并继续认证" }).click();
     await expect(page).toHaveURL(new RegExp(`/merchants/${merchantSlug}/manage`), {
       timeout: 15_000,
     });
 
     // 提交认证申请
-    await page.getByPlaceholder("认证申请说明或补充材料备注").fill("E2E 正式经营材料已提交");
+    await page.getByPlaceholder("填写主体说明、业务背景或补充材料备注").fill("E2E 正式经营材料已提交");
     await page.getByRole("button", { name: "提交 / 重新提交认证申请" }).click();
-    await expect(page.getByText(/已提交商家认证申请：/)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/已提交商家认证申请/)).toBeVisible({ timeout: 10_000 });
 
     // Admin 在独立浏览器上下文登录 /admin 审核通过
     const adminCtx = await browser.newContext();
@@ -311,7 +311,7 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
       await expect(buyerPage.getByText("卖方已备货交付对接中")).toBeVisible();
 
       await buyerPage.getByRole("button", { name: "确认交易已完成" }).click();
-      await expect(buyerPage.getByText("终态已默认隐藏联系方式明文")).toBeVisible({ timeout: 10_000 });
+      await expect(buyerPage.getByText("交易结束后已自动隐藏联系方式")).toBeVisible({ timeout: 10_000 });
       await expect(buyerPage.getByText("@e2e_live_tg_999")).toHaveCount(0);
 
       // 双盲评价阶段 1：买方先评 -> 卖方看不到买方评价正文
@@ -322,7 +322,7 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
       await expect(buyerPage.getByText("E2E_BUYER_BLIND_REVIEW_TEXT_77")).toBeVisible({ timeout: 10_000 });
 
       await page.reload();
-      await expect(page.getByText(/对方已提交评价（当前处于双盲盲态/)).toBeVisible();
+      await expect(page.getByText(/对方已提交评价（当前处于双盲保密中/)).toBeVisible();
       await expect(page.getByText("E2E_BUYER_BLIND_REVIEW_TEXT_77")).toHaveCount(0);
 
       // 双盲评价阶段 2：卖方后评 -> 双双同步公开！

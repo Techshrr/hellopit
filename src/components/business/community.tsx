@@ -181,7 +181,7 @@ export function TopicItem({
             {showNodeBadge ? (
               <Link
                 href={`/n/${item.node.slug}`}
-                className="rounded-[var(--hp-radius-sm)] bg-[var(--hp-surface-sunken)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--hp-text-secondary)] hover:text-[var(--hp-text-primary)] no-underline"
+                className="rounded-[var(--hp-radius-sm)] bg-[var(--hp-surface-sunken)] px-2 py-0.5 text-xs font-medium text-[var(--hp-text-secondary)] hover:text-[var(--hp-text-primary)] no-underline"
               >
                 {item.node.name}
               </Link>
@@ -191,10 +191,10 @@ export function TopicItem({
               <Link
                 href={`/merchants/${encodeURIComponent(item.merchant.slug)}`}
                 className="inline-flex items-center gap-1 font-medium text-[var(--hp-success-fg)] hover:underline no-underline"
+                title={item.merchant.merchantType === "business" ? "已认证企业商家" : "已认证个人商家"}
               >
-                <Store className="h-3 w-3" aria-hidden="true" />
+                <Store className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{item.merchant.displayName}</span>
-                <span>({item.merchant.merchantType === "business" ? "认证企业商家" : "认证个人商家"})</span>
               </Link>
             ) : null}
 
@@ -286,9 +286,9 @@ export function TopicHeader({
             href={`/merchants/${encodeURIComponent(topic.merchant.slug)}`}
             className="inline-flex items-center gap-1 rounded-[var(--hp-radius-sm)] border border-[var(--hp-success-border)] bg-[var(--hp-success-bg)] px-2 py-0.5 font-medium text-[var(--hp-success-fg)] no-underline"
           >
-            <Store className="h-3 w-3" aria-hidden="true" />
+            <Store className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{topic.merchant.displayName}</span>
-            <span>({topic.merchant.merchantType === "business" ? "认证企业商家" : "认证个人商家"})</span>
+            <span>· {topic.merchant.merchantType === "business" ? "认证企业" : "认证商家"}</span>
           </Link>
         ) : null}
         <UserIdentity author={topic.author} showAvatar size="xs" />
@@ -332,14 +332,14 @@ export function ReplyItem({
         <div className="flex flex-wrap items-center gap-2">
           <a
             href={`#reply-${reply.floor}`}
-            className="rounded-[var(--hp-radius-sm)] bg-[var(--hp-surface-sunken)] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--hp-text-secondary)] tabular-nums no-underline hover:text-[var(--hp-text-primary)]"
+            className="rounded-[var(--hp-radius-sm)] bg-[var(--hp-surface-sunken)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--hp-text-secondary)] tabular-nums no-underline hover:text-[var(--hp-text-primary)]"
           >
             #{reply.floor}
           </a>
           <UserIdentity author={reply.author} showAvatar size="xs" />
           {isOp ? <Badge variant="info">楼主</Badge> : null}
           <span className="tabular-nums">{formatDateTimeCn(reply.createdAt)}</span>
-          {reply.editedAt ? <span className="text-[11px]">(已编辑)</span> : null}
+          {reply.editedAt ? <span className="text-xs">(已编辑)</span> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-1.5">{actions}</div> : null}
       </div>

@@ -630,3 +630,94 @@ export function formatUpdateStepName(step: string): string {
       return step;
   }
 }
+
+export function formatTradeIntentDecisionReason(reason: string): string {
+  const trimmed = reason.trim();
+  if (!trimmed) return "";
+  switch (trimmed.toUpperCase()) {
+    case "ACCEPTED":
+      return "对方已接受意向并建立交易记录";
+    case "DECLINED":
+      return "发帖方已婉拒该交易意向";
+    case "WITHDRAWN":
+      return "发起方已主动撤回";
+    case "EXPIRED":
+      return "超过有效期未处理已自动失效";
+    case "CLOSED_BY_TOPIC":
+      return "关联帖子已关闭，意向自动失效";
+    default:
+      return trimmed;
+  }
+}
+
+const AUDIT_STATE_KEY_LABELS: Record<string, string> = {
+  status: "状态",
+  operatingStatus: "经营状态",
+  verificationStatus: "认证状态",
+  role: "角色",
+  trustLevel: "信任等级",
+  isActive: "启用状态",
+  isLocked: "锁定状态",
+  isPinned: "置顶状态",
+  isSunk: "沉底状态",
+  isHidden: "隐藏状态",
+  nodeSlug: "所属版块",
+  registrationMode: "注册模式",
+  version: "版本",
+  isMajorRevision: "重大修订",
+  mutedUntil: "禁言截止",
+  bannedAt: "封禁时间",
+  visibilityStatus: "可见状态",
+  ownerAccountId: "所有者账号",
+};
+
+const AUDIT_STATE_VALUE_LABELS: Record<string, string> = {
+  verified: "已通过认证",
+  Verified: "已通过认证",
+  unverified: "未认证",
+  Unverified: "未认证",
+  suspended: "已暂停",
+  Suspended: "已暂停",
+  withdrawn: "已退出",
+  Withdrawn: "已退出",
+  expired: "已过期",
+  Expired: "已过期",
+  under_review: "初审中",
+  needs_information: "待补充材料",
+  rejected: "已驳回",
+  submitted: "已提交",
+  pending: "待处理",
+  resolved: "已采纳处置",
+  dismissed: "已驳回",
+  active: "有效",
+  hidden: "已隐藏",
+  published: "已公开",
+  invite_only: "仅限邀请码注册",
+  open: "开放注册",
+  true: "是",
+  false: "否",
+};
+
+export function formatAuditStateSummary(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+    try {
+      const parsed = JSON.parse(trimmed) as Record<string, unknown>;
+      const entries = Object.entries(parsed).filter(([, v]) => v !== undefined && v !== null);
+      if (entries.length === 0) return "空记录";
+      return entries
+        .map(([k, v]) => {
+          const label = AUDIT_STATE_KEY_LABELS[k] ?? k;
+          const rawVal = typeof v === "boolean" ? String(v) : String(v);
+          const valLabel = AUDIT_STATE_VALUE_LABELS[rawVal] ?? rawVal;
+          return `${label}：${valLabel}`;
+        })
+        .join("，");
+    } catch {
+      return trimmed;
+    }
+  }
+  return AUDIT_STATE_VALUE_LABELS[trimmed] ?? trimmed;
+}

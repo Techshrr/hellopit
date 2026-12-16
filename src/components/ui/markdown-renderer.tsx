@@ -77,6 +77,40 @@ export function MarkdownRenderer({ html, className }: MarkdownRendererProps) {
       wrapper.appendChild(pre);
     }
 
+    const imgElements = Array.from(root.querySelectorAll("img"));
+    const replaceBrokenImg = (img: HTMLImageElement) => {
+      if (img.dataset.hpBrokenHandled === "1") return;
+      img.dataset.hpBrokenHandled = "1";
+      const box = document.createElement("div");
+      box.className =
+        "my-2 flex items-center justify-between gap-3 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-3 py-2 text-xs text-[var(--hp-text-muted)]";
+      const label = document.createElement("span");
+      const altText = img.getAttribute("alt")?.trim();
+      label.textContent = altText ? `图片暂不可用：${altText}` : "图片暂不可用或已失效";
+      box.appendChild(label);
+      const src = img.getAttribute("src");
+      if (src && /^https?:\/\//i.test(src)) {
+        const link = document.createElement("a");
+        link.href = src;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.className = "shrink-0 font-medium text-[var(--hp-accent)] hover:underline";
+        link.textContent = "查看原链接";
+        box.appendChild(link);
+      }
+      img.replaceWith(box);
+    };
+
+    for (const img of imgElements) {
+      if (img.complete && img.naturalWidth === 0) {
+        replaceBrokenImg(img);
+        continue;
+      }
+      const onError = () => replaceBrokenImg(img);
+      img.addEventListener("error", onError, { once: true });
+      cleanups.push(() => img.removeEventListener("error", onError));
+    }
+
     return () => {
       for (const fn of cleanups) fn();
     };

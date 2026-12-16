@@ -69,12 +69,15 @@ export function NotificationBell() {
     <Link
       href="/notifications"
       aria-label={unreadCount > 0 ? `通知（${unreadCount} 条未读）` : "通知"}
-      className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0 whitespace-nowrap px-2 lg:px-2.5")}
+      className={cn(
+        buttonVariants({ variant: "secondary", size: "sm" }),
+        "h-10 min-w-10 shrink-0 whitespace-nowrap px-2.5 md:h-8 md:min-w-0 lg:px-2.5"
+      )}
     >
-      <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+      <Bell className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
       <span className="hidden lg:inline">通知</span>
       {unreadCount > 0 ? (
-        <span className="rounded-full bg-[var(--hp-error-fg)] px-1 py-0.5 text-[10px] leading-none font-semibold text-white tabular-nums">
+        <span className="rounded-full bg-[var(--hp-badge-danger-bg)] px-1.5 py-0.5 text-[11px] leading-none font-semibold text-[var(--hp-badge-danger-fg)] tabular-nums">
           {unreadCount > 99 ? "99+" : unreadCount}
         </span>
       ) : null}

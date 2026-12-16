@@ -179,7 +179,12 @@ export function RegisterForm({
         </Alert>
       ) : null}
 
-      <FormField label={zhCN.auth.emailLabel} htmlFor="reg-email" required>
+      <FormField
+        label={zhCN.auth.emailLabel}
+        htmlFor="reg-email"
+        description="为保障社区交流质量，目前仅支持已获准的常用邮箱服务商注册"
+        required
+      >
         <div className="flex gap-2">
           <Input
             id="reg-email"
@@ -299,7 +304,7 @@ export function RegisterForm({
       ) : null}
 
       {turnstileMode === "cloudflare" ? (
-        <FormField label="人机安全校验" htmlFor="reg-turnstile-widget" required>
+        <FormField label="人机安全校验" required>
           {turnstileSiteKey ? (
             <TurnstileWidget
               siteKey={turnstileSiteKey}

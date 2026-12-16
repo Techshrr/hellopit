@@ -54,7 +54,11 @@ export default async function ModerationPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ModerationWorkbenchClient initialReports={reportItems} initialLogs={logItems} />
+          <ModerationWorkbenchClient
+            initialReports={reportItems}
+            initialLogs={logItems}
+            nodes={nodes.map((n) => ({ slug: n.slug, name: n.name }))}
+          />
         </CardContent>
       </Card>
     </SiteShell>

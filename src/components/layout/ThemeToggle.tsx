@@ -23,12 +23,12 @@ export function ThemeToggle() {
       data-testid="theme-toggle"
       aria-label={isDark ? "切换为日间模式" : "切换为夜间模式"}
       title={isDark ? "切换为日间模式" : "切换为夜间模式"}
-      className="w-8 shrink-0 whitespace-nowrap px-0 lg:w-auto lg:px-2.5"
+      className="h-10 w-10 shrink-0 whitespace-nowrap px-0 md:h-8 md:w-8 lg:w-auto lg:px-2.5"
     >
       {isDark ? (
-        <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+        <Sun className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
       ) : (
-        <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+        <Moon className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
       )}
       <span className="hidden lg:inline">{label}</span>
     </Button>

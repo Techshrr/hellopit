@@ -45,10 +45,21 @@ export function UpvoteButton({
       ? localOverride.upvoted
       : initialUpvoted;
 
+  const [hint, setHint] = useState<string | null>(null);
+
   async function handleToggle() {
-    if (!canVote || isOwnContent || pending) return;
+    if (pending) return;
+    if (!canVote) {
+      setHint("登录后即可为喜欢的内容点赞");
+      return;
+    }
+    if (isOwnContent) {
+      setHint("不能给自己的内容点赞");
+      return;
+    }
     setPending(true);
     setError(null);
+    setHint(null);
 
     try {
       const res = await fetch("/api/v1/engagement/upvotes", {
@@ -88,19 +99,22 @@ export function UpvoteButton({
         variant="outline"
         size="xs"
         onClick={() => void handleToggle()}
-        disabled={!canVote || isOwnContent || pending}
+        disabled={pending}
+        aria-disabled={!canVote || isOwnContent || pending || undefined}
         aria-pressed={upvoted}
         title={title}
         className={cn(
           "tabular-nums",
+          (!canVote || isOwnContent) && "text-[var(--hp-text-secondary)]",
           upvoted &&
             "border-[var(--hp-success-border)] bg-[var(--hp-success-bg)] text-[var(--hp-success-fg)] hover:brightness-95"
         )}
       >
-        <ChevronUp className="h-3 w-3" aria-hidden="true" />
+        <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
         <span>{`点赞 ${count}`}</span>
       </Button>
-      {error ? <span className="text-[11px] text-[var(--hp-error-fg)]">{error}</span> : null}
+      {error ? <span className="text-xs text-[var(--hp-error-fg)]">{error}</span> : null}
+      {!error && hint ? <span className="text-xs text-[var(--hp-text-muted)]">{hint}</span> : null}
     </span>
   );
 }

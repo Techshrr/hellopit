@@ -211,4 +211,57 @@ describe("V2-T07 集中 64 邮件模板、zh-CN 整封回退、XSS 转义与 SMT
       sanitizeTokenUrlForLog("https://hellopit.example/verify-email?token=supersecret123&foo=1")
     ).toBe("https://hellopit.example/verify-email?token=%5BREDACTED%5D&foo=1");
   });
+
+  it("所有 64 封 zh-CN 邮件模板必须链接有效的 /legal/* 地址且不暴露英文内部枚举或术语", () => {
+    const forbiddenLeaks = [
+      "/legal/terms\"",
+      "/legal/privacy\"",
+      "/legal/terms ",
+      "/legal/privacy ",
+      "InProgress",
+      "Completed",
+      "Cancelled",
+      "Expired",
+      "Disputed",
+      "Suspended",
+      "Withdrawn",
+      "Trade Topic",
+      "Trust Level",
+      "Owner",
+      "Editor",
+    ];
+    for (const def of getAllEmailTemplateDefinitions()) {
+      const cleanVars: EmailTemplateVariables = {};
+      for (const key of def.requiredVars) {
+        if (key.toLowerCase().includes("url")) {
+          cleanVars[key] = `https://hellopit.example/action/${key}`;
+        } else if (key.toLowerCase().includes("minutes") || key.toLowerCase().includes("count")) {
+          cleanVars[key] = 30;
+        } else if (key === "floor") {
+          cleanVars[key] = 7;
+        } else {
+          cleanVars[key] = "示例文本";
+        }
+      }
+      const rendered = renderEmailTemplate({
+        templateId: def.templateId,
+        locale: "zh-CN",
+        timeZone: "Asia/Shanghai",
+        appUrl: "https://hellopit.example",
+        unsubscribeUrl: "https://hellopit.example/email/unsubscribe?token=u123",
+        variables: cleanVars,
+      });
+
+      expect(rendered.text).toContain("https://hellopit.example/legal/terms-of-service");
+      expect(rendered.text).toContain("https://hellopit.example/legal/privacy-policy");
+      expect(rendered.html).toContain("https://hellopit.example/legal/terms-of-service");
+      expect(rendered.html).toContain("https://hellopit.example/legal/privacy-policy");
+      for (const leak of forbiddenLeaks) {
+        expect(rendered.subject, `${def.templateId} subject leaked "${leak}"`).not.toContain(leak);
+        expect(rendered.text, `${def.templateId} text leaked "${leak}"`).not.toContain(leak);
+      }
+      expect(rendered.subject).not.toMatch(/\bTL\b/);
+      expect(rendered.text).not.toMatch(/\bTL\b/);
+    }
+  });
 });

@@ -97,25 +97,13 @@ export default async function PublicMerchantProfilePage({
                   <MerchantStatusBadge status={profile.operatingStatus} />
                 </div>
                 <p className="mt-1 font-mono text-xs text-[var(--hp-text-muted)]">
-                  @{profile.slug} · {profile.publicId}
+                  @{profile.slug}
                 </p>
               </div>
-              <Badge
-                variant={
-                  profile.operatingStatus === "verified"
-                    ? "success"
-                    : profile.operatingStatus === "suspended"
-                      ? "danger"
-                      : "neutral"
-                }
-                size="md"
-                className="max-w-full whitespace-normal text-left leading-snug"
-              >
-                {profile.verificationFactBadgeLabel}
-              </Badge>
             </div>
 
-            <Alert variant="warning" className="text-[11px]">
+            <Alert variant="warning" className="text-xs leading-relaxed">
+              <span className="font-medium">{profile.verificationFactBadgeLabel}：</span>
               {profile.disclaimerText}
             </Alert>
           </CardHeader>
@@ -156,10 +144,10 @@ export default async function PublicMerchantProfilePage({
             </Badge>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
-            <p className="text-[11px] text-[var(--hp-text-muted)]">
+            <p className="text-xs text-[var(--hp-text-muted)]">
               {reputationSummary.disclaimerText}
             </p>
-            <div className="grid grid-cols-2 gap-2.5 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] p-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 rounded-[var(--hp-radius-md)] bg-[var(--hp-surface-sunken)] p-3.5 sm:grid-cols-4">
               <div>
                 <div className="text-[var(--hp-text-muted)]">好评</div>
                 <div className="mt-0.5 text-sm font-semibold text-[var(--hp-success-fg)] tabular-nums">
@@ -179,7 +167,7 @@ export default async function PublicMerchantProfilePage({
                 </div>
               </div>
               <div>
-                <div className="text-[var(--hp-text-muted)]">加权总分</div>
+                <div className="text-[var(--hp-text-muted)]">评价积分</div>
                 <div className="mt-0.5 text-sm font-semibold text-[var(--hp-text-primary)] tabular-nums">
                   {reputationSummary.weightedTotalScore}
                 </div>
@@ -187,22 +175,26 @@ export default async function PublicMerchantProfilePage({
             </div>
 
             {publicReviews.length > 0 ? (
-              <List className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)]">
+              <List className="divide-y divide-[var(--hp-divider)] border-t border-[var(--hp-divider)]">
                 {publicReviews.map((rev) => (
-                  <ListItem key={rev.publicId} className="space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--hp-text-muted)]">
+                  <ListItem key={rev.publicId} className="space-y-1.5 px-0 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--hp-text-muted)]">
                       <span>
                         {rev.reviewerParty.displayName} · 评价：
-                        {formatReviewSentiment(rev.sentiment)}（权重 {rev.weightFactor}）
+                        <span className="font-medium text-[var(--hp-text-primary)]">
+                          {formatReviewSentiment(rev.sentiment)}
+                        </span>
                       </span>
                       <span className="tabular-nums">
-                        {rev.publishedAt ? `${formatDateTimeCn(rev.publishedAt)} UTC` : ""}
+                        {rev.publishedAt ? formatDateTimeCn(rev.publishedAt) : ""}
                       </span>
                     </div>
-                    <p className="break-words text-[var(--hp-text-primary)]">{rev.comment}</p>
+                    <p className="break-words text-sm leading-relaxed text-[var(--hp-text-primary)]">
+                      {rev.comment}
+                    </p>
                     {rev.replyBody ? (
-                      <p className="rounded-[var(--hp-radius-sm)] bg-[var(--hp-surface-sunken)] px-2.5 py-1.5 text-[11px] text-[var(--hp-text-secondary)]">
-                        {`商家公开回复：${rev.replyBody}`}
+                      <p className="rounded-[var(--hp-radius-sm)] bg-[var(--hp-surface-sunken)] px-3 py-2 text-xs text-[var(--hp-text-secondary)]">
+                        {`商家回复：${rev.replyBody}`}
                       </p>
                     ) : null}
                   </ListItem>
@@ -214,12 +206,12 @@ export default async function PublicMerchantProfilePage({
 
         <Card className="min-w-0 overflow-hidden">
           <CardHeader>
-            <CardTitle>{`名下公开交易与讨论主题（${topics.items.length}）`}</CardTitle>
+            <CardTitle>{`名下公开交易与讨论帖子（${topics.items.length}）`}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             {topics.items.length === 0 ? (
               <div className="p-4">
-                <EmptyState compact title="暂无主题" description="该商家暂未发布公开主题。" />
+                <EmptyState compact title="暂无公开帖子" description="该商家暂未发布公开帖子。" />
               </div>
             ) : (
               <List>
@@ -235,8 +227,8 @@ export default async function PublicMerchantProfilePage({
                           {item.title}
                         </Link>
                       </div>
-                      <div className="text-[11px] text-[var(--hp-text-muted)]">
-                        版块：{item.node.name} · 经办人：@{item.author.username ?? "匿名"}
+                      <div className="text-xs text-[var(--hp-text-muted)]">
+                        版块：{item.node.name} · 发布者：@{item.author.username ?? "匿名"}
                         {item.trade ? ` · ${formatTradeTopicStatus(item.trade.tradeStatus)}` : ""}
                       </div>
                     </div>

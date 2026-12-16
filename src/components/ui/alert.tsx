@@ -61,7 +61,7 @@ export function Alert({
       </span>
       <div className="min-w-0 flex-1 space-y-0.5">
         {title ? <div className="font-semibold">{title}</div> : null}
-        {children ? <div className="opacity-95">{children}</div> : null}
+        {children ? <div>{children}</div> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>

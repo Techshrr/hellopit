@@ -280,6 +280,6 @@ describe("V2-T12 真实 Next.js HTTP Trade Intent 发起、多单确认、Editor
     expect(sellerSsr.status).toBe(200);
     const html = await sellerSsr.text();
     expect(html).toContain(txA.publicId);
-    expect(html).toContain("不提供站内支付、资金托管、第三方担保或赔付服务");
+    expect(html).toContain("不提供站内支付、资金托管或第三方担保服务");
   });
 });

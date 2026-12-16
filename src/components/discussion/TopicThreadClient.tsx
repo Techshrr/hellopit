@@ -14,6 +14,7 @@ import {
   Avatar,
   Badge,
   Button,
+  buttonVariants,
   Card,
   ConfirmDialog,
   Textarea,
@@ -185,6 +186,17 @@ export function TopicThreadClient({
     setPendingNewReplyCount(0);
     await syncRepliesInPlace();
   }
+
+  useEffect(() => {
+    if (!popover) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPopover(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [popover]);
 
   useEffect(() => {
     const syncHashFloor = () => {
@@ -744,13 +756,19 @@ export function TopicThreadClient({
             该帖子已被锁定，暂停接收新回复。
           </p>
         ) : !canReply ? (
-          <p className="text-xs text-[var(--hp-text-secondary)]">
-            请先{" "}
-            <Link href="/login" className="font-medium text-[var(--hp-accent)] underline">
-              登录并完成邮箱验证
-            </Link>{" "}
-            后再发表回复参与讨论。
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-[var(--hp-text-secondary)]">
+              加入讨论：登录后即可发表回复、引用楼层并与社区成员互动。
+            </p>
+            <div className="flex shrink-0 items-center gap-2">
+              <Link href="/login" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                立即登录
+              </Link>
+              <Link href="/register" className={cn(buttonVariants({ variant: "primary", size: "sm" }))}>
+                注册账号
+              </Link>
+            </div>
+          </div>
         ) : (
           <form onSubmit={handleReplySubmit} className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

@@ -216,12 +216,45 @@ export function TransactionDetailClient({
           <TradeStatusBadge status={tx.status} />
         </div>
 
+        {tx.status !== "Cancelled" && tx.status !== "Expired" ? (
+          <div className="grid grid-cols-3 gap-2 rounded-[var(--hp-radius-md)] bg-[var(--hp-surface-sunken)] p-2.5 text-xs">
+            {[
+              { key: "InProgress", label: "1. 双方建单进行中", done: true, active: tx.status === "InProgress" },
+              {
+                key: "CompletionPending",
+                label: "2. 待对方确认完成",
+                done: tx.status === "CompletionPending" || tx.status === "Completed",
+                active: tx.status === "CompletionPending",
+              },
+              {
+                key: "Completed",
+                label: "3. 双方已确认完成",
+                done: tx.status === "Completed",
+                active: tx.status === "Completed",
+              },
+            ].map((step) => (
+              <div
+                key={step.key}
+                className={
+                  step.active
+                    ? "rounded-[var(--hp-radius-sm)] bg-[var(--hp-accent-soft)] px-2.5 py-1.5 font-semibold text-[var(--hp-accent-fg)]"
+                    : step.done
+                      ? "rounded-[var(--hp-radius-sm)] px-2.5 py-1.5 font-medium text-[var(--hp-success-fg)]"
+                      : "rounded-[var(--hp-radius-sm)] px-2.5 py-1.5 text-[var(--hp-text-muted)]"
+                }
+              >
+                {step.label}
+              </div>
+            ))}
+          </div>
+        ) : null}
+
         <div className="grid gap-2 border-t border-[var(--hp-divider)] pt-3 text-[var(--hp-text-muted)] sm:grid-cols-2">
           <div>
-            <TradePartyIdentity party={tx.buyer} roleLabel="买方主体" />
+            <TradePartyIdentity party={tx.buyer} roleLabel="买方" />
           </div>
           <div>
-            <TradePartyIdentity party={tx.seller} roleLabel="卖方主体" />
+            <TradePartyIdentity party={tx.seller} roleLabel="卖方" />
           </div>
           <div className="tabular-nums">
             {`参考价格快照：${
@@ -234,7 +267,7 @@ export function TransactionDetailClient({
                 : "未固定金额"
             }${tx.isNegotiableSnapshot ? "（可议价）" : ""}`}
           </div>
-          <div className="tabular-nums">{`最近有效活动：${formatDateTimeCn(tx.lastMeaningfulActivityAt)} UTC`}</div>
+          <div className="tabular-nums">{`最近有效活动：${formatDateTimeCn(tx.lastMeaningfulActivityAt)}`}</div>
         </div>
 
         {tx.merchantSuspensionNotice ? (
@@ -266,68 +299,38 @@ export function TransactionDetailClient({
       ) : null}
 
       {tx.status === "InProgress" ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>发起完成确认声明</CardTitle>
-              <CardDescription>
-                声明后需另一方在有效期内明确确认才可进入已完成；超时将自动退回进行中，绝不推定成交。
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Textarea
-                rows={2}
-                maxLength={500}
-                value={claimNote}
-                onChange={(e) => setClaimNote(e.target.value)}
-                placeholder="完成说明备注（可选）"
-                className="min-h-[60px] text-xs"
-              />
-              <Button
-                type="button"
-                size="sm"
-                loading={busy}
-                onClick={() =>
-                  void postAction(
-                    `/api/v1/transactions/${encodeURIComponent(tx.publicId)}/completion-claims`,
-                    { note: claimNote.trim() || undefined },
-                    "已提交完成确认声明，等待对手方确认。"
-                  )
-                }
-              >
-                声明交易已完成
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>单方终止记录（仅进行中可操作）</CardTitle>
-              <CardDescription>
-                进入不可逆的已取消终态；仅表示单方面结束平台交易记录。
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Input
-                type="text"
-                size="sm"
-                maxLength={500}
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="请填写终止原因（必填，至少 2 个字符）"
-              />
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={busy || cancelReason.trim().length < 2}
-                onClick={() => setCancelConfirmOpen(true)}
-              >
-                单方终止此交易记录
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>完成交易确认</CardTitle>
+            <CardDescription>
+              发起完成声明后，需对方在有效期内明确确认才会转为已完成；若对方退回或超时将自动回到进行中。
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Textarea
+              rows={2}
+              maxLength={500}
+              value={claimNote}
+              onChange={(e) => setClaimNote(e.target.value)}
+              placeholder="完成说明备注（可选）"
+              className="min-h-[60px] text-xs"
+            />
+            <Button
+              type="button"
+              size="sm"
+              loading={busy}
+              onClick={() =>
+                void postAction(
+                  `/api/v1/transactions/${encodeURIComponent(tx.publicId)}/completion-claims`,
+                  { note: claimNote.trim() || undefined },
+                  "已提交完成确认声明，等待对方确认。"
+                )
+              }
+            >
+              声明交易已完成
+            </Button>
+          </CardContent>
+        </Card>
       ) : null}
 
       {tx.status === "CompletionPending" && pendingClaim ? (
@@ -407,13 +410,13 @@ export function TransactionDetailClient({
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle>{`受控联系方式交换（${tx.contactDisclosures.length}）`}</CardTitle>
+            <CardTitle>{`联系方式交换（${tx.contactDisclosures.length}）`}</CardTitle>
             <CardDescription>
-              按单笔交易授权交换，绝不进入公开搜索或邮件正文；撤回后或交易进入已完成、已取消、已过期终态后自动停止展示明文。
+              仅对本笔交易双方可见，不进入公开搜索或邮件正文；撤回后或交易结束后将自动停止展示。
             </CardDescription>
           </div>
           {tx.contactsHiddenByTerminalStatus ? (
-            <Badge variant="neutral">终态已默认隐藏联系方式明文</Badge>
+            <Badge variant="neutral">交易结束后已自动隐藏联系方式</Badge>
           ) : null}
         </CardHeader>
         <CardContent className="space-y-3">
@@ -491,11 +494,11 @@ export function TransactionDetailClient({
                       <Badge variant="subtle">{c.channelTypeLabel}</Badge>
                       {c.revoked ? (
                         <span className="text-[var(--hp-text-muted)]">
-                          （已撤回授权，明文已停止展示）
+                          （已撤回授权，已停止展示）
                         </span>
                       ) : c.hiddenByTerminalStatus || c.contactValue === null ? (
                         <span className="text-[var(--hp-text-muted)]">
-                          （交易已进入终态，明文已自动隐藏）
+                          （交易已结束，联系方式已自动隐藏）
                         </span>
                       ) : (
                         <span className="font-mono text-[var(--hp-text-primary)]">
@@ -530,9 +533,9 @@ export function TransactionDetailClient({
 
       <Card>
         <CardHeader>
-          <CardTitle>{`追加式交易进度备注（${tx.progressUpdates.length}）`}</CardTitle>
+          <CardTitle>{`交易进度记录（${tx.progressUpdates.length}）`}</CardTitle>
           <CardDescription>
-            参与方自主填写的自述记录（不代表平台核验），限频防刷并不可删改，绝不自动改变交易主状态或顶帖。
+            双方补充的交付与对接进展自述，仅作过程记录，不改变当前交易状态。
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -597,30 +600,26 @@ export function TransactionDetailClient({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
-          <div>
-            <CardTitle>双盲双向交易评价（仅已完成交易）</CardTitle>
-            <CardDescription>
-              {reviewsPanel?.disclaimerText ??
-                "评价与商家信誉均源于参与方个人体验，不代表 HelloPit 核验或担保，且与账户信任等级、社区积分及商家认证完全独立。"}
-            </CardDescription>
-          </div>
-          {reviewsPanel?.reviewDeadline ? (
-            <span className="text-[11px] text-[var(--hp-text-muted)] tabular-nums">
-              {`评价/公开截止：${formatDateTimeCn(reviewsPanel.reviewDeadline)} UTC`}
-            </span>
-          ) : null}
-        </CardHeader>
-        <CardContent>
-          {tx.status !== "Completed" ? (
-            <p className="text-xs text-[var(--hp-text-muted)]">
-              当前交易尚未进入已完成状态，暂不支持提交双盲评价。
-            </p>
-          ) : (
+      {tx.status === "Completed" ? (
+        <Card>
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle>双盲双向交易评价</CardTitle>
+              <CardDescription>
+                {reviewsPanel?.disclaimerText ??
+                  "评价仅代表双方个人体验，不代表 HelloPit 核验或担保，且与账号信任等级及商家认证独立。"}
+              </CardDescription>
+            </div>
+            {reviewsPanel?.reviewDeadline ? (
+              <span className="text-xs text-[var(--hp-text-muted)] tabular-nums">
+                {`评价截止：${formatDateTimeCn(reviewsPanel.reviewDeadline)}`}
+              </span>
+            ) : null}
+          </CardHeader>
+          <CardContent>
             <div className="space-y-3">
               {reviewsPanel?.canSubmitReview ? (
-                <div className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] p-3">
+                <div className="rounded-[var(--hp-radius-md)] bg-[var(--hp-surface-sunken)] p-3.5">
                   <div className="flex flex-wrap gap-2">
                     <NativeSelect
                       selectSize="sm"
@@ -677,7 +676,7 @@ export function TransactionDetailClient({
                           setReviewComment("");
                           const msg = data.reviews.counterpartyReview
                             ? "双方均已提交，评价已同步公开。"
-                            : "评价已提交进入双盲等待期（对方完成评价或过窗后自动公开）。";
+                            : "评价已提交进入双盲保密期（对方完成评价或过窗后自动公开）。";
                           setMessage(msg);
                           toast.success("评价已提交");
                         } catch {
@@ -695,18 +694,17 @@ export function TransactionDetailClient({
 
               {reviewsPanel?.myReview ? (
                 <Card variant="sunken" className="p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--hp-text-muted)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--hp-text-muted)]">
                     <span>
                       我的评价：{formatReviewSentiment(reviewsPanel.myReview.sentiment)}（
-                      {reviewsPanel.myReview.visibilityStatus === "published" ? "已公开" : "双盲等待中"}）
+                      {reviewsPanel.myReview.visibilityStatus === "published" ? "已公开" : "等待对方评价或截止期满后公开"}）
                     </span>
-                    <span className="tabular-nums">权重：{reviewsPanel.myReview.weightFactor}</span>
                   </div>
                   <p className="mt-1 break-words text-[var(--hp-text-primary)]">
                     {reviewsPanel.myReview.comment}
                   </p>
                   {reviewsPanel.myReview.replyBody ? (
-                    <p className="mt-1.5 rounded bg-[var(--hp-surface)] px-2.5 py-1.5 text-[11px] text-[var(--hp-text-muted)]">
+                    <p className="mt-1.5 rounded bg-[var(--hp-surface)] px-2.5 py-1.5 text-xs text-[var(--hp-text-muted)]">
                       {`对方公开回复：${reviewsPanel.myReview.replyBody}`}
                     </p>
                   ) : null}
@@ -715,18 +713,17 @@ export function TransactionDetailClient({
 
               {reviewsPanel?.counterpartyReview ? (
                 <Card className="space-y-2 p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--hp-text-muted)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--hp-text-muted)]">
                     <span>
                       对方评价（{reviewsPanel.counterpartyReview.reviewerParty.displayName}）：
                       {formatReviewSentiment(reviewsPanel.counterpartyReview.sentiment)}
                     </span>
-                    <span className="tabular-nums">权重：{reviewsPanel.counterpartyReview.weightFactor}</span>
                   </div>
                   <p className="break-words text-[var(--hp-text-primary)]">
                     {reviewsPanel.counterpartyReview.comment}
                   </p>
                   {reviewsPanel.counterpartyReview.replyBody ? (
-                    <p className="rounded bg-[var(--hp-surface-sunken)] px-2.5 py-1.5 text-[11px] text-[var(--hp-text-secondary)]">
+                    <p className="rounded bg-[var(--hp-surface-sunken)] px-2.5 py-1.5 text-xs text-[var(--hp-text-secondary)]">
                       {`我的公开回复：${reviewsPanel.counterpartyReview.replyBody}`}
                     </p>
                   ) : reviewsPanel.counterpartyReview.canReply ? (
@@ -787,116 +784,155 @@ export function TransactionDetailClient({
                   ) : null}
                 </Card>
               ) : reviewsPanel?.counterpartyBlindPending ? (
-                <p className="text-[11px] text-[var(--hp-text-muted)]">
-                  对方已提交评价（当前处于双盲盲态，在您完成评价或评价窗口届满后同步公开）。
+                <p className="text-xs text-[var(--hp-text-muted)]">
+                  对方已提交评价（当前处于双盲保密中，在您完成评价或评价窗口截止后同步公开）。
                 </p>
               ) : null}
             </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
-          <div>
-            <CardTitle>交易异常举报（仅限社区治理）</CardTitle>
-            <CardDescription>
-              无论交易处于进行中、已完成、已取消或已过期，参与方均可举报涉嫌欺诈、虚假信息或冒充行为。社区治理审核不会修改本笔交易状态、不会重开已完成的交易，也不构成现实合同或资金仲裁。
-            </CardDescription>
-          </div>
-          <Link href="/moderation/my-reports" className="text-[11px] text-[var(--hp-accent)] hover:underline">
-            查看我的举报进度 →
-          </Link>
-        </CardHeader>
-        <CardContent className="space-y-2.5">
-          <div className="flex flex-wrap gap-2">
-            <NativeSelect
-              selectSize="sm"
-              aria-label="举报异常类型"
-              value={reportCategory}
-              onChange={(e) => setReportCategory(e.target.value)}
-              className="w-52"
-            >
-              <option value="fraud">涉嫌欺诈或骗取财物</option>
-              <option value="false_info">虚假交易信息或误导承诺</option>
-              <option value="merchant_impersonation">冒充商家或伪造主体资质</option>
-              <option value="harassment">恶意骚扰、威胁或不当言行</option>
-              <option value="identity_spoofing">身份冒用或异常多号刷单</option>
-              <option value="prohibited_item_or_service">发布违规违禁商品或服务</option>
-              <option value="other_severe_violation">其他严重违反社区规则行为</option>
-            </NativeSelect>
-            <Input
-              type="text"
-              size="sm"
-              maxLength={500}
-              value={reportReason}
-              onChange={(e) => setReportReason(e.target.value)}
-              placeholder="请描述异常事实（5–500 字，勿包含外部密码或隐私证件原文）"
-              className="min-w-[200px] flex-1"
-            />
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={busy || reportReason.trim().length < 5}
-              onClick={async () => {
-                if (busy) return;
-                setBusy(true);
-                setError(null);
-                setMessage(null);
-                try {
-                  const res = await fetch(
-                    `/api/v1/transactions/${encodeURIComponent(tx.publicId)}/reports`,
-                    {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        category: reportCategory,
-                        reason: reportReason.trim(),
-                      }),
-                    }
-                  );
-                  const data = (await res.json().catch(() => ({}))) as {
-                    error?: { message?: string };
-                    report?: { publicId: string };
-                  };
-                  if (!res.ok || !data.report) {
-                    setError(data.error?.message ?? "提交交易举报失败");
-                    return;
-                  }
-                  setReportCreatedId(data.report.publicId);
-                  setReportReason("");
-                  const msg = `交易异常举报已受理（编号 ${data.report.publicId}），请勿泄露审核内参。`;
-                  setMessage(msg);
-                  toast.success("已提交交易异常举报");
-                } catch {
-                  setError("网络请求失败");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              提交举报
-            </Button>
-          </div>
-          {reportCreatedId ? (
-            <Alert variant="success" className="text-xs">
-              最新受理编号：<span className="font-mono">{reportCreatedId}</span>，可在{" "}
-              <Link href="/moderation/my-reports" className="underline">
-                我的举报记录
-              </Link>{" "}
-              追踪公开进度。
-            </Alert>
-          ) : null}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)]/60 px-4 py-3 text-xs text-[var(--hp-text-muted)]">
+          双盲交易评价将在双方确认完成后自动开启，提交后会在双方互评完成或窗口到期时同步公开。
+        </div>
+      )}
 
       <Card>
         <CardHeader>
-          <CardTitle>{`不可篡改交易事件时间线（${tx.events.length}）`}</CardTitle>
+          <CardTitle>{`交易状态变更记录（${tx.events.length}）`}</CardTitle>
         </CardHeader>
         <CardContent>
           <TransactionTimeline events={tx.events} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="space-y-4 pt-4">
+          {tx.status === "InProgress" ? (
+            <details className="group">
+              <summary className="cursor-pointer list-none font-medium text-[var(--hp-text-secondary)] hover:text-[var(--hp-text-primary)]">
+                如需单方取消此交易记录 ▾
+              </summary>
+              <div className="mt-3 space-y-2.5 rounded-[var(--hp-radius-md)] border border-[var(--hp-error-fg)]/20 bg-[var(--hp-surface-sunken)] p-3.5">
+                <p className="text-xs text-[var(--hp-text-muted)]">
+                  取消后将结束平台上的本条交易记录（操作后无法恢复），仅表示单方面结束线上协作记录，不代表线下协议或资金处理。
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Input
+                    type="text"
+                    size="sm"
+                    maxLength={500}
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    placeholder="请填写取消原因（必填，至少 2 个字符）"
+                    className="min-w-[200px] flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={busy || cancelReason.trim().length < 2}
+                    onClick={() => setCancelConfirmOpen(true)}
+                  >
+                    单方终止此交易记录
+                  </Button>
+                </div>
+              </div>
+            </details>
+          ) : null}
+
+          <details className="group border-t border-[var(--hp-divider)] pt-3 first:border-t-0 first:pt-0">
+            <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-[var(--hp-text-secondary)] hover:text-[var(--hp-text-primary)]">
+              <span>遇到欺诈、虚假信息或违规？提交交易异常举报 ▾</span>
+              <Link href="/moderation/my-reports" className="text-xs text-[var(--hp-accent-fg)] hover:underline">
+                查看我的举报进度 →
+              </Link>
+            </summary>
+            <div className="mt-3 space-y-2.5">
+              <p className="text-xs text-[var(--hp-text-muted)]">
+                如遇欺诈、虚假宣传或冒充行为，可在此提交社区治理举报。社区治理不代为追款或直接修改历史交易状态。
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <NativeSelect
+                  selectSize="sm"
+                  aria-label="举报异常类型"
+                  value={reportCategory}
+                  onChange={(e) => setReportCategory(e.target.value)}
+                  className="w-52"
+                >
+                  <option value="fraud">涉嫌欺诈或骗取财物</option>
+                  <option value="false_info">虚假交易信息或误导承诺</option>
+                  <option value="merchant_impersonation">冒充商家或伪造主体资质</option>
+                  <option value="harassment">恶意骚扰、威胁或不当言行</option>
+                  <option value="identity_spoofing">身份冒用或异常多号刷单</option>
+                  <option value="prohibited_item_or_service">发布违规违禁商品或服务</option>
+                  <option value="other_severe_violation">其他严重违反社区规则行为</option>
+                </NativeSelect>
+                <Input
+                  type="text"
+                  size="sm"
+                  maxLength={500}
+                  value={reportReason}
+                  onChange={(e) => setReportReason(e.target.value)}
+                  placeholder="请描述异常事实（5–500 字，勿包含外部密码或隐私证件原文）"
+                  className="min-w-[200px] flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={busy || reportReason.trim().length < 5}
+                  onClick={async () => {
+                    if (busy) return;
+                    setBusy(true);
+                    setError(null);
+                    setMessage(null);
+                    try {
+                      const res = await fetch(
+                        `/api/v1/transactions/${encodeURIComponent(tx.publicId)}/reports`,
+                        {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            category: reportCategory,
+                            reason: reportReason.trim(),
+                          }),
+                        }
+                      );
+                      const data = (await res.json().catch(() => ({}))) as {
+                        error?: { message?: string };
+                        report?: { publicId: string };
+                      };
+                      if (!res.ok || !data.report) {
+                        setError(data.error?.message ?? "提交交易举报失败");
+                        return;
+                      }
+                      setReportCreatedId(data.report.publicId);
+                      setReportReason("");
+                      const msg = `交易异常举报已受理（编号 ${data.report.publicId}）。`;
+                      setMessage(msg);
+                      toast.success("已提交交易异常举报");
+                    } catch {
+                      setError("网络请求失败");
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  提交举报
+                </Button>
+              </div>
+              {reportCreatedId ? (
+                <Alert variant="success" className="text-xs">
+                  最新受理编号：<span className="font-mono">{reportCreatedId}</span>，可在{" "}
+                  <Link href="/moderation/my-reports" className="underline">
+                    我的举报记录
+                  </Link>{" "}
+                  追踪公开进度。
+                </Alert>
+              ) : null}
+            </div>
+          </details>
         </CardContent>
       </Card>
 

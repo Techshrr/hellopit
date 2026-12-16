@@ -17,6 +17,7 @@ import { cn } from "@/design-system";
 import type { PublicModerationLogItem } from "@/modules/moderation";
 import {
   formatAccountRole,
+  formatAuditStateSummary,
   formatDateTimeCn,
   formatModerationAction,
   formatModerationTargetType,
@@ -246,8 +247,10 @@ export function AuditLogViewer({
             <div className="max-w-md space-y-0.5 text-xs">
               <p className="text-[var(--hp-text-primary)]">{log.reason || "-"}</p>
               {log.beforeState || log.afterState ? (
-                <p className="font-mono text-[11px] text-[var(--hp-text-muted)]">
-                  {log.beforeState} → {log.afterState}
+                <p className="text-xs text-[var(--hp-text-muted)]">
+                  {log.beforeState ? formatAuditStateSummary(log.beforeState) : "初始"}
+                  {" → "}
+                  {log.afterState ? formatAuditStateSummary(log.afterState) : "空"}
                 </p>
               ) : null}
             </div>

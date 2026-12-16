@@ -37,7 +37,25 @@ import {
   formatReportCategory,
   formatReportStatus,
   formatReviewSentiment,
+  formatTransactionStatus,
 } from "@/shared/copy/labels";
+
+const GOV_ACTION_LABELS: Record<string, string> = {
+  freeze_topic_dispute: "冻结公开帖子并展示风险警示",
+  suspend_merchant: "暂停涉事商家资格",
+  mute_party_account: "禁言涉事个人账号",
+};
+
+const PRESET_LEGAL_DOCUMENTS = [
+  { slug: "terms-of-service", title: "服务条款" },
+  { slug: "privacy-policy", title: "隐私政策" },
+  { slug: "acceptable-use-policy", title: "可接受使用政策" },
+  { slug: "merchant-terms", title: "商家服务条款" },
+  { slug: "trade-disclaimer", title: "交易免责声明" },
+  { slug: "ip-copyright-policy", title: "知识产权与版权政策" },
+  { slug: "content-reporting-policy", title: "内容举报与处理政策" },
+  { slug: "cookie-policy", title: "Cookie 政策" },
+];
 import type { AdminSectionKey } from "./admin-sections";
 
 export interface AdminV2GovernancePanelsProps {
@@ -407,9 +425,9 @@ export function AdminV2GovernancePanels({
       {isVisible("compliance") ? (
       <Card id="admin-legal-documents">
         <CardHeader>
-          <CardTitle>不可变法律政策版本发布</CardTitle>
+          <CardTitle>法律政策版本发布</CardTitle>
           <CardDescription>
-            每次发布均计算 SHA-256 摘要并固化不可变版本；勾选「重大修订」将触发已登录/敏感操作 409 重签门禁及 #50/#51 邮件通知。
+            每次发布都会固化文档版本并记录校验摘要；若勾选「重大修订」，系统将要求所有成员重新确认新版本并发送版本更新通知邮件。
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -462,14 +480,26 @@ export function AdminV2GovernancePanels({
             }}
             className="grid grid-cols-1 gap-2 sm:grid-cols-3"
           >
-            <Input
-              type="text"
-              size="sm"
+            <NativeSelect
+              selectSize="sm"
               required
-              placeholder="文档路径标识（如 terms-of-service）"
+              aria-label="选择法律政策文档"
               value={docSlug}
               onChange={(e) => setDocSlug(e.target.value)}
-            />
+            >
+              {PRESET_LEGAL_DOCUMENTS.map((item) => (
+                <option key={item.slug} value={item.slug}>
+                  {item.title}
+                </option>
+              ))}
+              {legalDocs
+                .filter((d) => !PRESET_LEGAL_DOCUMENTS.some((p) => p.slug === d.slug))
+                .map((d) => (
+                  <option key={d.slug} value={d.slug}>
+                    {d.defaultTitleZhCn}
+                  </option>
+                ))}
+            </NativeSelect>
             <Input
               type="text"
               size="sm"
@@ -651,7 +681,9 @@ export function AdminV2GovernancePanels({
                   setError(data.error?.message ?? "执行交易联动治理失败");
                   return;
                 }
-                const msg = `已对交易 ${govTxId.trim()} 关联主体执行 ${govAction}（原交易态维持 ${data.transactionStatusPreserved}）`;
+                const actionLabel = GOV_ACTION_LABELS[govAction] ?? govAction;
+                const statusLabel = formatTransactionStatus(data.transactionStatusPreserved ?? "");
+                const msg = `已对交易 ${govTxId.trim()} 关联主体执行「${actionLabel}」（原交易状态维持：${statusLabel}）`;
                 setNotice(msg);
                 toast.success(msg);
                 setGovReason("");

@@ -71,7 +71,7 @@ export function UserMenu({ username, trustLevel, role }: UserMenuProps) {
         >
           <Avatar name={username} size="xs" />
           <span className="hidden truncate font-medium sm:inline">{username}</span>
-          <Badge variant="subtle" className="hidden px-1 py-0 text-[10px] sm:inline-flex tabular-nums">
+          <Badge variant="subtle" className="hidden sm:inline-flex tabular-nums">
             {formatTrustLevelBadge(trustLevel)}
           </Badge>
           <ChevronDown
@@ -84,7 +84,7 @@ export function UserMenu({ username, trustLevel, role }: UserMenuProps) {
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel className="font-normal">
           <div className="text-[13px] font-semibold text-[var(--hp-text-primary)]">{username}</div>
-          <div className="mt-0.5 text-[11px] text-[var(--hp-text-muted)]">
+          <div className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
             {formatAccountRole(role)} · {formatTrustLevelLabel(trustLevel)}
           </div>
         </DropdownMenuLabel>

@@ -228,6 +228,6 @@ describe("V2-T14 真实 Next.js HTTP 受控联系方式披露/撤回/终态隐�
     expect(terminalSsr.status).toBe(200);
     const terminalHtml = await terminalSsr.text();
     expect(terminalHtml).not.toContain("secret-tx@example.com");
-    expect(terminalHtml).toContain("终态已默认隐藏联系方式明文");
+    expect(terminalHtml).toContain("交易结束后已自动隐藏联系方式");
   });
 });

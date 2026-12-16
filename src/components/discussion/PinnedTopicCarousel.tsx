@@ -116,7 +116,7 @@ export function PinnedTopicCarousel({
           }
         }}
         className={cn(
-          "flex h-11 items-center justify-between gap-2 border-b border-[var(--hp-divider)] bg-[var(--hp-surface-sunken)]/65 px-3 sm:px-4",
+          "flex flex-col gap-1.5 border-b border-[var(--hp-divider)] bg-[var(--hp-surface-sunken)]/65 px-3 py-2 sm:h-11 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-4 sm:py-0",
           className
         )}
       >
@@ -129,7 +129,7 @@ export function PinnedTopicCarousel({
             key={current.publicId}
             className={cn(
               "flex min-w-0 flex-1 items-center gap-2",
-              !isSingle && !reducedMotion && "animate-in fade-in slide-in-from-bottom-1 duration-200"
+              !isSingle && !reducedMotion && "animate-[hp-fade-slide-in_180ms_var(--hp-ease-out)]"
             )}
           >
             <Badge
@@ -148,7 +148,7 @@ export function PinnedTopicCarousel({
             <Link
               href={`/t/${encodeURIComponent(current.publicId)}`}
               data-testid="pinned-carousel-link"
-              className="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--hp-text-primary)] hover:text-[var(--hp-accent)] hover:underline no-underline"
+              className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--hp-text-primary)] hover:text-[var(--hp-accent)] hover:underline no-underline sm:text-[13px]"
               title={current.title}
             >
               {current.title}
@@ -156,22 +156,22 @@ export function PinnedTopicCarousel({
 
             <Link
               href={`/n/${encodeURIComponent(current.node.slug)}`}
-              className="hidden shrink-0 rounded-[var(--hp-radius-sm)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-1.5 py-0.5 text-[11px] text-[var(--hp-text-muted)] hover:text-[var(--hp-text-primary)] no-underline md:inline-flex"
+              className="hidden shrink-0 rounded-[var(--hp-radius-sm)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2 py-0.5 text-xs text-[var(--hp-text-muted)] hover:text-[var(--hp-text-primary)] no-underline md:inline-flex"
             >
               {current.node.name}
             </Link>
 
-            <span className="hidden shrink-0 text-[11px] text-[var(--hp-text-muted)] tabular-nums sm:inline">
+            <span className="hidden shrink-0 text-xs text-[var(--hp-text-muted)] tabular-nums sm:inline">
               {current.replyCount} 回复
             </span>
           </div>
         </div>
 
         {!isSingle ? (
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center justify-end gap-1">
             <span
               data-testid="pinned-carousel-counter"
-              className="mr-0.5 rounded-[var(--hp-radius-sm)] bg-[var(--hp-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--hp-text-muted)] tabular-nums"
+              className="mr-0.5 rounded-[var(--hp-radius-sm)] bg-[var(--hp-surface)] px-2 py-0.5 text-xs font-medium text-[var(--hp-text-muted)] tabular-nums"
             >
               {`${safeIndex + 1}/${items.length}`}
             </span>
@@ -193,7 +193,7 @@ export function PinnedTopicCarousel({
               size="xs"
               aria-label="下一条置顶"
               onClick={stepNext}
-              className="h-7 w-7 px-0"
+              className="h-8 w-8 px-0 sm:h-7 sm:w-7"
             >
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
@@ -205,12 +205,12 @@ export function PinnedTopicCarousel({
               aria-label={paused ? "继续轮播" : "暂停轮播"}
               aria-pressed={paused}
               onClick={() => setPaused((p) => !p)}
-              className="inline-flex h-7 w-7 px-0"
+              className="inline-flex h-8 w-8 px-0 sm:h-7 sm:w-7"
             >
               {paused ? (
-                <Play className="h-3 w-3" aria-hidden="true" />
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
-                <Pause className="h-3 w-3" aria-hidden="true" />
+                <Pause className="h-3.5 w-3.5" aria-hidden="true" />
               )}
             </Button>
 
@@ -219,7 +219,7 @@ export function PinnedTopicCarousel({
               variant="outline"
               size="xs"
               onClick={() => setAllOpen(true)}
-              className="h-7 gap-1 px-2 text-[11px]"
+              className="h-8 gap-1 px-2.5 text-xs sm:h-7 sm:px-2"
             >
               <ListFilter className="h-3 w-3" aria-hidden="true" />
               <span className="hidden sm:inline">查看全部</span>

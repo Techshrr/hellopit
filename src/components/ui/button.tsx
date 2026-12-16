@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/design-system";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--hp-radius-md)] font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hp-focus)] disabled:pointer-events-none disabled:opacity-55 active:enabled:scale-[0.98] cursor-pointer select-none no-underline",
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--hp-radius-md)] font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hp-focus)] disabled:pointer-events-none disabled:opacity-70 active:enabled:scale-[0.98] cursor-pointer select-none no-underline",
   {
     variants: {
       variant: {
@@ -22,7 +22,7 @@ export const buttonVariants = cva(
         link: "border-none bg-transparent p-0 h-auto text-[var(--hp-accent)] hover:text-[var(--hp-accent-hover)] hover:underline underline-offset-4 active:scale-100",
       },
       size: {
-        xs: "h-7 px-2.5 text-[11px]",
+        xs: "h-7 px-2.5 text-xs",
         sm: "h-8 px-2.5 text-xs",
         md: "h-9 px-3.5 text-[13px]",
         lg: "h-10 px-4 text-sm",

@@ -93,8 +93,26 @@ export default async function SettingsPage() {
           <CardDescription>{zhCN.auth.settingsDesc}</CardDescription>
         </CardHeader>
 
-        <CardContent className="space-y-5">
-          <dl className="grid grid-cols-1 gap-3 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] p-3.5 text-xs sm:grid-cols-3">
+        <CardContent className="space-y-6">
+          <nav
+            aria-label="个人中心分区导航"
+            className="flex flex-wrap items-center gap-2 border-b border-[var(--hp-divider)] pb-3 text-xs"
+          >
+            <a href="#account-overview" className="rounded-[var(--hp-radius-md)] bg-[var(--hp-surface-sunken)] px-3 py-1.5 font-medium text-[var(--hp-text-secondary)] hover:text-[var(--hp-text-primary)] no-underline">
+              基本资料
+            </a>
+            <a href="#security-credentials" className="rounded-[var(--hp-radius-md)] bg-[var(--hp-surface-sunken)] px-3 py-1.5 font-medium text-[var(--hp-text-secondary)] hover:text-[var(--hp-text-primary)] no-underline">
+              安全与凭据
+            </a>
+            <a href="#credit-ledger" className="rounded-[var(--hp-radius-md)] bg-[var(--hp-surface-sunken)] px-3 py-1.5 font-medium text-[var(--hp-text-secondary)] hover:text-[var(--hp-text-primary)] no-underline">
+              积分明细
+            </a>
+            <a href="#privacy-sessions" className="rounded-[var(--hp-radius-md)] bg-[var(--hp-surface-sunken)] px-3 py-1.5 font-medium text-[var(--hp-text-secondary)] hover:text-[var(--hp-text-primary)] no-underline">
+              隐私与登录设备
+            </a>
+          </nav>
+
+          <dl id="account-overview" className="grid grid-cols-1 gap-3 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] p-4 text-xs sm:grid-cols-3">
             <div>
               <dt className="text-[var(--hp-text-muted)]">用户名</dt>
               <dd className="mt-0.5 font-medium text-[var(--hp-text-primary)]">
@@ -140,12 +158,14 @@ export default async function SettingsPage() {
             </Link>
           </Card>
 
-          <SettingsCredentialsPanel initialSummary={credentialsSummary} />
+          <div id="security-credentials" className="space-y-5">
+            <SettingsCredentialsPanel initialSummary={credentialsSummary} />
 
-          <SettingsLifecyclePanel
-            currentUsername={access.auth.user.username}
-            cooldownDays={getValidatedV1Defaults().usernameChangeCooldownDays}
-          />
+            <SettingsLifecyclePanel
+              currentUsername={access.auth.user.username}
+              cooldownDays={getValidatedV1Defaults().usernameChangeCooldownDays}
+            />
+          </div>
 
           <Card id="credit-ledger" className="space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -154,7 +174,7 @@ export default async function SettingsPage() {
                   社区积分与流水明细
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
-                  追加式不可变账本记录 · {creditSummary.checkedInToday ? "今日已签到" : "今日尚未签到"}
+                  积分变动实时记录，公开透明 · {creditSummary.checkedInToday ? "今日已签到" : "今日尚未签到"}
                 </p>
               </div>
               <Badge variant="neutral" size="md" className="font-semibold tabular-nums">
@@ -206,26 +226,28 @@ export default async function SettingsPage() {
             initialIgnores={ignoredTopics}
           />
 
-          <Card className="p-4 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-semibold text-[var(--hp-text-primary)]">
-                  个人隐私权利与数据导出
-                </h2>
-                <p className="mt-0.5 text-[var(--hp-text-muted)]">
-                  可发起个人数据脱敏导出、访问、更正或合规删除请求。
-                </p>
+          <div id="privacy-sessions" className="space-y-5">
+            <Card className="p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold text-[var(--hp-text-primary)]">
+                    个人隐私权利与数据导出
+                  </h2>
+                  <p className="mt-0.5 text-[var(--hp-text-muted)]">
+                    可发起个人数据脱敏导出、访问、更正或合规删除请求。
+                  </p>
+                </div>
+                <Link
+                  href="/legal/privacy-requests"
+                  className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+                >
+                  前往隐私中心
+                </Link>
               </div>
-              <Link
-                href="/legal/privacy-requests"
-                className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
-              >
-                前往隐私中心
-              </Link>
-            </div>
-          </Card>
+            </Card>
 
-          <SettingsSessionsPanel initialSessions={sessions} />
+            <SettingsSessionsPanel initialSessions={sessions} />
+          </div>
         </CardContent>
       </Card>
     </SiteShell>

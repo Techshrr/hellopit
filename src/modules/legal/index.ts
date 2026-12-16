@@ -11,6 +11,7 @@ export {
   recordRegistrationLegalAcceptances,
   type LegalAcceptanceType,
   type LegalCatalogEntrySpec,
+  type LegalDocumentHistoryEntry,
   type LegalScope,
   type PublishedLegalDocumentView,
 } from "./service";

@@ -45,7 +45,7 @@ export const zhCN = {
     loginTitle: "登录 HelloPit",
     loginDesc: "使用已注册的邮箱与密码登录社区账户。",
     registerTitle: "注册 HelloPit 账户",
-    registerDesc: "注册后须完成邮箱验证方可参与发帖、回复与社区互动。",
+    registerDesc: "验证常用邮箱并设置账号信息，即可加入 HelloPit 参与讨论。",
     resetTitle: "找回或重置密码",
     resetRequestDesc: "输入您注册时绑定并已验证的邮箱，我们将发送一次性重置链接。",
     resetConfirmDesc: "请输入新的账户密码；重置成功后所有既有登录会话将立即失效。",

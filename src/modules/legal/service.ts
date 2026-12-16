@@ -4,6 +4,10 @@ import { systemClock, type Clock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { resolveLocaleOrDefault, type LanguageCode } from "@/shared/i18n";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
+import {
+  DEFAULT_LEGAL_POLICY_DRAFTS,
+  DRAFT_POLICY_VERSION,
+} from "./default-policies";
 import { LegalError } from "./errors";
 import {
   consentRecords,
@@ -43,88 +47,89 @@ export interface LegalCatalogEntrySpec {
 
 /**
  * 规范要求的 8 份独立法律政策文档固定目录（V2-T04）。
- * 注：基线版本内容仅为工程模板占位说明，正式法务文本与生效策略须由执业法务审定后通过 Admin 不可变发布。
+ * 默认初始化为结合 HelloPit 实际业务编写的 `0.9.0-draft` 完整中文草案，
+ * 正式商业生效版本须由运营方确认待定要素并经执业律师审核后通过 Admin 不可变发布。
  */
 export const LEGAL_DOCUMENT_CATALOG: readonly LegalCatalogEntrySpec[] = [
   {
     slug: "terms-of-service",
     docType: "terms_of_service",
-    defaultTitleZhCn: "服务条款（Terms of Service）",
+    defaultTitleZhCn: "服务条款",
     defaultTitleEn: "Terms of Service",
     requiredAtScope: "registration",
     acceptanceType: "contract_terms",
     engineeringTemplateNoticeZhCn:
-      "本页面当前展示为 HelloPit V2 工程合规结构模板占位，具体服务协议正式条款由平台执业法务审定发布。",
+      "约定您注册、登录、参与社区讨论及使用商家主页与轻量交易协作工具的权利义务与平台责任边界。",
   },
   {
     slug: "privacy-policy",
     docType: "privacy_policy",
-    defaultTitleZhCn: "隐私政策（Privacy Policy）",
+    defaultTitleZhCn: "隐私政策",
     defaultTitleEn: "Privacy Policy",
     requiredAtScope: "registration",
     acceptanceType: "privacy_acknowledgement",
     engineeringTemplateNoticeZhCn:
-      "本页面用于说明个人数据收集、处理目的、白名单与隐私请求渠道，正式法务正文待运营执业法务审定发布。",
+      "说明个人数据收集、加密存储、第三方服务使用及用户导出、更正和注销账号权利。",
   },
   {
     slug: "acceptable-use-policy",
     docType: "acceptable_use_policy",
-    defaultTitleZhCn: "可接受使用政策（Acceptable Use Policy）",
+    defaultTitleZhCn: "可接受使用政策",
     defaultTitleEn: "Acceptable Use Policy",
     requiredAtScope: "registration",
     acceptanceType: "contract_terms",
     engineeringTemplateNoticeZhCn:
-      "本页面定义社区发帖、禁止欺诈、禁止垃圾邮件及安全边界要求，正式文本待法务审定发布。",
+      "明确社区与交易区禁止发布的违法违规内容、反欺诈准则及技术安全红线。",
   },
   {
     slug: "merchant-terms",
     docType: "merchant_terms",
-    defaultTitleZhCn: "商家入驻协议（Merchant Terms）",
+    defaultTitleZhCn: "商家服务条款",
     defaultTitleEn: "Merchant Terms",
     requiredAtScope: "merchant_onboarding",
     acceptanceType: "contract_terms",
     engineeringTemplateNoticeZhCn:
-      "适用于个人商家与企业商家的入驻主体真实性声明与平台权限约束，正式条款待法务审定发布。",
+      "适用于企业商家与个人商家入驻认证、团队权限划分及合规经营的平台条款。",
   },
   {
     slug: "trade-disclaimer",
     docType: "trade_disclaimer",
-    defaultTitleZhCn: "交易免责声明（Trade Disclaimer）",
+    defaultTitleZhCn: "交易免责声明",
     defaultTitleEn: "Trade Disclaimer",
     requiredAtScope: "trade_action",
     acceptanceType: "disclaimer",
     engineeringTemplateNoticeZhCn:
-      "HelloPit 仅提供信息撮合与轻量交易过程记录，绝不提供支付、托管、担保或仲裁。正式免责正文待法务审定发布。",
+      "阐明 HelloPit 轻量交易记录工具的技术中立边界：无站内支付、资金托管、担保或裁决。",
   },
   {
     slug: "ip-copyright-policy",
     docType: "ip_copyright_policy",
-    defaultTitleZhCn: "知识产权与版权政策（IP / Copyright Policy）",
+    defaultTitleZhCn: "知识产权与版权政策",
     defaultTitleEn: "Intellectual Property & Copyright Policy",
     requiredAtScope: "informational",
     acceptanceType: "privacy_acknowledgement",
     engineeringTemplateNoticeZhCn:
-      "说明内容版权归属及侵权投诉处置路径，正式条款待法务审定发布。",
+      "说明平台内容版权归属原则以及权利人提出侵权下架通知与反通知的标准流程。",
   },
   {
     slug: "content-reporting-policy",
     docType: "content_reporting_policy",
-    defaultTitleZhCn: "内容与交易异常举报政策（Content Reporting Policy）",
+    defaultTitleZhCn: "内容举报与处理政策",
     defaultTitleEn: "Content Reporting Policy",
     requiredAtScope: "informational",
     acceptanceType: "privacy_acknowledgement",
     engineeringTemplateNoticeZhCn:
-      "规范公开内容与轻量交易异常的举报受理与社区治理范围（不构成线下仲裁），正式条款待法务审定发布。",
+      "规范社区与交易异常举报的受理、核查、补证、联动治理边界及申诉复核机制。",
   },
   {
     slug: "cookie-policy",
     docType: "cookie_policy",
-    defaultTitleZhCn: "Cookie 政策（Cookie Policy）",
+    defaultTitleZhCn: "Cookie 政策",
     defaultTitleEn: "Cookie Policy",
     requiredAtScope: "registration",
     acceptanceType: "privacy_acknowledgement",
     engineeringTemplateNoticeZhCn:
-      "说明必要会话/语言 Cookie 与独立可选偏好授权的区分（绝不将可选授权捆绑进强制条款），正式文本待法务审定发布。",
+      "列明平台为维持登录会话安全、外观偏好及人机校验所必需的 Cookie 与浏览器本地存储。",
   },
 ];
 
@@ -136,8 +141,10 @@ export function sha256Hex(raw: string): string {
 }
 
 /**
- * 幂等确保 8 项法定主文档及工程初始参考版（non-major `0.1.0-template`）存在，
- * 不含任何未审批强制弹窗（Major Revision 须由 Admin 显式发布才会触发 `409 LEGAL_ACCEPTANCE_REQUIRED`）。
+ * 幂等确保 8 项法定主文档及完整中文草案基线（non-major `0.9.0-draft`）存在：
+ * - 若文档尚未初始化任何版本，或仅存在旧占位版本 `0.1.0-template` 时，幂等写入 `0.9.0-draft` 完整中文草案；
+ * - 若管理员已发布任何其他版本（如 `1.0.0`），绝不覆盖或篡改；
+ * - 不含任何未审批强制弹窗（Major Revision 须由 Admin 显式发布才会触发重签）。
  */
 export async function ensureLegalCatalogSeeded(
   db: Database,
@@ -161,28 +168,48 @@ export async function ensureLegalCatalogSeeded(
   for (const doc of docRows) {
     const spec = CATALOG_BY_SLUG.get(doc.slug);
     if (!spec) continue;
-    const existing = await db
-      .select({ id: legalDocumentVersions.id })
-      .from(legalDocumentVersions)
-      .where(eq(legalDocumentVersions.documentId, doc.id))
-      .limit(1);
+    if (doc.defaultTitleZhCn !== spec.defaultTitleZhCn) {
+      await db
+        .update(legalDocuments)
+        .set({ defaultTitleZhCn: spec.defaultTitleZhCn })
+        .where(eq(legalDocuments.id, doc.id));
+    }
 
-    if (existing.length === 0) {
-      const zhBody = `# ${spec.defaultTitleZhCn}\n\n> **工程基线模板声明**：${spec.engineeringTemplateNoticeZhCn}\n`;
+    const existingVersions = await db
+      .select({
+        id: legalDocumentVersions.id,
+        version: legalDocumentVersions.version,
+      })
+      .from(legalDocumentVersions)
+      .where(eq(legalDocumentVersions.documentId, doc.id));
+
+    const hasCustomOrDraftVersion = existingVersions.some(
+      (v) => v.version !== "0.1.0-template"
+    );
+
+    if (!hasCustomOrDraftVersion) {
+      const draft = DEFAULT_LEGAL_POLICY_DRAFTS[doc.slug];
+      const title = draft?.title ?? spec.defaultTitleZhCn;
+      const summary =
+        draft?.summary ??
+        "完整中文法律政策草案（待运营方确认主体与管辖要素并经执业律师审核后正式发布）";
+      const zhBody =
+        draft?.bodyMarkdown ??
+        `# ${spec.defaultTitleZhCn}\n\n${spec.engineeringTemplateNoticeZhCn}\n`;
       await withPublicIdCollisionRetry(async (publicId) => {
         await db
           .insert(legalDocumentVersions)
           .values({
             publicId,
             documentId: doc.id,
-            version: "0.1.0-template",
+            version: DRAFT_POLICY_VERSION,
             locale: "zh-CN",
-            title: spec.defaultTitleZhCn,
-            summary: "V2 初始工程合规模板（非重大修订，待执业法务审定正式版本）",
+            title,
+            summary,
             bodyMarkdown: zhBody,
             contentSha256: sha256Hex(zhBody),
             isMajorRevision: false,
-            effectiveAt: new Date("2026-01-01T00:00:00.000Z"),
+            effectiveAt: now,
             publishedAt: now,
             publishedByAccountId: null,
             createdAt: now,
@@ -191,6 +218,18 @@ export async function ensureLegalCatalogSeeded(
       });
     }
   }
+}
+
+export interface LegalDocumentHistoryEntry {
+  publicId: string;
+  version: string;
+  effectiveLocale: LanguageCode;
+  title: string;
+  summary: string;
+  contentSha256: string;
+  isMajorRevision: boolean;
+  effectiveAt: string;
+  publishedAt: string;
 }
 
 export interface PublishedLegalDocumentView {
@@ -213,6 +252,7 @@ export interface PublishedLegalDocumentView {
     publishedAt: string;
   } | null;
   acceptedByViewer?: boolean;
+  versionHistory?: LegalDocumentHistoryEntry[];
 }
 
 export async function listPublicLegalDocuments(
@@ -307,7 +347,46 @@ export async function getPublicLegalDocumentBySlug(
   if (!found) {
     throw new LegalError("LEGAL_DOCUMENT_NOT_FOUND", 404, "未找到对应的法律政策文档");
   }
-  return found;
+
+  const clock = options.clock ?? systemClock;
+  const now = clock.now();
+  const docRow = await db
+    .select({ id: legalDocuments.id })
+    .from(legalDocuments)
+    .where(eq(legalDocuments.slug, slug))
+    .limit(1);
+
+  if (docRow.length === 0) return found;
+
+  const historyRows = await db
+    .select()
+    .from(legalDocumentVersions)
+    .where(
+      and(
+        eq(legalDocumentVersions.documentId, docRow[0]!.id),
+        lte(legalDocumentVersions.effectiveAt, now)
+      )
+    )
+    .orderBy(desc(legalDocumentVersions.effectiveAt), desc(legalDocumentVersions.id));
+
+  const versionHistory: LegalDocumentHistoryEntry[] = historyRows
+    .filter((row) => row.version !== "0.1.0-template")
+    .map((row) => ({
+      publicId: row.publicId,
+      version: row.version,
+      effectiveLocale: resolveLocaleOrDefault(row.locale),
+      title: row.title,
+      summary: row.summary,
+      contentSha256: row.contentSha256,
+      isMajorRevision: row.isMajorRevision,
+      effectiveAt: row.effectiveAt.toISOString(),
+      publishedAt: row.publishedAt.toISOString(),
+    }));
+
+  return {
+    ...found,
+    versionHistory,
+  };
 }
 
 export async function publishLegalDocumentVersion(
