@@ -43,9 +43,10 @@ community.example.com {
 - **数据库与缓存卷（`docker-compose.yml`）**：
   - `hellopit_pg_data:/var/lib/postgresql/data`
   - `hellopit_redis_data:/data`
-- **对象存储与更新目录**：
-  - 公开图片使用 `S3_BUCKET` 与独立隔离域名 `MEDIA_PUBLIC_BASE_URL`；
-  - 商家私有加密敏件必须独立设置 `MERCHANT_EVIDENCE_S3_BUCKET` 与强密钥 `MERCHANT_EVIDENCE_ENCRYPTION_KEY`；
+- **对象存储与更新目录（生产 HelloPit 独立 R2 隔离规范）**：
+  - 公开图片必须使用 HelloPit 独立 R2 存储桶（推荐 `hellopit-media`）、独立最小权限访问密钥及与主站隔离的 `MEDIA_PUBLIC_BASE_URL` 域名，严禁在生产环境复用历史测试桶或跨项目凭证；
+  - 商家私有加密敏件必须独立设置 HelloPit 专用私有存储桶（推荐 `hellopit-private-evidence`）与独立强密钥 `MERCHANT_EVIDENCE_ENCRYPTION_KEY`；
+  - 独立账号异地灾备必须使用 HelloPit 独立备份账号及专属灾备桶（推荐 `hellopit-backups`），与主业务媒体账号/凭证完全隔离；
   - 在线更新备份与制品暂存目录（`UPDATE_BACKUP_DIR` 默认 `/tmp/hellopit-backups`、`UPDATE_ARTIFACTS_DIR` 默认 `/tmp/hellopit-updates`）在生产环境建议挂载专用持久主机卷或备份磁盘。
 - **网站基础设置与品牌资产持久化**：网站名称、标语、SEO 与五类品牌上传图统一持久化存储于 PostgreSQL `system_configs` 并经 Redis 二级缓存，重建或重部署应用容器不丢失网站配置。
 
@@ -58,6 +59,7 @@ community.example.com {
 | `NODE_ENV` & `AUTH_COOKIE_SECURE` | 设为 `production` 与 `true`（HTTPS 环境） |
 | `MERCHANT_IDENTITY_HMAC_KEY_V1` | 必须替换为 32+ 字节 KMS 随机密钥（禁留开发默认串） |
 | `MERCHANT_EVIDENCE_ENCRYPTION_KEY` | 必须替换为独立高熵 AES-256 密钥（禁留开发默认串） |
-| `TURNSTILE_MODE` / `GITHUB_OAUTH_MODE` | 生产严禁保留 `fake`，按需设为 `cloudflare` / `github` |
-| `MAIL_TRANSPORT` & `MEDIA_STORAGE_MODE` | 生产分别配置为 `smtp`/`http` 与 `s3`，并配置真实凭据 |
+| `TURNSTILE_MODE` / `GITHUB_OAUTH_MODE` / `GOOGLE_OAUTH_MODE` | 生产严禁保留 `fake`，按需设为 `cloudflare` / `github` / `google` 并配置回调地址 |
+| `MAIL_TRANSPORT` & `MEDIA_STORAGE_MODE` | 生产分别配置为 `smtp`/`http` 与 `s3`，并配置 HelloPit 独立 R2 桶与最小权限凭据 |
+| 安全响应头与 HSTS | 应用层 `next.config.ts` 全局下发 `nosniff`/`DENY`/`Referrer-Policy`/`Permissions-Policy`，反代层补全 `Strict-Transport-Security` |
 | `/api/health` 诊断 | 确认 `postgres: "ok"`、`redis: "ok"`、`secretsHardened: true` 及允许域名配置就绪 |

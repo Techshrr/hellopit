@@ -57,11 +57,11 @@
 
 ---
 
-## 3. 全量邮件模板清单（63 项业务场景，62 个集中唯一模板 ID）
+## 3. 全量邮件模板清单（65 项业务场景，64 个集中唯一模板 ID）
 
-> 注：场景 1（注册邮箱验证）与场景 2（验证邮件重发）共用同一集中模板 `account.email_verification`，因此总计覆盖 **63 项业务场景 / 62 个唯一 `templateId`**；CI 逐一对全部 62 个独立模板渲染及 63 项路由映射做 `zh-CN` 100% 完备性校验。
+> 注：场景 1（注册邮箱验证）与场景 2（验证邮件重发）共用同一集中模板 `account.email_verification`，同时包含 V2.0.0-rc.1 新增的 Google OAuth 绑定与解绑通知模板（场景 64–65），因此总计覆盖 **65 项业务场景 / 64 个唯一 `templateId`**；CI 逐一对全部 64 个独立模板渲染及 65 项路由映射做 `zh-CN` 100% 完备性校验。
 
-### 3.1 账户与安全类（10 项，`mandatory`）
+### 3.1 账户与安全类（12 项，`mandatory`）
 
 | 序号 | 模板 ID (`templateId`) | 业务场景 | 接收对象 | 核心必需变量 |
 | :-: | :--- | :--- | :--- | :--- |
@@ -74,6 +74,8 @@
 | 7 | `account.email_change_completed` | 邮箱变更成功通知 | 新/旧邮箱（按安全政策） | `username`, `updatedAtFormatted`, `settingsUrl` |
 | 8 | `account.oauth_github_bound` | GitHub OAuth 凭据绑定通知 | 账户主邮箱 | `username`, `githubLogin`, `boundAtFormatted`, `securityUrl` |
 | 9 | `account.oauth_github_unbound` | GitHub OAuth 凭据解绑通知 | 账户主邮箱 | `username`, `githubLogin`, `unboundAtFormatted`, `securityUrl` |
+| 64 | `account.oauth_google_bound` | Google OAuth 凭据绑定通知 | 账户主邮箱 | `username`, `googleAccountLabel`, `boundAtFormatted`, `securityUrl` |
+| 65 | `account.oauth_google_unbound` | Google OAuth 凭据解绑通知 | 账户主邮箱 | `username`, `googleAccountLabel`, `unboundAtFormatted`, `securityUrl` |
 | 10 | `account.deletion_or_privacy_completed` | 账户自助注销完成通知 | 申请人注销前原邮箱 | `requestPublicId`, `outcomeSummary`, `completedAtFormatted` |
 
 ### 3.2 商家认证与企业管理类（15 项，`mandatory`）

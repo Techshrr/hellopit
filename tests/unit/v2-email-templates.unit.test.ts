@@ -26,27 +26,24 @@ function buildVarsForTemplate(requiredVars: readonly string[]): EmailTemplateVar
   return vars;
 }
 
-describe("V2-T07 集中 62 邮件模板、zh-CN 整封回退、XSS 转义与 SMTP MIME 安全测试", () => {
-  it("应完整覆盖 63 项业务场景与 62 个唯一集中 templateId，并输出无未解析变量的双格式 zh-CN/en 邮件", () => {
-    expect(EMAIL_TEMPLATE_IDS).toHaveLength(62);
-    expect(new Set(EMAIL_TEMPLATE_IDS).size).toBe(62);
-    expect(EMAIL_SCENARIO_ROUTES).toHaveLength(63);
+describe("V2-T07 集中 64 邮件模板、zh-CN 整封回退、XSS 转义与 SMTP MIME 安全测试", () => {
+  it("应完整覆盖 65 项业务场景与 64 个唯一集中 templateId，并输出无未解析变量的双格式 zh-CN/en 邮件", () => {
+    expect(EMAIL_TEMPLATE_IDS).toHaveLength(64);
+    expect(new Set(EMAIL_TEMPLATE_IDS).size).toBe(64);
+    expect(EMAIL_SCENARIO_ROUTES).toHaveLength(65);
 
     const routedIds = new Set(EMAIL_SCENARIO_ROUTES.map((r) => r.templateId));
-    expect(routedIds.size).toBe(62);
+    expect(routedIds.size).toBe(64);
     for (const id of EMAIL_TEMPLATE_IDS) {
       expect(routedIds.has(id)).toBe(true);
     }
 
     const defs = getAllEmailTemplateDefinitions();
-    expect(defs).toHaveLength(62);
+    expect(defs).toHaveLength(64);
 
     for (const def of defs) {
       const vars = buildVarsForTemplate(def.requiredVars);
-      const unsubUrl =
-        def.category === "mandatory"
-          ? "https://hellopit.example/email/unsubscribe?token=u123"
-          : "https://hellopit.example/email/unsubscribe?token=u123";
+      const unsubUrl = "https://hellopit.example/email/unsubscribe?token=u123";
 
       for (const locale of ["zh-CN", "en"] as const) {
         const rendered = renderEmailTemplate({
@@ -54,6 +51,9 @@ describe("V2-T07 集中 62 邮件模板、zh-CN 整封回退、XSS 转义与 SMT
           locale,
           timeZone: "Asia/Shanghai",
           appUrl: "https://hellopit.example",
+          siteName: "HelloPit Custom",
+          siteTagline: "独立品牌副标题",
+          brandLogoUrl: "https://cdn.hellopit.example/brand/email-logo.webp",
           unsubscribeUrl: unsubUrl,
           variables: vars,
         });
@@ -62,7 +62,10 @@ describe("V2-T07 集中 62 邮件模板、zh-CN 整封回退、XSS 转义与 SMT
         expect(rendered.fallbackUsed).toBe(false);
         expect(rendered.subject.length).toBeGreaterThan(3);
         expect(rendered.text.length).toBeGreaterThan(20);
+        expect(rendered.text).not.toContain("undefined");
         expect(rendered.html).toContain(`lang="${locale}"`);
+        expect(rendered.html).toContain("HelloPit Custom");
+        expect(rendered.html).toContain("https://cdn.hellopit.example/brand/email-logo.webp");
         expect(rendered.text).not.toMatch(/\{\{[a-zA-Z0-9_]+\}\}/);
         expect(rendered.html).not.toContain("<script>");
 

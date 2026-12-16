@@ -10,12 +10,13 @@ import {
   Checkbox,
   FormError,
   GitHubBrandIcon,
+  GoogleBrandIcon,
   toast,
 } from "@/components/ui";
-import type { PendingGitHubSignupPreview } from "@/modules/identity";
+import type { PendingOAuthSignupPreview } from "@/modules/identity";
 
 export interface OAuthConsentFormProps {
-  preview: PendingGitHubSignupPreview | null;
+  preview: PendingOAuthSignupPreview | null;
 }
 
 export function OAuthConsentForm({ preview }: OAuthConsentFormProps) {
@@ -31,7 +32,7 @@ export function OAuthConsentForm({ preview }: OAuthConsentFormProps) {
     return (
       <div className="space-y-4">
         <Alert variant="warning" className="text-xs">
-          当前第三方授权注册确认已失效或超时（有效期 10 分钟），尚未创建社区账户。请返回登录页重新发起 GitHub 授权。
+          当前第三方授权注册确认已失效或超时（有效期 10 分钟），尚未创建社区账户。请返回登录页重新发起第三方授权。
         </Alert>
         <div className="flex items-center justify-between gap-3">
           <Link href="/login" className="text-xs font-medium text-[var(--hp-accent)] hover:underline">
@@ -60,7 +61,7 @@ export function OAuthConsentForm({ preview }: OAuthConsentFormProps) {
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/v1/auth/github/complete-signup", {
+      const res = await fetch("/api/v1/auth/oauth/complete-signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -95,7 +96,7 @@ export function OAuthConsentForm({ preview }: OAuthConsentFormProps) {
   async function handleCancel() {
     setCancelling(true);
     try {
-      await fetch("/api/v1/auth/github/complete-signup", {
+      await fetch("/api/v1/auth/oauth/complete-signup", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
       });
@@ -116,11 +117,22 @@ export function OAuthConsentForm({ preview }: OAuthConsentFormProps) {
       <div className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)]/70 p-3.5 text-xs">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-medium text-[var(--hp-text-primary)]">
-            <GitHubBrandIcon size={16} />
-            <span>{`@${preview.login}`}</span>
+            {preview.provider === "google" ? (
+              <>
+                <GoogleBrandIcon size={16} />
+                <span>{preview.login}</span>
+              </>
+            ) : (
+              <>
+                <GitHubBrandIcon size={16} />
+                <span>{`@${preview.login}`}</span>
+              </>
+            )}
           </div>
           <Badge variant={preview.emailVerified ? "success" : "warning"}>
-            {preview.emailVerified ? "GitHub 邮箱已验证" : "需登录后验证邮箱"}
+            {preview.emailVerified
+              ? `${preview.provider === "google" ? "Google" : "GitHub"} 邮箱已验证`
+              : "需登录后验证邮箱"}
           </Badge>
         </div>
         <div className="mt-2 font-mono text-[12px] text-[var(--hp-text-secondary)]">

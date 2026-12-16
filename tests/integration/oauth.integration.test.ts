@@ -1,20 +1,26 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   completePendingGitHubOAuthSignup,
+  completePendingOAuthSignup,
+  getAccountCredentialsSummary,
   getSessionContext,
   handleGitHubOAuthCallback,
+  handleGoogleOAuthCallback,
   reauthenticateWithPassword,
   registerWithEmail,
   resolveViewerAccess,
   setAccountPassword,
   startGitHubOAuthFlow,
+  startGoogleOAuthFlow,
   unbindGitHubCredential,
+  unbindGoogleCredential,
   unbindPasswordCredential,
   verifyEmailWithToken,
   type IdentityOAuthDeps,
 } from "@/modules/identity";
 import {
   FakeGitHubOAuthAdapter,
+  FakeGoogleOAuthAdapter,
   FakeMailAdapter,
   FakeTurnstileAdapter,
 } from "@/shared/adapters";
@@ -38,6 +44,7 @@ describe("T05 GitHub OAuth、防接管与双轨凭据绑定解绑 PG/Redis 集�
   const mailAdapter = new FakeMailAdapter();
   const turnstileAdapter = new FakeTurnstileAdapter();
   const githubOAuthAdapter = new FakeGitHubOAuthAdapter();
+  const googleOAuthAdapter = new FakeGoogleOAuthAdapter();
 
   const makeDeps = (): IdentityOAuthDeps => ({
     db,
@@ -45,13 +52,16 @@ describe("T05 GitHub OAuth、防接管与双轨凭据绑定解绑 PG/Redis 集�
     mailAdapter,
     turnstileAdapter,
     githubOAuthAdapter,
+    googleOAuthAdapter,
     appUrl: "http://127.0.0.1:3000",
   });
 
   async function cleanup() {
     mailAdapter.clear();
     githubOAuthAdapter.clear();
+    googleOAuthAdapter.clear();
     await pool.query("DELETE FROM accounts WHERE username_lower LIKE 't05_%' OR email_lower LIKE 't05_%'");
+    await pool.query("DELETE FROM outbox_events WHERE payload->>'to' LIKE 't05_%'");
     const keys = [
       ...(await redis.keys("*10.50.*")),
       ...(await redis.keys("*t05_*")),
@@ -251,7 +261,7 @@ describe("T05 GitHub OAuth、防接管与双轨凭据绑定解绑 PG/Redis 集�
       currentSession: ctx,
       remoteIp: "10.50.2.2",
     });
-    expect(bindRes).toEqual({ intent: "bind", githubLogin: "t05_bound_login" });
+    expect(bindRes).toMatchObject({ intent: "bind", githubLogin: "t05_bound_login" });
 
     // 双凭据存在时允许移除密码
     await expect(
@@ -281,5 +291,112 @@ describe("T05 GitHub OAuth、防接管与双轨凭据绑定解绑 PG/Redis 集�
         sessionPublicId: ctx.sessionPublicId,
       })
     ).resolves.toEqual({ githubConnected: false });
+  });
+
+  it("Google OAuth 应支持首次注册协议确认、跨通道 State 防混淆以及三凭据（密码/GitHub/Google）绑定解绑保护", async () => {
+    const deps = makeDeps();
+
+    // 1. 跨 Provider State 防混淆：Google 发起的 state 禁止投递给 GitHub 回调
+    const gFlow = await startGoogleOAuthFlow(deps, { intent: "login" });
+    googleOAuthAdapter.registerCode("gg-code-1", {
+      googleUserId: "gg_sub_t05_1",
+      login: "t05_gg_user",
+      email: "t05_gg_user@example.com",
+      emailVerified: true,
+    });
+    await expect(
+      handleGitHubOAuthCallback(deps, {
+        state: gFlow.state,
+        code: "gg-code-1",
+        flowSecret: gFlow.flowSecret,
+        remoteIp: "10.50.3.1",
+      })
+    ).rejects.toMatchObject({ code: "OAUTH_STATE_INVALID", status: 400 });
+
+    // 2. 正常完成 Google 首次回调 -> 进入 pending_signup，未确认协议不落库账号
+    const gFlow2 = await startGoogleOAuthFlow(deps, { intent: "login" });
+    const pending = await handleGoogleOAuthCallback(deps, {
+      state: gFlow2.state,
+      code: "gg-code-1",
+      flowSecret: gFlow2.flowSecret,
+      remoteIp: "10.50.3.1",
+    });
+    expect(pending.intent).toBe("pending_signup");
+    if (pending.intent !== "pending_signup") throw new Error("unreachable");
+    expect(pending.preview).toMatchObject({
+      provider: "google",
+      email: "t05_gg_user@example.com",
+      emailVerified: true,
+    });
+
+    const completed = await completePendingOAuthSignup(deps, {
+      pendingToken: pending.pendingToken,
+      legalConsentAccepted: true,
+      remoteIp: "10.50.3.1",
+    });
+    expect(completed.created).toBe(true);
+    expect(completed.user.emailVerified).toBe(true);
+    expect(completed.user.trustLevel).toBe(0);
+
+    const ctx = await getSessionContext(deps, completed.rawToken);
+    if (!ctx) throw new Error("Expected active Google session");
+
+    // 3. 仅有 Google 一种登录方式时：完成 Google 重验证后也禁止解绑唯一凭据
+    const reauthFlow = await startGoogleOAuthFlow(deps, { intent: "reauth", currentSession: ctx });
+    const reauthRes = await handleGoogleOAuthCallback(deps, {
+      state: reauthFlow.state,
+      code: "gg-code-1",
+      flowSecret: reauthFlow.flowSecret,
+      currentSession: ctx,
+      remoteIp: "10.50.3.2",
+    });
+    expect(reauthRes).toEqual({ intent: "reauth", reauthenticated: true });
+
+    await expect(
+      unbindGoogleCredential(deps, {
+        accountId: ctx.accountId,
+        sessionPublicId: ctx.sessionPublicId,
+      })
+    ).rejects.toMatchObject({ code: "CANNOT_UNBIND_LAST_CREDENTIAL", status: 409 });
+
+    // 4. 绑定 GitHub 后存在两种方式（GitHub + Google），允许解绑 Google 且发出安全通知邮件
+    const bindGhFlow = await startGitHubOAuthFlow(deps, { intent: "bind", currentSession: ctx });
+    githubOAuthAdapter.registerCode("gh-code-for-gg", {
+      githubUserId: "gh_t05_for_gg_1",
+      login: "t05_gh_linked",
+      email: "t05_gh_linked@example.com",
+      emailVerified: true,
+    });
+    await handleGitHubOAuthCallback(deps, {
+      state: bindGhFlow.state,
+      code: "gh-code-for-gg",
+      flowSecret: bindGhFlow.flowSecret,
+      currentSession: ctx,
+      remoteIp: "10.50.3.2",
+    });
+
+    const summaryBefore = await getAccountCredentialsSummary(deps, {
+      accountId: ctx.accountId,
+      sessionPublicId: ctx.sessionPublicId,
+    });
+    expect(summaryBefore.hasPassword).toBe(false);
+    expect(summaryBefore.github?.connected).toBe(true);
+    expect(summaryBefore.google?.connected).toBe(true);
+
+    await expect(
+      unbindGoogleCredential(deps, {
+        accountId: ctx.accountId,
+        sessionPublicId: ctx.sessionPublicId,
+      })
+    ).resolves.toEqual({ googleConnected: false });
+
+    const outboxRes = await pool.query<{ event_type: string }>(
+      "SELECT event_type FROM outbox_events WHERE payload->>'recipientAccountId' = $1 AND event_type IN ('identity.oauth_github.bound.v1', 'identity.oauth_google.unbound.v1') ORDER BY id ASC",
+      [String(ctx.accountId)]
+    );
+    expect(outboxRes.rows.map((r) => r.event_type)).toEqual([
+      "identity.oauth_github.bound.v1",
+      "identity.oauth_google.unbound.v1",
+    ]);
   });
 });

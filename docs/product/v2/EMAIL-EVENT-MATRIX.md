@@ -32,6 +32,8 @@
 | `identity.email_change.completed.v1` | `account.email_change_completed` | `mandatory` | 否 | 无 | 新主邮箱（及按安全需要告知原邮箱） | **路径 B Outbox**；标准重试 + 死信告警 |
 | `identity.oauth_github.bound.v1` | `account.oauth_github_bound` | `mandatory` | 否 | 无 | 账户主邮箱 | **路径 B Outbox**；标准重试 |
 | `identity.oauth_github.unbound.v1` | `account.oauth_github_unbound` | `mandatory` | 否 | 无 | 账户主邮箱 | **路径 B Outbox**；标准重试 |
+| `identity.oauth_google.bound.v1` | `account.oauth_google_bound` | `mandatory` | 否 | 无 | 账户主邮箱 | **路径 B Outbox**；标准重试 |
+| `identity.oauth_google.unbound.v1` | `account.oauth_google_unbound` | `mandatory` | 否 | 无 | 账户主邮箱 | **路径 B Outbox**；标准重试 |
 | `identity.account.deleted.v1` | `account.deletion_or_privacy_completed` | `mandatory` | 否 | 无 | 自助注销账户原主邮箱（事务前抓取快照投递后擦除） | **路径 B Outbox**；投递后清除快照邮箱 |
 | `merchant.application.submitted.v1` | `merchant.application_submitted` | `mandatory` | 否 | 无 | 个人商家本人 / 企业提交人及 `Owner` | **路径 B Outbox**；标准重试 |
 | `merchant.application.needs_info.v1` | `merchant.needs_information` | `mandatory` | 否 | 无 | 个人商家本人 / 企业 `Owner` | **路径 B Outbox**；标准重试 |

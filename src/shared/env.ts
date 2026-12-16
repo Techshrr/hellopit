@@ -41,6 +41,15 @@ const envSchema = z.object({
   GITHUB_OAUTH_BASE_URL: z.string().url().default("https://github.com"),
   GITHUB_API_BASE_URL: z.string().url().default("https://api.github.com"),
 
+  // Google OAuth 2.0 / OIDC 适配器配置（支持 fake / google 切换）
+  GOOGLE_OAUTH_MODE: z.enum(["fake", "google"]).default("fake"),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  GOOGLE_OAUTH_AUTH_URL: z.string().url().default("https://accounts.google.com/o/oauth2/v2/auth"),
+  GOOGLE_OAUTH_TOKEN_URL: z.string().url().default("https://oauth2.googleapis.com/token"),
+  GOOGLE_OAUTH_USERINFO_URL: z.string().url().default("https://openidconnect.googleapis.com/v1/userinfo"),
+  GOOGLE_OAUTH_JWKS_URL: z.string().url().default("https://www.googleapis.com/oauth2/v3/certs"),
+
   // 邮件适配器配置（支持 fake / http / smtp 可插拔切换）
   MAIL_TRANSPORT: z.enum(["fake", "http", "smtp"]).default("fake"),
   MAIL_FROM: z.string().default("HelloPit <noreply@hellopit.local>"),

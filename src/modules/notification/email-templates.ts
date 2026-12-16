@@ -23,6 +23,8 @@ export const EMAIL_TEMPLATE_IDS = [
   "account.email_change_completed",
   "account.oauth_github_bound",
   "account.oauth_github_unbound",
+  "account.oauth_google_bound",
+  "account.oauth_google_unbound",
   "account.deletion_or_privacy_completed",
 
   // 3.2 商家认证与企业管理类 (#11-#25)
@@ -103,7 +105,7 @@ export interface EmailScenarioRouteMeta {
 }
 
 /**
- * 全部 63 项业务场景 → 62 个集中唯一 templateId 完整路由元数据矩阵。
+ * 全部 65 项业务场景 → 64 个集中唯一 templateId 完整路由元数据矩阵。
  */
 export const EMAIL_SCENARIO_ROUTES: readonly EmailScenarioRouteMeta[] = [
   { scenarioNumber: 1, scenarioKey: "register_verify", eventType: "identity.email_verification.requested.v1", templateId: "account.email_verification", category: "mandatory", deliveryPath: "direct_a", allowUnsubscribe: false, rfc8058Headers: false },
@@ -115,6 +117,8 @@ export const EMAIL_SCENARIO_ROUTES: readonly EmailScenarioRouteMeta[] = [
   { scenarioNumber: 7, scenarioKey: "email_change_completed", eventType: "identity.email_change.completed.v1", templateId: "account.email_change_completed", category: "mandatory", deliveryPath: "outbox_b", allowUnsubscribe: false, rfc8058Headers: false },
   { scenarioNumber: 8, scenarioKey: "oauth_github_bound", eventType: "identity.oauth_github.bound.v1", templateId: "account.oauth_github_bound", category: "mandatory", deliveryPath: "outbox_b", allowUnsubscribe: false, rfc8058Headers: false },
   { scenarioNumber: 9, scenarioKey: "oauth_github_unbound", eventType: "identity.oauth_github.unbound.v1", templateId: "account.oauth_github_unbound", category: "mandatory", deliveryPath: "outbox_b", allowUnsubscribe: false, rfc8058Headers: false },
+  { scenarioNumber: 64, scenarioKey: "oauth_google_bound", eventType: "identity.oauth_google.bound.v1", templateId: "account.oauth_google_bound", category: "mandatory", deliveryPath: "outbox_b", allowUnsubscribe: false, rfc8058Headers: false },
+  { scenarioNumber: 65, scenarioKey: "oauth_google_unbound", eventType: "identity.oauth_google.unbound.v1", templateId: "account.oauth_google_unbound", category: "mandatory", deliveryPath: "outbox_b", allowUnsubscribe: false, rfc8058Headers: false },
   { scenarioNumber: 10, scenarioKey: "account_deletion_notice", eventType: "identity.account.deleted.v1", templateId: "account.deletion_or_privacy_completed", category: "mandatory", deliveryPath: "outbox_b", allowUnsubscribe: false, rfc8058Headers: false },
 
   { scenarioNumber: 11, scenarioKey: "merchant_app_submitted", eventType: "merchant.application.submitted.v1", templateId: "merchant.application_submitted", category: "mandatory", deliveryPath: "outbox_b", allowUnsubscribe: false, rfc8058Headers: false },
@@ -442,6 +446,64 @@ defineTemplate({
     bodyLines: [
       "Hello {{username}},",
       "GitHub account @{{githubLogin}} was unlinked from your account at {{unboundAtFormatted}}.",
+      "Review security settings: {{securityUrl}}",
+    ],
+    actionLabel: "Review security settings",
+    actionUrlKey: "securityUrl",
+  },
+});
+
+defineTemplate({
+  templateId: "account.oauth_google_bound",
+  category: "mandatory",
+  deliveryPath: "outbox_b",
+  requiredVars: ["username", "googleAccountLabel", "boundAtFormatted", "securityUrl"],
+  zhCN: {
+    subject: "您的账户已绑定 Google 登录凭据",
+    heading: "Google 凭据绑定通知",
+    bodyLines: [
+      "您好 {{username}}，",
+      "您的账户已于 {{boundAtFormatted}} 绑定 Google 账号（{{googleAccountLabel}}）。",
+      "管理登录凭据：{{securityUrl}}",
+    ],
+    actionLabel: "管理凭据",
+    actionUrlKey: "securityUrl",
+  },
+  en: {
+    subject: "Google credential linked to your HelloPit account",
+    heading: "Google sign-in linked",
+    bodyLines: [
+      "Hello {{username}},",
+      "Google account ({{googleAccountLabel}}) was linked to your account at {{boundAtFormatted}}.",
+      "Manage credentials: {{securityUrl}}",
+    ],
+    actionLabel: "Manage credentials",
+    actionUrlKey: "securityUrl",
+  },
+});
+
+defineTemplate({
+  templateId: "account.oauth_google_unbound",
+  category: "mandatory",
+  deliveryPath: "outbox_b",
+  requiredVars: ["username", "googleAccountLabel", "unboundAtFormatted", "securityUrl"],
+  zhCN: {
+    subject: "您的账户已解绑 Google 登录凭据",
+    heading: "Google 凭据解绑通知",
+    bodyLines: [
+      "您好 {{username}}，",
+      "您的账户已于 {{unboundAtFormatted}} 解绑 Google 账号（{{googleAccountLabel}}）。",
+      "若非本人操作，请立即访问安全中心：{{securityUrl}}",
+    ],
+    actionLabel: "查看账户安全",
+    actionUrlKey: "securityUrl",
+  },
+  en: {
+    subject: "Google credential unlinked from your HelloPit account",
+    heading: "Google sign-in unlinked",
+    bodyLines: [
+      "Hello {{username}},",
+      "Google account ({{googleAccountLabel}}) was unlinked from your account at {{unboundAtFormatted}}.",
       "Review security settings: {{securityUrl}}",
     ],
     actionLabel: "Review security settings",

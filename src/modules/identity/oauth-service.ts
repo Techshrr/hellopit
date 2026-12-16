@@ -1,6 +1,12 @@
 import crypto from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
-import type { GitHubOAuthAdapter, GitHubOAuthUserProfile } from "@/shared/adapters";
+import { and, eq, isNull, ne } from "drizzle-orm";
+import type {
+  GitHubOAuthAdapter,
+  GitHubOAuthUserProfile,
+  GoogleOAuthAdapter,
+  GoogleOAuthUserProfile,
+} from "@/shared/adapters";
+import { createGoogleOAuthAdapter } from "@/shared/adapters";
 import { systemClock } from "@/shared/clock";
 import { createLogger } from "@/shared/logger";
 import { enqueueOutboxEvent } from "@/shared/outbox";
@@ -37,36 +43,45 @@ const REAUTH_TTL_SECONDS = 300;
 const OAUTH_STATE_TTL_SECONDS = 600;
 const OAUTH_PENDING_SIGNUP_TTL_SECONDS = 600;
 
-export type GitHubOAuthIntent = "login" | "bind" | "reauth";
+export type OAuthProvider = "github" | "google";
+export type OAuthIntent = "login" | "bind" | "reauth";
+export type GitHubOAuthIntent = OAuthIntent;
 
 export interface IdentityOAuthDeps extends IdentityDeps {
   githubOAuthAdapter: GitHubOAuthAdapter;
+  googleOAuthAdapter?: GoogleOAuthAdapter;
 }
 
 interface StoredOAuthState {
-  intent: GitHubOAuthIntent;
+  provider?: OAuthProvider;
+  intent: OAuthIntent;
   expectedAccountId: number | null;
   expectedSessionPublicId: string | null;
   codeVerifier: string;
+  nonce?: string;
   flowSecretHash: string;
   redirectUri: string;
 }
 
-interface StoredPendingGitHubSignup {
-  githubUserId: string;
+interface StoredPendingOAuthSignup {
+  provider?: OAuthProvider;
+  providerUserId?: string;
+  githubUserId?: string;
   login: string;
   emailLower: string;
   emailVerified: boolean;
   expiresAtMs: number;
 }
 
-export interface PendingGitHubSignupPreview {
-  provider: "github";
+export interface PendingOAuthSignupPreview {
+  provider: OAuthProvider;
   login: string;
   email: string;
   emailVerified: boolean;
   expiresAt: Date;
 }
+
+export type PendingGitHubSignupPreview = PendingOAuthSignupPreview;
 
 export type OAuthCallbackOutcome =
   | ({ intent: "login"; created: boolean } & AuthSessionResult)
@@ -74,14 +89,19 @@ export type OAuthCallbackOutcome =
       intent: "pending_signup";
       pendingToken: string;
       expiresAt: Date;
-      preview: Omit<PendingGitHubSignupPreview, "expiresAt">;
+      preview: Omit<PendingOAuthSignupPreview, "expiresAt">;
     }
-  | { intent: "bind"; githubLogin: string }
+  | { intent: "bind"; provider: OAuthProvider; githubLogin: string; providerLogin: string }
   | { intent: "reauth"; reauthenticated: true };
 
 export interface AccountCredentialsSummary {
   hasPassword: boolean;
   github: {
+    connected: boolean;
+    login: string | null;
+    email: string | null;
+  } | null;
+  google: {
     connected: boolean;
     login: string | null;
     email: string | null;
@@ -116,19 +136,27 @@ export async function markSessionReauthenticated(
   await deps.redis.set(reauthRedisKey(sessionPublicId), "1", "EX", REAUTH_TTL_SECONDS);
 }
 
-function getDefaultRedirectUri(deps: Pick<IdentityDeps, "appUrl">): string {
-  const base = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
-  return `${base}/api/v1/auth/github/callback`;
+function providerLabel(provider: OAuthProvider): string {
+  return provider === "google" ? "Google" : "GitHub";
 }
 
-function buildSanitizedBaseUsername(login: string): string {
+function getDefaultRedirectUri(
+  deps: Pick<IdentityDeps, "appUrl">,
+  provider: OAuthProvider = "github"
+): string {
+  const base = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
+  return `${base}/api/v1/auth/${provider}/callback`;
+}
+
+function buildSanitizedBaseUsername(login: string, provider: OAuthProvider = "github"): string {
   let cleaned = login.replace(/[^A-Za-z0-9_]/g, "_").replace(/_+/g, "_");
   cleaned = cleaned.replace(/^_+|_+$/g, "");
   if (!cleaned) {
-    cleaned = "gh_member";
+    cleaned = provider === "google" ? "gg_member" : "gh_member";
   }
   if (cleaned.length < 3) {
-    cleaned = `${cleaned}_gh`.slice(0, 20);
+    const suffix = provider === "google" ? "_gg" : "_gh";
+    cleaned = `${cleaned}${suffix}`.slice(0, 20);
     while (cleaned.length < 3) {
       cleaned = `${cleaned}0`;
     }
@@ -148,10 +176,11 @@ function isPgUniqueViolation(error: unknown): boolean {
   return code === "23505";
 }
 
-export async function startGitHubOAuthFlow(
+export async function startOAuthFlow(
   deps: IdentityOAuthDeps,
   input: {
-    intent: GitHubOAuthIntent;
+    provider: OAuthProvider;
+    intent: OAuthIntent;
     currentSession?: AuthenticatedContext | null;
     redirectUri?: string;
   }
@@ -181,13 +210,16 @@ export async function startGitHubOAuthFlow(
   const state = generateOpaqueToken(24);
   const flowSecret = generateOpaqueToken(24);
   const { codeVerifier, codeChallenge } = generatePkcePair();
-  const redirectUri = input.redirectUri ?? getDefaultRedirectUri(deps);
+  const nonce = input.provider === "google" ? generateOpaqueToken(24) : undefined;
+  const redirectUri = input.redirectUri ?? getDefaultRedirectUri(deps, input.provider);
 
   const stored: StoredOAuthState = {
+    provider: input.provider,
     intent: input.intent,
     expectedAccountId: input.currentSession?.accountId ?? null,
     expectedSessionPublicId: input.currentSession?.sessionPublicId ?? null,
     codeVerifier,
+    nonce,
     flowSecretHash: hashSecretToken(flowSecret),
     redirectUri,
   };
@@ -199,18 +231,61 @@ export async function startGitHubOAuthFlow(
     OAUTH_STATE_TTL_SECONDS
   );
 
-  const authorizeUrl = deps.githubOAuthAdapter.buildAuthorizationUrl({
-    state,
-    codeChallenge,
-    redirectUri,
-  });
+  let authorizeUrl: string;
+  if (input.provider === "google") {
+    const adapter = deps.googleOAuthAdapter ?? createGoogleOAuthAdapter();
+    authorizeUrl = adapter.buildAuthorizationUrl({
+      state,
+      nonce: nonce!,
+      codeChallenge,
+      redirectUri,
+    });
+  } else {
+    authorizeUrl = deps.githubOAuthAdapter.buildAuthorizationUrl({
+      state,
+      codeChallenge,
+      redirectUri,
+    });
+  }
 
   return { authorizeUrl, state, flowSecret };
 }
 
-export async function handleGitHubOAuthCallback(
+export async function startGitHubOAuthFlow(
   deps: IdentityOAuthDeps,
   input: {
+    intent: GitHubOAuthIntent;
+    currentSession?: AuthenticatedContext | null;
+    redirectUri?: string;
+  }
+): Promise<{ authorizeUrl: string; state: string; flowSecret: string }> {
+  return startOAuthFlow(deps, { ...input, provider: "github" });
+}
+
+export async function startGoogleOAuthFlow(
+  deps: IdentityOAuthDeps,
+  input: {
+    intent: OAuthIntent;
+    currentSession?: AuthenticatedContext | null;
+    redirectUri?: string;
+  }
+): Promise<{ authorizeUrl: string; state: string; flowSecret: string }> {
+  return startOAuthFlow(deps, { ...input, provider: "google" });
+}
+
+interface NormalizedOAuthProfile {
+  provider: OAuthProvider;
+  providerUserId: string;
+  login: string;
+  email: string | null;
+  emailVerified: boolean;
+  avatarUrl?: string | null;
+}
+
+export async function handleOAuthCallback(
+  deps: IdentityOAuthDeps,
+  input: {
+    provider: OAuthProvider;
     state: string;
     code: string;
     flowSecret: string;
@@ -222,6 +297,7 @@ export async function handleGitHubOAuthCallback(
 ): Promise<OAuthCallbackOutcome> {
   const clock = deps.clock ?? systemClock;
   const now = clock.now();
+  const label = providerLabel(input.provider);
   const ipKey = input.remoteIp?.trim() || "unknown";
 
   const ipLimit = await consumeRateLimit(deps.redis, `auth:oauth:ip:${ipKey}`, {
@@ -251,6 +327,10 @@ export async function handleGitHubOAuthCallback(
     throw new IdentityError("OAUTH_STATE_INVALID", 400, "OAuth 状态数据损坏");
   }
 
+  if ((stored.provider ?? "github") !== input.provider) {
+    throw new IdentityError("OAUTH_STATE_INVALID", 400, "OAuth 登录通道与状态参数不匹配");
+  }
+
   if (!constantTimeEqual(hashSecretToken(input.flowSecret), stored.flowSecretHash)) {
     throw new IdentityError("OAUTH_FLOW_COOKIE_MISMATCH", 400, "OAuth 浏览器绑定校验未通过");
   }
@@ -265,18 +345,47 @@ export async function handleGitHubOAuthCallback(
     }
   }
 
-  let profile: GitHubOAuthUserProfile;
+  let profile: NormalizedOAuthProfile;
   try {
-    profile = await deps.githubOAuthAdapter.exchangeCodeForProfile({
-      code: input.code,
-      codeVerifier: stored.codeVerifier,
-      redirectUri: stored.redirectUri,
-    });
+    if (input.provider === "google") {
+      if (!stored.nonce) {
+        throw new Error("missing OIDC nonce");
+      }
+      const adapter = deps.googleOAuthAdapter ?? createGoogleOAuthAdapter();
+      const gp: GoogleOAuthUserProfile = await adapter.exchangeCodeForProfile({
+        code: input.code,
+        codeVerifier: stored.codeVerifier,
+        expectedNonce: stored.nonce,
+        redirectUri: stored.redirectUri,
+      });
+      profile = {
+        provider: "google",
+        providerUserId: gp.googleUserId,
+        login: gp.login,
+        email: gp.email,
+        emailVerified: gp.emailVerified,
+        avatarUrl: gp.avatarUrl,
+      };
+    } else {
+      const ghp: GitHubOAuthUserProfile = await deps.githubOAuthAdapter.exchangeCodeForProfile({
+        code: input.code,
+        codeVerifier: stored.codeVerifier,
+        redirectUri: stored.redirectUri,
+      });
+      profile = {
+        provider: "github",
+        providerUserId: ghp.githubUserId,
+        login: ghp.login,
+        email: ghp.email,
+        emailVerified: ghp.emailVerified,
+        avatarUrl: ghp.avatarUrl,
+      };
+    }
   } catch (error) {
     throw new IdentityError(
       "OAUTH_EXCHANGE_FAILED",
       400,
-      error instanceof Error ? `GitHub 授权验证失败：${error.message}` : "GitHub 授权验证失败"
+      error instanceof Error ? `${label} 授权验证失败：${error.message}` : `${label} 授权验证失败`
     );
   }
 
@@ -286,8 +395,8 @@ export async function handleGitHubOAuthCallback(
       .from(oauthIdentities)
       .where(
         and(
-          eq(oauthIdentities.provider, "github"),
-          eq(oauthIdentities.providerUserId, profile.githubUserId)
+          eq(oauthIdentities.provider, input.provider),
+          eq(oauthIdentities.providerUserId, profile.providerUserId)
         )
       )
       .limit(1);
@@ -296,7 +405,7 @@ export async function handleGitHubOAuthCallback(
       throw new IdentityError(
         "OAUTH_REAUTH_MISMATCH",
         403,
-        "用于重新验证的 GitHub 账号与当前绑定身份不匹配"
+        `用于重新验证的 ${label} 账号与当前绑定身份不匹配`
       );
     }
 
@@ -311,7 +420,7 @@ export async function handleGitHubOAuthCallback(
       throw new IdentityError(
         "REAUTH_REQUIRED",
         403,
-        "重新验证超时，请重新验证身份后再绑定 GitHub"
+        `重新验证超时，请重新验证身份后再绑定 ${label}`
       );
     }
 
@@ -339,8 +448,8 @@ export async function handleGitHubOAuthCallback(
         .from(oauthIdentities)
         .where(
           and(
-            eq(oauthIdentities.provider, "github"),
-            eq(oauthIdentities.providerUserId, profile.githubUserId)
+            eq(oauthIdentities.provider, input.provider),
+            eq(oauthIdentities.providerUserId, profile.providerUserId)
           )
         )
         .limit(1);
@@ -349,7 +458,7 @@ export async function handleGitHubOAuthCallback(
         throw new IdentityError(
           "OAUTH_ALREADY_BOUND_OTHER",
           409,
-          "该 GitHub 账号已绑定至其他账户"
+          `该 ${label} 账号已绑定至其他账户`
         );
       }
 
@@ -359,19 +468,19 @@ export async function handleGitHubOAuthCallback(
         .where(
           and(
             eq(oauthIdentities.accountId, accountId),
-            eq(oauthIdentities.provider, "github")
+            eq(oauthIdentities.provider, input.provider)
           )
         )
         .limit(1);
 
       if (existingForAcct[0]) {
-        throw new IdentityError("OAUTH_ALREADY_BOUND", 409, "当前账户已绑定 GitHub 账号");
+        throw new IdentityError("OAUTH_ALREADY_BOUND", 409, `当前账户已绑定 ${label} 账号`);
       }
 
       await tx.insert(oauthIdentities).values({
         accountId,
-        provider: "github",
-        providerUserId: profile.githubUserId,
+        provider: input.provider,
+        providerUserId: profile.providerUserId,
         providerLogin: profile.login,
         providerEmail: profile.email?.toLowerCase() ?? null,
         createdAt: now,
@@ -379,27 +488,46 @@ export async function handleGitHubOAuthCallback(
       });
 
       const appUrl = (deps.appUrl ?? "http://localhost:3000").replace(/\/+$/, "");
+      const boundEventType =
+        input.provider === "google"
+          ? "identity.oauth_google.bound.v1"
+          : "identity.oauth_github.bound.v1";
+      const vars =
+        input.provider === "google"
+          ? {
+              username: bindAccount.username,
+              googleAccountLabel: profile.email?.toLowerCase() ?? profile.login,
+              boundAtFormatted: now.toISOString(),
+              securityUrl: `${appUrl}/settings`,
+            }
+          : {
+              username: bindAccount.username,
+              githubLogin: profile.login,
+              boundAtFormatted: now.toISOString(),
+              securityUrl: `${appUrl}/settings`,
+            };
+
       await enqueueOutboxEvent(tx, {
-        eventType: "identity.oauth_github.bound.v1",
-        idempotencyKey: `oauth-bound:${bindAccount.publicId}:${now.getTime()}`,
+        eventType: boundEventType,
+        idempotencyKey: `oauth-bound:${input.provider}:${bindAccount.publicId}:${now.getTime()}`,
         payload: {
-          eventType: "identity.oauth_github.bound.v1",
+          eventType: boundEventType,
           to: bindEmail,
           recipientAccountId: accountId,
           locale: bindAccount.locale,
           timeZone: bindAccount.timeZone,
-          variables: {
-            username: bindAccount.username,
-            githubLogin: profile.login,
-            boundAtFormatted: now.toISOString(),
-            securityUrl: `${appUrl}/settings`,
-          },
+          variables: vars,
         },
         clock: deps.clock,
       });
     });
 
-    return { intent: "bind", githubLogin: profile.login };
+    return {
+      intent: "bind",
+      provider: input.provider,
+      githubLogin: profile.login,
+      providerLogin: profile.login,
+    };
   }
 
   // intent === "login"
@@ -408,8 +536,8 @@ export async function handleGitHubOAuthCallback(
     .from(oauthIdentities)
     .where(
       and(
-        eq(oauthIdentities.provider, "github"),
-        eq(oauthIdentities.providerUserId, profile.githubUserId)
+        eq(oauthIdentities.provider, input.provider),
+        eq(oauthIdentities.providerUserId, profile.providerUserId)
       )
     )
     .limit(1);
@@ -457,8 +585,8 @@ export async function handleGitHubOAuthCallback(
       })
       .where(
         and(
-          eq(oauthIdentities.provider, "github"),
-          eq(oauthIdentities.providerUserId, profile.githubUserId)
+          eq(oauthIdentities.provider, input.provider),
+          eq(oauthIdentities.providerUserId, profile.providerUserId)
         )
       );
 
@@ -486,23 +614,23 @@ export async function handleGitHubOAuthCallback(
     };
   }
 
-  // 新建 GitHub OAuth 账号：先检查仅邀请码注册开关，防绕过
+  // 新建 OAuth 账号：先检查仅邀请码注册开关，防绕过
   const regPolicy = await getRegistrationPolicy(deps.db);
   if (regPolicy.mode === "invite_only") {
     throw new IdentityError(
       "INVITE_ONLY_REGISTRATION",
       403,
-      "当前站点已开启仅邀请码注册，无法通过 GitHub OAuth 直接创建新账号；请使用邀请码注册后在设置中绑定"
+      `当前站点已开启仅邀请码注册，无法通过 ${label} OAuth 直接创建新账号；请使用邀请码注册后在设置中绑定`
     );
   }
 
-  // 新建 GitHub OAuth 账号：强制要求存在且属于中央白名单域名，严禁无白名单邮箱建号绕过
+  // 新建 OAuth 账号：强制要求存在且属于中央白名单域名，严禁无白名单邮箱建号绕过
   const rawProfileEmail = profile.email?.trim() || "";
   if (!rawProfileEmail) {
     throw new IdentityError(
       "EMAIL_DOMAIN_NOT_ALLOWED",
       403,
-      "GitHub 账户未提供可用的已允许域名邮箱，无法直接注册"
+      `${label} 账户未提供可用的已允许域名邮箱，无法直接注册`
     );
   }
   const normalizedDomainCheck = normalizeEmailDomainForAllowlist(rawProfileEmail, {
@@ -535,21 +663,23 @@ export async function handleGitHubOAuthCallback(
       throw new IdentityError(
         "OAUTH_EMAIL_TAKEOVER_BLOCKED",
         409,
-        "存在同邮箱但尚未验证的本地账户，严禁自动关联或接管；请先验证原账户后再绑定 GitHub"
+        `存在同邮箱但尚未验证的本地账户，严禁自动关联或接管；请先验证原账户后再绑定 ${label}`
       );
     }
     throw new IdentityError(
       "OAUTH_EMAIL_EXISTS_REQUIRES_LINKING",
       409,
-      "该邮箱已被已有账户使用，请先使用原方式登录后在设置中绑定 GitHub"
+      `该邮箱已被已有账户使用，请先使用原方式登录后在设置中绑定 ${label}`
     );
   }
 
   if (input.legalConsentAccepted !== true) {
     const pendingToken = generateOpaqueToken(24);
     const expiresAt = new Date(now.getTime() + OAUTH_PENDING_SIGNUP_TTL_SECONDS * 1000);
-    const pendingPayload: StoredPendingGitHubSignup = {
-      githubUserId: profile.githubUserId,
+    const pendingPayload: StoredPendingOAuthSignup = {
+      provider: input.provider,
+      providerUserId: profile.providerUserId,
+      ...(input.provider === "github" ? { githubUserId: profile.providerUserId } : {}),
       login: profile.login,
       emailLower,
       emailVerified: profile.emailVerified,
@@ -566,7 +696,7 @@ export async function handleGitHubOAuthCallback(
       pendingToken,
       expiresAt,
       preview: {
-        provider: "github",
+        provider: input.provider,
         login: profile.login,
         email: emailLower,
         emailVerified: profile.emailVerified,
@@ -574,8 +704,9 @@ export async function handleGitHubOAuthCallback(
     };
   }
 
-  return finalizeNewGitHubOAuthAccount(deps, {
-    githubUserId: profile.githubUserId,
+  return finalizeNewOAuthAccount(deps, {
+    provider: input.provider,
+    providerUserId: profile.providerUserId,
     login: profile.login,
     emailLower,
     emailVerified: profile.emailVerified,
@@ -584,10 +715,41 @@ export async function handleGitHubOAuthCallback(
   });
 }
 
-async function finalizeNewGitHubOAuthAccount(
+export async function handleGitHubOAuthCallback(
+  deps: IdentityOAuthDeps,
+  input: {
+    state: string;
+    code: string;
+    flowSecret: string;
+    currentSession?: AuthenticatedContext | null;
+    legalConsentAccepted?: boolean;
+    remoteIp?: string;
+    userAgent?: string | null;
+  }
+): Promise<OAuthCallbackOutcome> {
+  return handleOAuthCallback(deps, { ...input, provider: "github" });
+}
+
+export async function handleGoogleOAuthCallback(
+  deps: IdentityOAuthDeps,
+  input: {
+    state: string;
+    code: string;
+    flowSecret: string;
+    currentSession?: AuthenticatedContext | null;
+    legalConsentAccepted?: boolean;
+    remoteIp?: string;
+    userAgent?: string | null;
+  }
+): Promise<OAuthCallbackOutcome> {
+  return handleOAuthCallback(deps, { ...input, provider: "google" });
+}
+
+async function finalizeNewOAuthAccount(
   deps: IdentityDeps,
   input: {
-    githubUserId: string;
+    provider: OAuthProvider;
+    providerUserId: string;
     login: string;
     emailLower: string;
     emailVerified: boolean;
@@ -597,12 +759,13 @@ async function finalizeNewGitHubOAuthAccount(
 ): Promise<{ intent: "login"; created: true } & AuthSessionResult> {
   const clock = deps.clock ?? systemClock;
   const now = clock.now();
+  const label = providerLabel(input.provider);
   const emailLower = input.emailLower;
   const emailNormalized = emailLower;
   const isConfirmedVerifiedEmail = Boolean(emailLower && input.emailVerified);
   const rawVerifyToken = !isConfirmedVerifiedEmail && emailLower ? generateOpaqueToken(32) : null;
   const verifyTokenHash = rawVerifyToken ? hashSecretToken(rawVerifyToken) : null;
-  const baseUsername = buildSanitizedBaseUsername(input.login);
+  const baseUsername = buildSanitizedBaseUsername(input.login, input.provider);
 
   const createdAccount = await withPublicIdCollisionRetry(async (publicId) => {
     return deps.db.transaction(async (tx) => {
@@ -621,13 +784,13 @@ async function finalizeNewGitHubOAuthAccount(
             throw new IdentityError(
               "OAUTH_EMAIL_TAKEOVER_BLOCKED",
               409,
-              "存在同邮箱但尚未验证的本地账户，严禁自动关联或接管；请先验证原账户后再绑定 GitHub"
+              `存在同邮箱但尚未验证的本地账户，严禁自动关联或接管；请先验证原账户后再绑定 ${label}`
             );
           }
           throw new IdentityError(
             "OAUTH_EMAIL_EXISTS_REQUIRES_LINKING",
             409,
-            "该邮箱已被已有账户使用，请先使用原方式登录后在设置中绑定 GitHub"
+            `该邮箱已被已有账户使用，请先使用原方式登录后在设置中绑定 ${label}`
           );
         }
       }
@@ -673,8 +836,8 @@ async function finalizeNewGitHubOAuthAccount(
 
         await tx.insert(oauthIdentities).values({
           accountId: account.id,
-          provider: "github",
-          providerUserId: input.githubUserId,
+          provider: input.provider,
+          providerUserId: input.providerUserId,
           providerLogin: input.login,
           providerEmail: emailLower,
           createdAt: now,
@@ -751,18 +914,18 @@ async function finalizeNewGitHubOAuthAccount(
   };
 }
 
-export async function getPendingGitHubOAuthSignup(
+export async function getPendingOAuthSignup(
   deps: Pick<IdentityDeps, "redis">,
   pendingToken: string
-): Promise<PendingGitHubSignupPreview | null> {
+): Promise<PendingOAuthSignupPreview | null> {
   const token = pendingToken.trim();
   if (!token) return null;
   const raw = await deps.redis.get(oauthPendingSignupKey(token));
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as StoredPendingGitHubSignup;
+    const parsed = JSON.parse(raw) as StoredPendingOAuthSignup;
     return {
-      provider: "github",
+      provider: parsed.provider ?? "github",
       login: parsed.login,
       email: parsed.emailLower,
       emailVerified: parsed.emailVerified,
@@ -773,7 +936,9 @@ export async function getPendingGitHubOAuthSignup(
   }
 }
 
-export async function cancelPendingGitHubOAuthSignup(
+export const getPendingGitHubOAuthSignup = getPendingOAuthSignup;
+
+export async function cancelPendingOAuthSignup(
   deps: Pick<IdentityDeps, "redis">,
   pendingToken: string
 ): Promise<void> {
@@ -782,7 +947,9 @@ export async function cancelPendingGitHubOAuthSignup(
   await deps.redis.del(oauthPendingSignupKey(token));
 }
 
-export async function completePendingGitHubOAuthSignup(
+export const cancelPendingGitHubOAuthSignup = cancelPendingOAuthSignup;
+
+export async function completePendingOAuthSignup(
   deps: IdentityDeps,
   input: {
     pendingToken: string;
@@ -815,15 +982,22 @@ export async function completePendingGitHubOAuthSignup(
     throw new IdentityError(
       "OAUTH_PENDING_INVALID",
       400,
-      "第三方注册确认会话已过期或已被使用，请返回登录页重新发起 GitHub 授权"
+      "第三方注册确认会话已过期或已被使用，请返回登录页重新发起授权"
     );
   }
 
-  let pending: StoredPendingGitHubSignup;
+  let pending: StoredPendingOAuthSignup;
   try {
-    pending = JSON.parse(raw) as StoredPendingGitHubSignup;
+    pending = JSON.parse(raw) as StoredPendingOAuthSignup;
   } catch {
     throw new IdentityError("OAUTH_PENDING_INVALID", 400, "第三方注册上下文损坏，请重新发起授权");
+  }
+
+  const provider: OAuthProvider = pending.provider ?? "github";
+  const providerUserId = pending.providerUserId ?? pending.githubUserId ?? "";
+  const label = providerLabel(provider);
+  if (!providerUserId) {
+    throw new IdentityError("OAUTH_PENDING_INVALID", 400, "第三方注册上下文缺少用户标识");
   }
 
   const regPolicy = await getRegistrationPolicy(deps.db);
@@ -831,7 +1005,7 @@ export async function completePendingGitHubOAuthSignup(
     throw new IdentityError(
       "INVITE_ONLY_REGISTRATION",
       403,
-      "当前站点已开启仅邀请码注册，无法通过 GitHub OAuth 直接创建新账号；请使用邀请码注册后在设置中绑定"
+      `当前站点已开启仅邀请码注册，无法通过 ${label} OAuth 直接创建新账号；请使用邀请码注册后在设置中绑定`
     );
   }
 
@@ -844,8 +1018,8 @@ export async function completePendingGitHubOAuthSignup(
     .from(oauthIdentities)
     .where(
       and(
-        eq(oauthIdentities.provider, "github"),
-        eq(oauthIdentities.providerUserId, pending.githubUserId)
+        eq(oauthIdentities.provider, provider),
+        eq(oauthIdentities.providerUserId, providerUserId)
       )
     )
     .limit(1);
@@ -853,12 +1027,13 @@ export async function completePendingGitHubOAuthSignup(
     throw new IdentityError(
       "OAUTH_ALREADY_LINKED",
       409,
-      "该 GitHub 账号已完成注册绑定，请直接重新登录"
+      `该 ${label} 账号已完成注册绑定，请直接重新登录`
     );
   }
 
-  return finalizeNewGitHubOAuthAccount(deps, {
-    githubUserId: pending.githubUserId,
+  return finalizeNewOAuthAccount(deps, {
+    provider,
+    providerUserId,
     login: pending.login,
     emailLower: pending.emailLower,
     emailVerified: pending.emailVerified,
@@ -866,6 +1041,8 @@ export async function completePendingGitHubOAuthSignup(
     userAgent: input.userAgent,
   });
 }
+
+export const completePendingGitHubOAuthSignup = completePendingOAuthSignup;
 
 export async function reauthenticateWithPassword(
   deps: Pick<IdentityDeps, "db" | "redis">,
@@ -907,21 +1084,17 @@ export async function getAccountCredentialsSummary(
       .limit(1),
     deps.db
       .select({
+        provider: oauthIdentities.provider,
         providerLogin: oauthIdentities.providerLogin,
         providerEmail: oauthIdentities.providerEmail,
       })
       .from(oauthIdentities)
-      .where(
-        and(
-          eq(oauthIdentities.accountId, input.accountId),
-          eq(oauthIdentities.provider, "github")
-        )
-      )
-      .limit(1),
+      .where(eq(oauthIdentities.accountId, input.accountId)),
     isSessionReauthenticated(deps, input.sessionPublicId),
   ]);
 
-  const gh = oauthRows[0];
+  const gh = oauthRows.find((r) => r.provider === "github");
+  const gg = oauthRows.find((r) => r.provider === "google");
   return {
     hasPassword: Boolean(acctRows[0]?.passwordHash),
     github: gh
@@ -929,6 +1102,13 @@ export async function getAccountCredentialsSummary(
           connected: true,
           login: gh.providerLogin,
           email: gh.providerEmail,
+        }
+      : null,
+    google: gg
+      ? {
+          connected: true,
+          login: gg.providerLogin,
+          email: gg.providerEmail,
         }
       : null,
     reauthenticated,
@@ -1048,13 +1228,14 @@ export async function unbindPasswordCredential(
   return { hasPassword: false };
 }
 
-export async function unbindGitHubCredential(
+export async function unbindOAuthCredential(
   deps: Pick<IdentityDeps, "db" | "redis" | "clock" | "appUrl">,
-  input: { accountId: number; sessionPublicId: string }
-): Promise<{ githubConnected: false }> {
+  input: { provider: OAuthProvider; accountId: number; sessionPublicId: string }
+): Promise<{ provider: OAuthProvider; disconnected: true }> {
+  const label = providerLabel(input.provider);
   const reauthed = await isSessionReauthenticated(deps, input.sessionPublicId);
   if (!reauthed) {
-    throw new IdentityError("REAUTH_REQUIRED", 403, "解绑 GitHub 前请先完成身份重新验证");
+    throw new IdentityError("REAUTH_REQUIRED", 403, `解绑 ${label} 前请先完成身份重新验证`);
   }
 
   const now = (deps.clock ?? systemClock).now();
@@ -1085,24 +1266,35 @@ export async function unbindGitHubCredential(
       .select({
         id: oauthIdentities.id,
         providerLogin: oauthIdentities.providerLogin,
+        providerEmail: oauthIdentities.providerEmail,
       })
       .from(oauthIdentities)
       .where(
         and(
           eq(oauthIdentities.accountId, input.accountId),
-          eq(oauthIdentities.provider, "github")
+          eq(oauthIdentities.provider, input.provider)
         )
       );
 
     if (oauthRows.length === 0) {
-      throw new IdentityError("CREDENTIAL_NOT_BOUND", 404, "当前账户未绑定 GitHub");
+      throw new IdentityError("CREDENTIAL_NOT_BOUND", 404, `当前账户未绑定 ${label}`);
     }
 
-    if (!account.passwordHash) {
+    const otherOAuthRows = await tx
+      .select({ id: oauthIdentities.id })
+      .from(oauthIdentities)
+      .where(
+        and(
+          eq(oauthIdentities.accountId, input.accountId),
+          ne(oauthIdentities.provider, input.provider)
+        )
+      );
+
+    if (!account.passwordHash && otherOAuthRows.length === 0) {
       throw new IdentityError(
         "CANNOT_UNBIND_LAST_CREDENTIAL",
         409,
-        "至少须保留一种登录方式，请先设置密码后再解绑 GitHub"
+        `至少须保留一种登录方式，请先设置密码或绑定其他第三方账号后再解绑 ${label}`
       );
     }
 
@@ -1111,7 +1303,7 @@ export async function unbindGitHubCredential(
       .where(
         and(
           eq(oauthIdentities.accountId, input.accountId),
-          eq(oauthIdentities.provider, "github")
+          eq(oauthIdentities.provider, input.provider)
         )
       );
 
@@ -1123,26 +1315,56 @@ export async function unbindGitHubCredential(
         { expectEmailAddress: true }
       ))
     ) {
+      const unboundEventType =
+        input.provider === "google"
+          ? "identity.oauth_google.unbound.v1"
+          : "identity.oauth_github.unbound.v1";
+      const vars =
+        input.provider === "google"
+          ? {
+              username: account.username,
+              googleAccountLabel: oauthRows[0]!.providerEmail ?? oauthRows[0]!.providerLogin,
+              unboundAtFormatted: now.toISOString(),
+              securityUrl: `${appUrl}/settings`,
+            }
+          : {
+              username: account.username,
+              githubLogin: oauthRows[0]!.providerLogin,
+              unboundAtFormatted: now.toISOString(),
+              securityUrl: `${appUrl}/settings`,
+            };
+
       await enqueueOutboxEvent(tx, {
-        eventType: "identity.oauth_github.unbound.v1",
-        idempotencyKey: `oauth-unbound:${account.publicId}:${now.getTime()}`,
+        eventType: unboundEventType,
+        idempotencyKey: `oauth-unbound:${input.provider}:${account.publicId}:${now.getTime()}`,
         payload: {
-          eventType: "identity.oauth_github.unbound.v1",
+          eventType: unboundEventType,
           to: account.emailLower,
           recipientAccountId: account.id,
           locale: account.locale,
           timeZone: account.timeZone,
-          variables: {
-            username: account.username,
-            githubLogin: oauthRows[0]!.providerLogin,
-            unboundAtFormatted: now.toISOString(),
-            securityUrl: `${appUrl}/settings`,
-          },
+          variables: vars,
         },
         clock: deps.clock,
       });
     }
   });
 
+  return { provider: input.provider, disconnected: true };
+}
+
+export async function unbindGitHubCredential(
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock" | "appUrl">,
+  input: { accountId: number; sessionPublicId: string }
+): Promise<{ githubConnected: false }> {
+  await unbindOAuthCredential(deps, { ...input, provider: "github" });
   return { githubConnected: false };
+}
+
+export async function unbindGoogleCredential(
+  deps: Pick<IdentityDeps, "db" | "redis" | "clock" | "appUrl">,
+  input: { accountId: number; sessionPublicId: string }
+): Promise<{ googleConnected: false }> {
+  await unbindOAuthCredential(deps, { ...input, provider: "google" });
+  return { googleConnected: false };
 }

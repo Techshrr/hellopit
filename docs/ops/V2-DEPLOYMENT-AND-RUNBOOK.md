@@ -65,13 +65,17 @@
     1. 轮换时先注入新版本密钥（如 `MERCHANT_IDENTITY_HMAC_KEY_V2`），保留 `MERCHANT_IDENTITY_HMAC_KEY_V1` 只读查重；
     2. 验证滚动重启就绪后，将 `MERCHANT_IDENTITY_HMAC_KEY_VERSION` 切换至 `2`；
     3. 按数据留存合规窗口保留旧版本密钥以支持历史自然人主体查重，直至完成全量合规核销。
-- **商家认证私有敏件独立加密与桶隔离**
+- **商家认证私有敏件与 HelloPit 独立 R2 桶三权隔离**
   - `MERCHANT_EVIDENCE_ENCRYPTION_KEY`（AES-256-GCM 密钥，严禁使用默认值 `hellopit-dev-evidence-aes256-key-do-not-use-in-prod`）
-  - `MERCHANT_EVIDENCE_S3_BUCKET`：与公开图片附件 `S3_BUCKET`（`MEDIA_PUBLIC_BASE_URL` 须使用独立隔离 Origin，禁止同域托管）物理隔离的私有桶。
+  - **HelloPit 生产独立桶规范**（严禁在生产复用 Staging 临时借用的历史桶及凭证）：
+    - 公开媒体附件：`S3_BUCKET=hellopit-media`（配独立 CDN Origin `MEDIA_PUBLIC_BASE_URL` 与只写/只读对应目录最小权限访问密钥）；
+    - 商家私有加密敏件：`MERCHANT_EVIDENCE_S3_BUCKET=hellopit-private-evidence`（独立私有桶，严禁公开访问）；
+    - 数据库异地灾备：使用独立账号的 HelloPit 专属灾备桶（如 `hellopit-backups`）及独立凭据。
 - **外部适配器配置（生产禁止留置 `fake`）**
   - 人机校验：`TURNSTILE_MODE=cloudflare`、`TURNSTILE_SITE_KEY`、`TURNSTILE_SECRET_KEY`
-  - GitHub OAuth：`GITHUB_OAUTH_MODE=github`、`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`
-  - 邮件投递：`MAIL_TRANSPORT=smtp`（配 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASS`、`SMTP_SECURE`、`MAIL_EHLO_DOMAIN`）或 `MAIL_TRANSPORT=http`（配 `MAIL_HTTP_ENDPOINT`、`MAIL_HTTP_API_KEY`），并明确配置 `MAIL_FROM`
+  - GitHub OAuth：`GITHUB_OAUTH_MODE=github`、`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`（回调 `${APP_URL}/api/v1/auth/github/callback`）
+  - Google OAuth 2.0 / OIDC：`GOOGLE_OAUTH_MODE=google`、`GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`（回调 `${APP_URL}/api/v1/auth/google/callback`）
+  - 邮件投递：`MAIL_TRANSPORT=smtp`（配 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASS`、`SMTP_SECURE`、`MAIL_EHLO_DOMAIN`）或 `MAIL_TRANSPORT=http`（配 `MAIL_HTTP_ENDPOINT`、`MAIL_HTTP_API_KEY`），并明确配置双引号包裹的 `MAIL_FROM`
   - 媒体存储：`MEDIA_STORAGE_MODE=s3`、`S3_ENDPOINT`、`S3_REGION`、`S3_BUCKET`、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY`、`MEDIA_PUBLIC_BASE_URL`
 - **中文站内检索分词**
   - `SEARCH_PG_TS_CONFIG`（默认 `simple`，安装扩展后可平滑设为 `zhparser` 或 `pg_jieba`）。

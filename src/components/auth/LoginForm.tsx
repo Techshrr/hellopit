@@ -9,6 +9,7 @@ import {
   buttonVariants,
   FormField,
   GitHubBrandIcon,
+  GoogleBrandIcon,
   Input,
   PasswordInput,
   Separator,
@@ -123,13 +124,22 @@ export function LoginForm({ systemInitialized = true }: LoginFormProps) {
         <Separator className="flex-1" />
       </div>
 
-      <a
-        href="/api/v1/auth/github/start?intent=login"
-        className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "w-full text-xs")}
-      >
-        <GitHubBrandIcon size={16} />
-        <span>{zhCN.auth.githubLoginButton}</span>
-      </a>
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <a
+          href="/api/v1/auth/github/start?intent=login"
+          className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "w-full text-xs")}
+        >
+          <GitHubBrandIcon size={16} />
+          <span>{zhCN.auth.githubLoginButton}</span>
+        </a>
+        <a
+          href="/api/v1/auth/google/start?intent=login"
+          className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "w-full text-xs")}
+        >
+          <GoogleBrandIcon size={16} />
+          <span>{zhCN.auth.googleLoginButton}</span>
+        </a>
+      </div>
 
       <div className="flex items-center justify-between pt-1 text-xs text-[var(--hp-text-muted)]">
         <span>

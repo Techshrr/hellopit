@@ -69,6 +69,7 @@ export const zhCN = {
     settingsTitle: "个人中心",
     settingsDesc: "管理个人资料、信任等级、安全凭据、积分明细与活跃登录会话。",
     githubLoginButton: "使用 GitHub 登录",
+    googleLoginButton: "使用 Google 登录",
   },
 } as const;
 

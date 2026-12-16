@@ -1,5 +1,6 @@
 import {
   createGitHubOAuthAdapter,
+  createGoogleOAuthAdapter,
   createMailAdapter,
   createTurnstileAdapter,
 } from "@/shared/adapters";
@@ -17,6 +18,7 @@ export function getIdentityDeps(): IdentityOAuthDeps {
     mailAdapter: createMailAdapter(env),
     turnstileAdapter: createTurnstileAdapter(env),
     githubOAuthAdapter: createGitHubOAuthAdapter(env),
+    googleOAuthAdapter: createGoogleOAuthAdapter(env),
     clock: systemClock,
     appUrl: env.APP_URL,
     sessionTtlDays: env.SESSION_TTL_DAYS,

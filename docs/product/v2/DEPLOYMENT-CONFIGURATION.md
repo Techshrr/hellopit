@@ -61,7 +61,9 @@
 
 在允许生产流量接入前，运维与发布负责人须逐项勾选确认：
 - [ ] 管理员已在 `/setup` 完成首位 `Super Admin` 创建并登录 `/admin` 完成首个允许邮箱域名添加（`allowlistConfigured: true`）；
-- [ ] `zh-CN` 全量 UI 词条及 62 个独立邮件模板 CI 校验 100% 通过；
+- [ ] `zh-CN` 全量 UI 词条及 64 个独立邮件模板 CI 校验 100% 通过；
+- [ ] HelloPit 独立 R2 生产三桶（`hellopit-media`、`hellopit-private-evidence`、独立账号 `hellopit-backups`）及各自最小权限访问凭证已就绪；
+- [ ] `TURNSTILE_MODE=cloudflare`、`GITHUB_OAUTH_MODE=github`、`GOOGLE_OAUTH_MODE=google` 已切换为真实生产密钥与回调 URL；
 - [ ] 8 份正式法律文档已由执业法务审定并按 `v1` 不可变发布进 `legal_document_versions`；
 - [ ] `jurisdiction_policies` 已录入首批开放国家/地区、年龄门槛与各地区 `privacy_request_sla_days`；
 - [ ] 业务参数组（第 2 节第 4–12 项）均已在 `system_configs` 与 `retention_rules` 填入经产品/法务书面确认的非空合规值；

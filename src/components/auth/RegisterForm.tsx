@@ -14,6 +14,7 @@ import {
   toast,
 } from "@/components/ui";
 import { zhCN } from "@/shared/copy/zh-CN";
+import { TurnstileWidget } from "./TurnstileWidget";
 
 export interface RegisterFormProps {
   turnstileMode: "fake" | "cloudflare";
@@ -37,6 +38,7 @@ export function RegisterForm({
   const [turnstileToken, setTurnstileToken] = useState(
     turnstileMode === "fake" ? "local-dev-pass" : ""
   );
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [acceptLegal, setAcceptLegal] = useState(false);
   const [legalError, setLegalError] = useState<string | null>(null);
 
@@ -106,6 +108,11 @@ export function RegisterForm({
       return;
     }
 
+    if (turnstileMode === "cloudflare" && !turnstileToken.trim()) {
+      setError("请先完成人机安全验证后再提交注册");
+      return;
+    }
+
     if (!emailVerificationCode.trim()) {
       setError("请输入邮箱收到的 6 位验证码");
       return;
@@ -137,6 +144,10 @@ export function RegisterForm({
 
       if (!response.ok) {
         setError(payload.error?.message ?? "注册失败，请检查填写信息");
+        if (turnstileMode === "cloudflare") {
+          setTurnstileToken("");
+          setTurnstileResetKey((prev) => prev + 1);
+        }
         return;
       }
 
@@ -288,20 +299,20 @@ export function RegisterForm({
       ) : null}
 
       {turnstileMode === "cloudflare" ? (
-        <FormField label="人机安全校验" htmlFor="reg-turnstile" required>
+        <FormField label="人机安全校验" htmlFor="reg-turnstile-widget" required>
           {turnstileSiteKey ? (
-            <div className="cf-turnstile mb-1.5" data-sitekey={turnstileSiteKey} />
-          ) : null}
-          <Input
-            id="reg-turnstile"
-            name="turnstileToken"
-            type="text"
-            size="md"
-            required
-            placeholder="请完成人机验证"
-            value={turnstileToken}
-            onChange={(e) => setTurnstileToken(e.target.value)}
-          />
+            <TurnstileWidget
+              siteKey={turnstileSiteKey}
+              resetKey={turnstileResetKey}
+              onVerify={(token) => setTurnstileToken(token)}
+              onExpire={() => setTurnstileToken("")}
+              onError={() => setError("人机安全校验组件异常，请重新勾选验证")}
+            />
+          ) : (
+            <Alert variant="warning" className="text-xs">
+              尚未配置 Cloudflare Turnstile 站点密钥，暂无法完成人机校验。
+            </Alert>
+          )}
         </FormField>
       ) : null}
 

@@ -9,6 +9,7 @@ import {
   Card,
   ConfirmDialog,
   GitHubBrandIcon,
+  GoogleBrandIcon,
   PasswordInput,
   toast,
 } from "@/components/ui";
@@ -26,7 +27,7 @@ export function SettingsCredentialsPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirmUnbind, setConfirmUnbind] = useState<"password" | "github" | null>(null);
+  const [confirmUnbind, setConfirmUnbind] = useState<"password" | "github" | "google" | null>(null);
 
   async function refreshSummary() {
     const res = await fetch("/api/v1/auth/credentials");
@@ -87,22 +88,37 @@ export function SettingsCredentialsPanel({
     }
   }
 
-  async function executeUnbind(target: "password" | "github") {
+  async function executeUnbind(target: "password" | "github" | "google") {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       const endpoint =
-        target === "password" ? "/api/v1/auth/credentials/password" : "/api/v1/auth/credentials/github";
+        target === "password"
+          ? "/api/v1/auth/credentials/password"
+          : target === "google"
+            ? "/api/v1/auth/credentials/google"
+            : "/api/v1/auth/credentials/github";
       const res = await fetch(endpoint, { method: "DELETE" });
       const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
       if (!res.ok) {
-        const msg = data.error?.message ?? (target === "password" ? "解绑密码失败" : "解绑 GitHub 失败");
+        const msg =
+          data.error?.message ??
+          (target === "password"
+            ? "解绑密码失败"
+            : target === "google"
+              ? "解绑 Google 失败"
+              : "解绑 GitHub 失败");
         setError(msg);
         toast.error(msg);
         return;
       }
-      const msg = target === "password" ? "已移除密码登录凭据" : "已解绑 GitHub 登录凭据";
+      const msg =
+        target === "password"
+          ? "已移除密码登录凭据"
+          : target === "google"
+            ? "已解绑 Google 登录凭据"
+            : "已解绑 GitHub 登录凭据";
       setNotice(msg);
       toast.success(msg);
       setConfirmUnbind(null);
@@ -116,7 +132,7 @@ export function SettingsCredentialsPanel({
     <div className="space-y-4 border-t border-[var(--hp-divider)] pt-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xs font-semibold tracking-wide text-[var(--hp-text-secondary)]">
-          双轨登录凭据与安全绑定
+          多方式登录凭据与安全绑定
         </h2>
         <Badge variant={summary.reauthenticated ? "success" : "neutral"}>
           {summary.reauthenticated ? "近期已重验证" : "操作前需重验证"}
@@ -164,11 +180,20 @@ export function SettingsCredentialsPanel({
                 <span>GitHub 重验证</span>
               </a>
             ) : null}
+            {summary.google?.connected ? (
+              <a
+                href="/api/v1/auth/google/start?intent=reauth"
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+              >
+                <GoogleBrandIcon size={14} />
+                <span>Google 重验证</span>
+              </a>
+            ) : null}
           </div>
         </Card>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Card className="p-3.5 text-xs space-y-2.5">
           <div className="flex items-center justify-between font-medium text-[var(--hp-text-primary)]">
             <span className="inline-flex items-center gap-1.5">
@@ -196,6 +221,40 @@ export function SettingsCredentialsPanel({
                 className={cn(buttonVariants({ variant: "outline", size: "xs" }))}
               >
                 绑定 GitHub 账号
+              </a>
+            )}
+          </div>
+        </Card>
+
+        <Card className="p-3.5 text-xs space-y-2.5">
+          <div className="flex items-center justify-between font-medium text-[var(--hp-text-primary)]">
+            <span className="inline-flex items-center gap-1.5">
+              <GoogleBrandIcon size={14} />
+              <span>Google 登录</span>
+            </span>
+            <span className="truncate max-w-[140px] text-[var(--hp-text-muted)]">
+              {summary.google?.connected
+                ? summary.google.email ?? summary.google.login ?? "已绑定"
+                : "未绑定"}
+            </span>
+          </div>
+          <div>
+            {summary.google?.connected ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="xs"
+                disabled={busy}
+                onClick={() => setConfirmUnbind("google")}
+              >
+                解绑 Google
+              </Button>
+            ) : (
+              <a
+                href="/api/v1/auth/google/start?intent=bind"
+                className={cn(buttonVariants({ variant: "outline", size: "xs" }))}
+              >
+                绑定 Google 账号
               </a>
             )}
           </div>
@@ -239,7 +298,13 @@ export function SettingsCredentialsPanel({
       <ConfirmDialog
         open={confirmUnbind !== null}
         onOpenChange={(next) => !next && setConfirmUnbind(null)}
-        title={confirmUnbind === "github" ? "确认解绑 GitHub 账号" : "确认移除密码登录凭据"}
+        title={
+          confirmUnbind === "github"
+            ? "确认解绑 GitHub 账号"
+            : confirmUnbind === "google"
+              ? "确认解绑 Google 账号"
+              : "确认移除密码登录凭据"
+        }
         description="解绑前请确保您至少保留另外一种有效登录方式，否则可能无法继续登录该账号。"
         confirmText="确认解绑"
         destructive
