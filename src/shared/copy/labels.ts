@@ -89,6 +89,8 @@ export function formatMerchantOperatingStatus(status: string): string {
       return "已认证";
     case "unverified":
     case "Unverified":
+    case "pending_verification":
+    case "PendingVerification":
       return "待认证";
     case "expired":
     case "Expired":

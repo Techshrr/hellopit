@@ -63,7 +63,7 @@ export const ADMIN_SECTIONS: readonly AdminSectionMeta[] = [
     href: "/admin?section=compliance",
     label: "法律与合规",
     shortLabel: "合规",
-    description: "法律政策不可变版本发布、地区准入策略与隐私请求处置队列",
+    description: "法律政策版本发布、地区准入策略与隐私请求处置队列",
     group: "合规、配置与维护",
   },
   {
@@ -71,7 +71,7 @@ export const ADMIN_SECTIONS: readonly AdminSectionMeta[] = [
     href: "/admin?section=settings",
     label: "系统设置",
     shortLabel: "设置",
-    description: "网站基本信息与 SEO、5 槽位品牌视觉资产、运行参数与邮箱白名单",
+    description: "网站基本信息与 SEO、五类网站品牌资产、运行参数与邮箱白名单",
     group: "合规、配置与维护",
   },
   {
@@ -79,7 +79,7 @@ export const ADMIN_SECTIONS: readonly AdminSectionMeta[] = [
     href: "/admin?section=audit",
     label: "安全与审计",
     shortLabel: "审计",
-    description: "高敏操作重验证门禁与全站不可篡改治理审计日志检索",
+    description: "高敏操作重验证保护与全站治理审计日志检索",
     group: "合规、配置与维护",
   },
   {

@@ -17,7 +17,7 @@ import { AdminConsoleClient } from "@/components/admin/AdminConsoleClient";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { ADMIN_SECTIONS, parseAdminSection, type AdminSectionMeta } from "@/components/admin/admin-sections";
 import { StatisticsPanel } from "@/components/business";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { ProfileShell } from "@/components/layout/ProfileShell";
 import { Alert, buttonVariants, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
 import { cn } from "@/design-system";
 import { safeGetPublicSiteConfig } from "@/shared/branding";
@@ -43,7 +43,6 @@ import {
   listModerationLogs,
   listReports,
 } from "@/modules/moderation";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -72,13 +71,12 @@ export default async function AdminPage({
   const db = getDb();
 
   if (access.auth.user.role !== "admin") {
-    const [tabs, nodes] = await Promise.all([listActiveTabs(db), listActiveNodes(db)]);
     return (
-      <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
+      <ProfileShell viewer={access.auth.user}>
         <Alert variant="error" className="text-xs">
           403 无权访问超级管理员后台（仅授权管理员角色可进入）。
         </Alert>
-      </SiteShell>
+      </ProfileShell>
     );
   }
 

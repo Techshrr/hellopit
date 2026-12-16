@@ -4,15 +4,13 @@ import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminUpdatesClient } from "@/components/admin/AdminUpdatesClient";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { ProfileShell } from "@/components/layout/ProfileShell";
 import { Alert, buttonVariants, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
 import { cn } from "@/design-system";
 import { getIdentityDeps, isSessionReauthenticated } from "@/modules/identity";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { getUpdateOverview, getUpdaterDeps } from "@/modules/updater";
 import { safeGetPublicSiteConfig } from "@/shared/branding";
 import { zhCN } from "@/shared/copy/zh-CN";
-import { getDb } from "@/shared/db";
 
 export const dynamic = "force-dynamic";
 
@@ -30,14 +28,12 @@ export default async function AdminUpdatesPage() {
   }
 
   if (access.auth.user.role !== "admin") {
-    const db = getDb();
-    const [tabs, nodes] = await Promise.all([listActiveTabs(db), listActiveNodes(db)]);
     return (
-      <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
+      <ProfileShell viewer={access.auth.user}>
         <Alert variant="error" className="text-xs">
           403 无权访问系统更新中心（仅授权管理员可操作）。
         </Alert>
-      </SiteShell>
+      </ProfileShell>
     );
   }
 

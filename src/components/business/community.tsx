@@ -6,6 +6,7 @@ import { cn } from "@/design-system";
 import type { PublicReplyItem, TopicDetail, TopicListItem } from "@/modules/discussion";
 import type { PublicAuthorSummary } from "@/modules/identity";
 import { formatAccountRole, formatDateTimeCn, formatTradeKind, formatTradeTopicStatus, formatTrustLevelBadge } from "@/shared/copy/labels";
+import { formatRelativeTimeCn } from "@/shared/copy/time";
 
 export function TrustLevelBadge({
   trustLevel,
@@ -155,7 +156,7 @@ export function TopicItem({
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <Avatar name={authorName} size="md" className="mt-0.5 hidden sm:inline-flex" />
 
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 flex-1 space-y-1.5">
           <h2 className="flex flex-wrap items-center gap-1.5 text-[15px] font-medium leading-snug text-[var(--hp-text-primary)]">
             {item.isPinned && (!showNodeBadge || item.pinScope === "global") ? (
               <Badge variant="info">置顶</Badge>
@@ -165,7 +166,7 @@ export function TopicItem({
             ) : null}
             <Link
               href={`/t/${item.publicId}`}
-              className="truncate text-[var(--hp-text-primary)] group-hover:text-[var(--hp-accent)] hover:text-[var(--hp-accent)] no-underline"
+              className="truncate text-[var(--hp-text-primary)] group-hover:text-[var(--hp-accent-fg)] hover:text-[var(--hp-accent-fg)] no-underline"
             >
               {item.title}
             </Link>
@@ -177,24 +178,13 @@ export function TopicItem({
             {item.isLocked ? <Badge variant="subtle">已锁定</Badge> : null}
           </h2>
 
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--hp-text-muted)]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--hp-text-muted)]">
             {showNodeBadge ? (
               <Link
                 href={`/n/${item.node.slug}`}
                 className="rounded-[var(--hp-radius-sm)] bg-[var(--hp-surface-sunken)] px-2 py-0.5 text-xs font-medium text-[var(--hp-text-secondary)] hover:text-[var(--hp-text-primary)] no-underline"
               >
                 {item.node.name}
-              </Link>
-            ) : null}
-
-            {item.merchant ? (
-              <Link
-                href={`/merchants/${encodeURIComponent(item.merchant.slug)}`}
-                className="inline-flex items-center gap-1 font-medium text-[var(--hp-success-fg)] hover:underline no-underline"
-                title={item.merchant.merchantType === "business" ? "已认证企业商家" : "已认证个人商家"}
-              >
-                <Store className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{item.merchant.displayName}</span>
               </Link>
             ) : null}
 
@@ -209,17 +199,44 @@ export function TopicItem({
               <span>{item.author.displayName}</span>
             )}
 
-            <TrustLevelBadge trustLevel={item.author.trustLevel} />
-            <span className="tabular-nums">{formatDateTimeCn(item.lastActiveAt)}</span>
-            {item.upvoteCount > 0 ? <span className="tabular-nums">赞 {item.upvoteCount}</span> : null}
+            {item.merchant ? (
+              <Link
+                href={`/merchants/${encodeURIComponent(item.merchant.slug)}`}
+                className="inline-flex items-center gap-1 font-medium text-[var(--hp-success-fg)] hover:underline no-underline"
+                title={item.merchant.merchantType === "business" ? "已认证企业商家" : "已认证个人商家"}
+              >
+                <Store className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{item.merchant.displayName}</span>
+              </Link>
+            ) : null}
+
+            <span aria-hidden="true">·</span>
+            <time
+              dateTime={item.lastActiveAt}
+              title={formatDateTimeCn(item.lastActiveAt)}
+              className="tabular-nums"
+            >
+              {formatRelativeTimeCn(item.lastActiveAt)}
+            </time>
+
+            {item.upvoteCount > 0 ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">赞 {item.upvoteCount}</span>
+              </>
+            ) : null}
+
             {item.trade ? (
-              <span className="font-medium text-[var(--hp-warning-fg)] tabular-nums">
-                {item.trade.isNegotiable
-                  ? "价格面议"
-                  : item.trade.priceAmount && item.trade.currency
-                    ? `${item.trade.currency} ${item.trade.priceAmount}`
-                    : "交易详情见内"}
-              </span>
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-medium text-[var(--hp-warning-fg)] tabular-nums">
+                  {item.trade.isNegotiable
+                    ? "价格面议"
+                    : item.trade.priceAmount && item.trade.currency
+                      ? `${item.trade.currency} ${item.trade.priceAmount}`
+                      : "交易详情见内"}
+                </span>
+              </>
             ) : null}
           </div>
         </div>

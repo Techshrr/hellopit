@@ -213,7 +213,7 @@ describe("T13 真实 Next.js HTTP 收藏、关注与个人 Ignore 信息流隔�
     expect(readerDetailHtml).toContain("取消忽略");
 
     const settingsHtml = await (
-      await fetch(`${server.baseUrl}/settings`, {
+      await fetch(`${server.baseUrl}/center?tab=bookmarks`, {
         headers: { Cookie: reader.cookie },
       })
     ).text();

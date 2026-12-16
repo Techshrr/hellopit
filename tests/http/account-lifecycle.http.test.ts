@@ -101,7 +101,7 @@ describe("T06 真实 Next.js HTTP 个人主页重定向、换绑邮箱与注销�
     expect(newProfileRes.status).toBe(200);
     const newProfileHtml = await newProfileRes.text();
     expect(newProfileHtml).toContain("http_t06_new");
-    expect(newProfileHtml).toContain(regJson.user.publicId);
+    expect(newProfileHtml).not.toContain(regJson.user.publicId);
 
     // 不存在的用户名返回 404
     const missingProfile = await fetch(`${server.baseUrl}/u/http_t06_nonexistent`);

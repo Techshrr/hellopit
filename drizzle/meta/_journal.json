@@ -253,6 +253,13 @@
       "when": 1797275000000,
       "tag": "0035_pinned_topics_metadata",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797300000000,
+      "tag": "0036_account_public_bio",
+      "breakpoints": true
     }
   ]
 }

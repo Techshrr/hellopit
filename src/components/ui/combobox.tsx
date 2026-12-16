@@ -23,6 +23,7 @@ export interface ComboboxProps {
   error?: boolean;
   className?: string;
   id?: string;
+  dataTestId?: string;
 }
 
 /**
@@ -39,6 +40,7 @@ export function Combobox({
   error = false,
   className,
   id,
+  dataTestId,
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
@@ -73,6 +75,7 @@ export function Combobox({
           id={id}
           type="button"
           role="combobox"
+          data-testid={dataTestId}
           aria-expanded={open}
           aria-controls={listboxId}
           aria-invalid={error || undefined}
@@ -104,7 +107,7 @@ export function Combobox({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={searchPlaceholder}
-              className="w-full bg-transparent text-xs text-[var(--hp-text-primary)] placeholder:text-[var(--hp-text-subtle)] focus:outline-none"
+              className="w-full bg-transparent text-xs text-[var(--hp-text-primary)] placeholder:text-[var(--hp-text-muted)] focus-visible:outline-none"
             />
           </div>
           <div id={listboxId} role="listbox" className="max-h-56 overflow-y-auto py-0.5">
@@ -136,7 +139,7 @@ export function Combobox({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{opt.label}</span>
                       {opt.description ? (
-                        <span className="block truncate text-[11px] font-normal text-[var(--hp-text-muted)]">
+                        <span className="block truncate text-xs font-normal text-[var(--hp-text-muted)]">
                           {opt.description}
                         </span>
                       ) : null}

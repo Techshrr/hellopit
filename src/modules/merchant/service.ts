@@ -1863,3 +1863,49 @@ export async function listTradeAuthorizedMerchantIdsForAccount(
     );
   return rows.map((r) => r.merchantId);
 }
+
+/**
+ * 公开个人主页展示用：仅返回账号活跃参与且已通过公开认证的商家摘要，严禁泄露草稿/私有商家与内部字段。
+ */
+export async function listPublicVerifiedMerchantsByAccountId(
+  db: Database,
+  accountId: number
+): Promise<Array<PublicMerchantBadgeSummary & { bio: string; verifiedAt: string | null }>> {
+  if (!Number.isInteger(accountId) || accountId <= 0) {
+    return [];
+  }
+
+  const rows = await db
+    .select({
+      id: merchants.id,
+      publicId: merchants.publicId,
+      slug: merchants.slug,
+      displayName: merchants.displayName,
+      merchantType: merchants.merchantType,
+      operatingStatus: merchants.operatingStatus,
+      badgeScope: merchants.badgeScope,
+      bio: merchants.bio,
+      verifiedAt: merchants.verifiedAt,
+    })
+    .from(merchantMemberships)
+    .innerJoin(merchants, eq(merchantMemberships.merchantId, merchants.id))
+    .where(
+      and(
+        eq(merchantMemberships.accountId, accountId),
+        eq(merchantMemberships.status, "active"),
+        eq(merchants.operatingStatus, "verified")
+      )
+    )
+    .orderBy(desc(merchants.verifiedAt), desc(merchants.id));
+
+  return rows.map((row) => ({
+    publicId: row.publicId,
+    slug: row.slug,
+    displayName: row.displayName,
+    merchantType: row.merchantType as MerchantType,
+    operatingStatus: row.operatingStatus as MerchantOperatingStatus,
+    badgeScope: row.badgeScope,
+    bio: row.bio,
+    verifiedAt: row.verifiedAt ? row.verifiedAt.toISOString() : null,
+  }));
+}

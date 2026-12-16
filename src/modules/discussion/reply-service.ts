@@ -1,4 +1,4 @@
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, ne } from "drizzle-orm";
 import {
   assertAccountNotMuted,
   getPublicAuthorsByIds,
@@ -410,4 +410,79 @@ export async function getReplyByFloor(
       : Promise.resolve(new Map<number, PublicAppendItem[]>()),
   ]);
   return toPublicReplyItem(row, authorMap, appendsMap);
+}
+
+export interface AuthorPublicReplySummary {
+  publicId: string;
+  floor: number;
+  excerpt: string;
+  createdAt: string;
+  topic: {
+    publicId: string;
+    title: string;
+    nodeName: string;
+    nodeSlug: string;
+  };
+}
+
+/**
+ * 查询某用户最近公开发表的未隐藏、未撤回回复（仅包含活跃帖子，严格禁止泄露隐藏或私密内容）。
+ */
+export async function listPublicRepliesByAuthor(
+  db: Database,
+  accountId: number,
+  limit = 20
+): Promise<AuthorPublicReplySummary[]> {
+  if (!Number.isInteger(accountId) || accountId <= 0) {
+    return [];
+  }
+  const safeLimit = Math.min(50, Math.max(1, limit));
+
+  const rows = await db
+    .select({
+      replyPublicId: replies.publicId,
+      floor: replies.floor,
+      bodyMarkdown: replies.bodyMarkdown,
+      createdAt: replies.createdAt,
+      topicPublicId: topics.publicId,
+      topicTitle: topics.title,
+      nodeId: topics.nodeId,
+    })
+    .from(replies)
+    .innerJoin(topics, eq(replies.topicId, topics.id))
+    .where(
+      and(
+        eq(replies.authorAccountId, accountId),
+        eq(replies.status, "active"),
+        eq(topics.status, "active")
+      )
+    )
+    .orderBy(desc(replies.createdAt), desc(replies.id))
+    .limit(safeLimit);
+
+  if (rows.length === 0) {
+    return [];
+  }
+
+  const nodeIds = Array.from(new Set(rows.map((r) => r.nodeId)));
+  const nodeList = await listNodesByIds(db, nodeIds);
+  const nodeMap = new Map(nodeList.map((n) => [n.id, n]));
+
+  return rows.map((r) => {
+    const plain = r.bodyMarkdown.replace(/[#>*`[\]()!]/g, " ").replace(/\s+/g, " ").trim();
+    const excerpt = plain.length > 140 ? `${plain.slice(0, 140)}…` : plain;
+    const node = nodeMap.get(r.nodeId);
+    return {
+      publicId: r.replyPublicId,
+      floor: r.floor,
+      excerpt,
+      createdAt: r.createdAt.toISOString(),
+      topic: {
+        publicId: r.topicPublicId,
+        title: r.topicTitle,
+        nodeName: node?.name ?? "社区",
+        nodeSlug: node?.slug ?? "",
+      },
+    };
+  });
 }

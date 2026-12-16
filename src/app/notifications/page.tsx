@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { TradeWorkspaceShell } from "@/components/layout/TradeWorkspaceShell";
 import { NotificationCenterClient } from "@/components/notification/NotificationCenterClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
 import { listNotifications } from "@/modules/notification";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -25,14 +24,10 @@ export default async function NotificationsPage() {
   }
 
   const db = getDb();
-  const [tabs, nodes, notificationData] = await Promise.all([
-    listActiveTabs(db),
-    listActiveNodes(db),
-    listNotifications(db, access.auth.accountId, { limit: 50 }),
-  ]);
+  const notificationData = await listNotifications(db, access.auth.accountId, { limit: 50 });
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
+    <TradeWorkspaceShell viewer={access.auth.user} activeKey="notifications">
       <Card>
         <CardHeader>
           <CardTitle as="h1" className="text-base">消息中心</CardTitle>
@@ -47,6 +42,6 @@ export default async function NotificationsPage() {
           />
         </CardContent>
       </Card>
-    </SiteShell>
+    </TradeWorkspaceShell>
   );
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { MerchantMemberRoleBadge, MerchantStatusBadge } from "@/components/business";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { MerchantWorkspaceShell } from "@/components/layout/MerchantWorkspaceShell";
 import { MerchantManageClient } from "@/components/merchant/MerchantManageClient";
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import {
@@ -14,7 +14,6 @@ import {
   type MerchantOperatingStatus,
   type MerchantType,
 } from "@/modules/merchant";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { formatMerchantType } from "@/shared/copy/labels";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
@@ -39,7 +38,6 @@ export default async function MerchantManagePage({
   const { slug } = await params;
   const { inviteToken, transferToken } = await searchParams;
   const db = getDb();
-  const [tabs, nodes] = await Promise.all([listActiveTabs(db), listActiveNodes(db)]);
 
   let merchantRow;
   try {
@@ -55,7 +53,12 @@ export default async function MerchantManagePage({
     : [];
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
+    <MerchantWorkspaceShell
+      viewer={access.auth.user}
+      activeKey="manage"
+      merchantSlug={merchantRow.slug}
+      merchantName={merchantRow.displayName}
+    >
       <Card>
         <CardHeader className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -101,6 +104,6 @@ export default async function MerchantManagePage({
           />
         </CardContent>
       </Card>
-    </SiteShell>
+    </MerchantWorkspaceShell>
   );
 }

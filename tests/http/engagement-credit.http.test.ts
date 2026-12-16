@@ -257,10 +257,15 @@ describe("T12 真实 Next.js HTTP Upvote、每日签到与积分账本测试", (
       })
     ).text();
     expect(detailHtml).toContain("点赞 1");
-    expect(detailHtml).toContain("每日签到");
+    const homeHtml = await (
+      await fetch(`${server.baseUrl}/`, {
+        headers: { Cookie: voter.cookie },
+      })
+    ).text();
+    expect(homeHtml).toContain("每日签到");
 
     const settingsHtml = await (
-      await fetch(`${server.baseUrl}/settings`, {
+      await fetch(`${server.baseUrl}/center?tab=credits`, {
         headers: { Cookie: author.cookie },
       })
     ).text();

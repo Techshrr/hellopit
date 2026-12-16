@@ -60,6 +60,7 @@ export {
   listMerchantTradeNotificationAccountIds,
   listMyMerchants,
   listPublicMerchantsByIds,
+  listPublicVerifiedMerchantsByAccountId,
   listTradeAuthorizedMerchantIdsForAccount,
   revokeMerchantMember,
   searchPublicVerifiedMerchants,

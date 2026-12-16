@@ -2,9 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ShieldCheck } from "lucide-react";
 import { getServerLocale, getServerViewerAccess } from "@/app/_lib/viewer";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { DocsShell } from "@/components/layout/DocsShell";
 import {
-  Alert,
   Badge,
   buttonVariants,
   Card,
@@ -15,7 +14,6 @@ import {
 } from "@/components/ui";
 import { cn } from "@/design-system";
 import { listPublicLegalDocuments } from "@/modules/legal";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { formatDateTimeCn, formatLegalScope } from "@/shared/copy/labels";
 import { getDb } from "@/shared/db";
@@ -23,7 +21,7 @@ import { getDb } from "@/shared/db";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: `法律政策与规则中心 — ${zhCN.site.name}`,
+  title: `法律与规则中心 — ${zhCN.site.name}`,
   description: "查看 HelloPit 服务条款、隐私政策、商家规则、交易免责声明及社区治理与 Cookie 政策。",
 };
 
@@ -33,8 +31,8 @@ const POLICY_GROUPS: Array<{
   slugs: string[];
 }> = [
   {
-    title: "核心协议与隐私保护",
-    description: "涵盖账户使用基础条款、个人数据处理透明度与社区行为边界。",
+    title: "基础协议与隐私保护",
+    description: "涵盖账户使用条款、个人数据处理透明度与社区行为准则。",
     slugs: ["terms-of-service", "privacy-policy", "acceptable-use-policy"],
   },
   {
@@ -43,20 +41,15 @@ const POLICY_GROUPS: Array<{
     slugs: ["merchant-terms", "trade-disclaimer"],
   },
   {
-    title: "知识产权、社区治理与技术说明",
-    description: "说明版权侵权投诉与反通知机制、违规举报处理规则及 Cookie 使用清单。",
+    title: "知识产权、社区治理与说明",
+    description: "说明版权投诉与反通知流程、违规举报处理机制及 Cookie 使用清单。",
     slugs: ["ip-copyright-policy", "content-reporting-policy", "cookie-policy"],
   },
 ];
 
 export default async function LegalIndexPage() {
   const db = getDb();
-  const [tabs, nodes, access, locale] = await Promise.all([
-    listActiveTabs(db),
-    listActiveNodes(db),
-    getServerViewerAccess(),
-    getServerLocale(),
-  ]);
+  const [access, locale] = await Promise.all([getServerViewerAccess(), getServerLocale()]);
 
   const documents = await listPublicLegalDocuments(db, {
     locale,
@@ -64,44 +57,29 @@ export default async function LegalIndexPage() {
   });
 
   const docBySlug = new Map(documents.map((d) => [d.slug, d] as const));
-  const hasDrafts = documents.some((d) => d.activeVersion?.version.endsWith("-draft"));
 
   return (
-    <SiteShell
-      tabs={tabs}
-      nodes={nodes}
-      viewer={access.state === "verified" ? access.auth.user : null}
-      hideSidebar
-    >
-      <div className="mx-auto max-w-4xl space-y-5">
-        <Card>
-          <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-[var(--hp-accent)]" aria-hidden="true" />
-                <CardTitle as="h1" className="text-xl font-semibold">
-                  HelloPit 法律政策与规则中心
-                </CardTitle>
-              </div>
-              <CardDescription className="text-xs sm:text-sm">
-                全站 8 份独立规则文件均按版本号留档发布，透明披露平台边界、数据处理方式与用户权利路径。
-              </CardDescription>
+    <DocsShell viewer={access.state === "verified" ? access.auth.user : null} section="legal">
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--hp-divider)] pb-5">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-[var(--hp-accent)]" aria-hidden="true" />
+              <h1 className="text-xl font-semibold tracking-tight text-[var(--hp-text-primary)] sm:text-2xl">
+                法律与规则中心
+              </h1>
             </div>
-            <Link
-              href="/legal/privacy-requests"
-              className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
-            >
-              隐私权利请求与数据导出
-            </Link>
-          </CardHeader>
-          {hasDrafts ? (
-            <CardContent className="pt-0">
-              <Alert variant="info" className="text-xs leading-relaxed">
-                当前展示的 <span className="font-mono">0.9.0-draft</span> 为结合 HelloPit 实际业务架构编制的完整中文草案，正式投入商业使用前需填妥待确认运营主体信息并经执业律师审定生效。
-              </Alert>
-            </CardContent>
-          ) : null}
-        </Card>
+            <p className="text-sm text-[var(--hp-text-muted)]">
+              查阅 HelloPit 的服务条款、隐私处理方式、商家准则及社区治理规则。
+            </p>
+          </div>
+          <Link
+            href="/legal/privacy-requests"
+            className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+          >
+            隐私权利与数据导出
+          </Link>
+        </div>
 
         {POLICY_GROUPS.map((group) => (
           <Card key={group.title}>
@@ -109,7 +87,7 @@ export default async function LegalIndexPage() {
               <CardTitle className="text-base">{group.title}</CardTitle>
               <CardDescription>{group.description}</CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2">
+            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {group.slugs.map((slug) => {
                 const doc = docBySlug.get(slug);
                 if (!doc) return null;
@@ -152,6 +130,6 @@ export default async function LegalIndexPage() {
           </Card>
         ))}
       </div>
-    </SiteShell>
+    </DocsShell>
   );
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { TopicListLiveClient } from "@/components/discussion/TopicListLiveClient";
 import { TopicSortBar } from "@/components/discussion/TopicListRows";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { CommunityShell } from "@/components/layout/CommunityShell";
 import { Badge, buttonVariants, Card } from "@/components/ui";
 import { cn } from "@/design-system";
 import { listPinnedTopics, listTopics, type TopicSortMode } from "@/modules/discussion";
@@ -83,8 +83,9 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       : undefined;
 
   const effectiveTabSlug = activeTab?.slug;
-  const [nodes, pinnedTopics, topicFeed] = await Promise.all([
-    listActiveNodes(db, { tabSlug: effectiveTabSlug }),
+  const [allNodes, tabNodes, pinnedTopics, topicFeed] = await Promise.all([
+    listActiveNodes(db),
+    effectiveTabSlug ? listActiveNodes(db, { tabSlug: effectiveTabSlug }) : Promise.resolve([]),
     listPinnedTopics(db, { tabSlug: effectiveTabSlug, excludeTopicIds }),
     listTopics(db, { sort, tabSlug: effectiveTabSlug, excludeTopicIds, excludePinned: true }),
   ]);
@@ -94,11 +95,11 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     : "/";
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} activeTabSlug={effectiveTabSlug} viewer={viewer} hideSidebarNodes>
+    <CommunityShell tabs={tabs} nodes={allNodes} activeTabSlug={effectiveTabSlug} viewer={viewer}>
       <Card>
-        <header className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--hp-divider)] px-4 py-3.5">
-          <div>
-            <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--hp-text-primary)]">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hp-divider)] px-4 py-4">
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold tracking-tight text-[var(--hp-text-primary)] sm:text-xl">
               {activeTab ? activeTab.name : zhCN.taxonomy.topicListPlaceholderTitle}
             </h1>
             <p className="mt-0.5 text-xs leading-relaxed text-[var(--hp-text-muted)]">
@@ -115,32 +116,28 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           </div>
         </header>
 
-        {/* 紧凑版块子栏 */}
-        <div className="border-b border-[var(--hp-divider)] bg-[var(--hp-surface-sunken)]/60 px-4 py-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium text-[var(--hp-text-muted)]">
-              {activeTab ? zhCN.taxonomy.allNodesInTab : "社区版块"}:
-            </span>
-            {nodes.length === 0 ? (
-              <span className="text-xs text-[var(--hp-text-muted)]">
-                {zhCN.taxonomy.emptyTabs}
+        {/* 仅当选中特定一级分类时展示该分类下所属版块，首页全局视图保持极简不与左侧栏重复 */}
+        {activeTab && tabNodes.length > 0 ? (
+          <div className="border-b border-[var(--hp-divider)] bg-[var(--hp-surface-sunken)]/50 px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-medium text-[var(--hp-text-muted)]">
+                下属版块：
               </span>
-            ) : (
-              nodes.map((node) => (
+              {tabNodes.map((node) => (
                 <Link
                   key={node.slug}
                   href={`/n/${encodeURIComponent(node.slug)}`}
-                  className="inline-flex items-center gap-1.5 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2.5 py-1 text-xs text-[var(--hp-text-primary)] transition-colors hover:border-[var(--hp-accent)] hover:text-[var(--hp-accent)] no-underline"
+                  className="inline-flex items-center gap-1.5 rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-2.5 py-1 text-xs text-[var(--hp-text-primary)] transition-colors hover:border-[var(--hp-accent)] hover:text-[var(--hp-accent-fg)] no-underline"
                 >
                   <span>{node.name}</span>
                   {node.isTradeEnabled ? (
                     <Badge variant="trade">{zhCN.taxonomy.tradeEnabledBadge}</Badge>
                   ) : null}
                 </Link>
-              ))
-            )}
+              ))}
+            </div>
           </div>
-        </div>
+        ) : null}
 
         <TopicListLiveClient
           key={`${effectiveTabSlug ?? "all"}:${sort}`}
@@ -150,6 +147,6 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           sort={sort}
         />
       </Card>
-    </SiteShell>
+    </CommunityShell>
   );
 }

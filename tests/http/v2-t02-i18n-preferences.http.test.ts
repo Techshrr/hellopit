@@ -91,7 +91,7 @@ describe("V2-T02 真实 Next.js HTTP 无前缀多语种协商、缓存隔离与�
     const forcedZhHtml = await forcedZhRes.text();
     expect(forcedZhHtml).toContain('lang="zh-CN"');
     expect(forcedZhHtml).toContain("加入 HelloPit");
-    expect(forcedZhHtml).toContain("暂无热门帖子，欢迎发布首个讨论");
+    expect(forcedZhHtml).toContain("暂无热门讨论");
 
     // 4. 不应存在 /en/ 前缀路由
     const prefixRes = await fetch(`${server.baseUrl}/en/`);
@@ -186,9 +186,9 @@ describe("V2-T02 真实 Next.js HTTP 无前缀多语种协商、缓存隔离与�
     expect(ssrWithConflictingCookie.headers.get("cache-control")?.toLowerCase()).toContain("private");
     const html = await ssrWithConflictingCookie.text();
     expect(html).toContain('lang="zh-CN"');
-    expect(html).toContain("已验证会员 · 信任等级 0 级");
+    expect(html).toContain("信任等级 0 级 · 日常签到");
     expect(html).toContain("社区版块");
-    expect(html).toContain("暂无热门帖子，欢迎发布首个讨论");
+    expect(html).toContain("暂无热门讨论");
 
     // GET /api/v1/auth/preferences 带有 private, no-store
     const getPref = await fetch(`${server.baseUrl}/api/v1/auth/preferences`, {

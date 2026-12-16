@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { MerchantStatusBadge, TradeTypeBadge } from "@/components/business";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { ProfileShell } from "@/components/layout/ProfileShell";
 import {
   Alert,
   Badge,
@@ -25,13 +25,7 @@ import {
   getPublicMerchantProfile,
   MerchantError,
 } from "@/modules/merchant";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
-import {
-  formatDateTimeCn,
-  formatMerchantType,
-  formatReviewSentiment,
-  formatTradeTopicStatus,
-} from "@/shared/copy/labels";
+import { formatDateTimeCn, formatMerchantType, formatReviewSentiment, formatTradeTopicStatus } from "@/shared/copy/labels";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -48,11 +42,7 @@ export default async function PublicMerchantProfilePage({
 }) {
   const { slug } = await params;
   const db = getDb();
-  const [tabs, nodes, access] = await Promise.all([
-    listActiveTabs(db),
-    listActiveNodes(db),
-    getServerViewerAccess(),
-  ]);
+  const access = await getServerViewerAccess();
 
   let profile;
   let merchantRow;
@@ -79,11 +69,7 @@ export default async function PublicMerchantProfilePage({
   ]);
 
   return (
-    <SiteShell
-      tabs={tabs}
-      nodes={nodes}
-      viewer={access.state === "verified" ? access.auth.user : null}
-    >
+    <ProfileShell viewer={access.state === "verified" ? access.auth.user : null}>
       <div className="space-y-4">
         <Card className="min-w-0 overflow-hidden">
           <CardHeader className="space-y-3">
@@ -242,6 +228,6 @@ export default async function PublicMerchantProfilePage({
           </CardContent>
         </Card>
       </div>
-    </SiteShell>
+    </ProfileShell>
   );
 }

@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { DocsShell } from "@/components/layout/DocsShell";
 import { buttonVariants, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui";
 import { cn } from "@/design-system";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
-import { getDb } from "@/shared/db";
 
 export const dynamic = "force-dynamic";
 
@@ -16,15 +14,10 @@ export const metadata: Metadata = {
 };
 
 export default async function AboutPage() {
-  const db = getDb();
-  const [tabs, nodes, viewer] = await Promise.all([
-    listActiveTabs(db),
-    listActiveNodes(db),
-    getVerifiedPublicViewer(),
-  ]);
+  const viewer = await getVerifiedPublicViewer();
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} viewer={viewer} hideSidebar>
+    <DocsShell viewer={viewer} section="about">
       <div className="mx-auto max-w-4xl">
         <Card>
           <article className="divide-y divide-[var(--hp-divider)]">
@@ -67,12 +60,12 @@ export default async function AboutPage() {
                 了解商家入驻
               </Link>
               <Link href="/legal" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
-                阅读完整法律政策
+                法律与规则中心
               </Link>
             </CardFooter>
           </article>
         </Card>
       </div>
-    </SiteShell>
+    </DocsShell>
   );
 }

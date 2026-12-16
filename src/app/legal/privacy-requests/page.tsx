@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { DocsShell } from "@/components/layout/DocsShell";
 import { PrivacyRequestsClient } from "@/components/legal/PrivacyRequestsClient";
 import { buttonVariants, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
 import { cn } from "@/design-system";
 import { listMyPrivacyRequests } from "@/modules/legal";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -23,11 +22,7 @@ export default async function PrivacyRequestsPage({
 }) {
   const { verifyToken } = await searchParams;
   const db = getDb();
-  const [tabs, nodes, access] = await Promise.all([
-    listActiveTabs(db),
-    listActiveNodes(db),
-    getServerViewerAccess(),
-  ]);
+  const access = await getServerViewerAccess();
 
   const isVerifiedViewer = access.state === "verified";
   const initialRequests = isVerifiedViewer
@@ -35,11 +30,7 @@ export default async function PrivacyRequestsPage({
     : [];
 
   return (
-    <SiteShell
-      tabs={tabs}
-      nodes={nodes}
-      viewer={isVerifiedViewer ? access.auth.user : null}
-    >
+    <DocsShell viewer={isVerifiedViewer ? access.auth.user : null} section="legal">
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
           <div>
@@ -61,6 +52,6 @@ export default async function PrivacyRequestsPage({
           />
         </CardContent>
       </Card>
-    </SiteShell>
+    </DocsShell>
   );
 }

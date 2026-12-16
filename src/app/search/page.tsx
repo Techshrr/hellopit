@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { CommunityShell } from "@/components/layout/CommunityShell";
 import {
   Badge,
   Button,
@@ -88,7 +88,12 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   };
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} viewer={viewer}>
+    <CommunityShell
+      tabs={tabs}
+      nodes={nodes}
+      activeNodeSlug={nodeSlug || undefined}
+      viewer={viewer}
+    >
       <Card>
         <CardHeader>
           <CardTitle as="h1" className="text-base">站内搜索</CardTitle>
@@ -247,6 +252,6 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           )}
         </CardContent>
       </Card>
-    </SiteShell>
+    </CommunityShell>
   );
 }

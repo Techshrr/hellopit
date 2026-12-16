@@ -1,46 +1,42 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { DocsShell } from "@/components/layout/DocsShell";
 import { buttonVariants, Card, CardContent, CardDescription, CardHeader, CardTitle, InlineCode } from "@/components/ui";
 import { cn } from "@/design-system";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
-import { getDb } from "@/shared/db";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: `帮助中心 — ${zhCN.site.name}`,
-  description: "HelloPit 账号注册验证、Markdown 写作、信任等级、商家认证与轻量交易指南。",
+  description: "HelloPit 账号注册验证、Markdown 写作、键盘快捷键、信任等级、商家认证与轻量交易指南。",
 };
 
 export default async function HelpPage() {
-  const db = getDb();
-  const [tabs, nodes, viewer] = await Promise.all([
-    listActiveTabs(db),
-    listActiveNodes(db),
-    getVerifiedPublicViewer(),
-  ]);
+  const viewer = await getVerifiedPublicViewer();
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} viewer={viewer} hideSidebar>
-      <div className="mx-auto max-w-4xl space-y-4">
+    <DocsShell viewer={viewer} section="help">
+      <div className="mx-auto max-w-4xl space-y-5">
         <Card>
           <CardHeader className="border-b border-[var(--hp-divider)] px-6 py-5">
             <CardTitle as="h1" className="text-xl">帮助中心</CardTitle>
             <CardDescription className="text-sm">
-              快速了解 HelloPit 的账号准入、社区互动规则、商家认证与轻量交易记录流程。
+              快速了解 HelloPit 的账号准入、社区互动规则、快捷键操作、商家认证与轻量交易记录流程。
             </CardDescription>
             <div className="flex flex-wrap gap-2 pt-2 text-xs">
               <a href="#getting-started" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
-                新手入门与信任等级
+                新手入门与等级
               </a>
               <a href="#writing" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
-                发帖与 Markdown 语法
+                发帖与 Markdown
+              </a>
+              <a href="#shortcuts" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                键盘快捷键
               </a>
               <a href="#trading" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
-                商家认证与交易流程
+                商家与交易协作
               </a>
               <a href="#contact" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
                 举报与隐私支持
@@ -69,8 +65,35 @@ export default async function HelpPage() {
               </p>
             </CardContent>
 
+            <CardContent id="shortcuts" className="space-y-3 px-6 py-5 text-sm leading-7 text-[var(--hp-text-secondary)]">
+              <h2 className="text-base font-semibold text-[var(--hp-text-primary)]">3. 键盘快捷键</h2>
+              <p>在浏览社区帖子列表或阅读长帖时，可使用以下快捷键提升浏览效率（在输入框聚焦时自动禁用，不会打断打字）：</p>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="flex items-center justify-between rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)]/50 px-3.5 py-2.5 text-xs">
+                  <span>聚焦顶部站内搜索框</span>
+                  <kbd className="rounded border border-[var(--hp-border-strong)] bg-[var(--hp-surface)] px-2 py-0.5 font-mono text-[var(--hp-text-primary)]">/</kbd>
+                </div>
+                <div className="flex items-center justify-between rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)]/50 px-3.5 py-2.5 text-xs">
+                  <span>在帖子列表中向下 / 向上移动</span>
+                  <span className="flex items-center gap-1">
+                    <kbd className="rounded border border-[var(--hp-border-strong)] bg-[var(--hp-surface)] px-2 py-0.5 font-mono text-[var(--hp-text-primary)]">j</kbd>
+                    <span>/</span>
+                    <kbd className="rounded border border-[var(--hp-border-strong)] bg-[var(--hp-surface)] px-2 py-0.5 font-mono text-[var(--hp-text-primary)]">k</kbd>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)]/50 px-3.5 py-2.5 text-xs">
+                  <span>打开当前高亮帖子</span>
+                  <kbd className="rounded border border-[var(--hp-border-strong)] bg-[var(--hp-surface)] px-2 py-0.5 font-mono text-[var(--hp-text-primary)]">Enter</kbd>
+                </div>
+                <div className="flex items-center justify-between rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)]/50 px-3.5 py-2.5 text-xs">
+                  <span>帖子详情页快速跳至回复框</span>
+                  <kbd className="rounded border border-[var(--hp-border-strong)] bg-[var(--hp-surface)] px-2 py-0.5 font-mono text-[var(--hp-text-primary)]">r</kbd>
+                </div>
+              </div>
+            </CardContent>
+
             <CardContent id="trading" className="space-y-3 px-6 py-5 text-sm leading-7 text-[var(--hp-text-secondary)]">
-              <h2 className="text-base font-semibold text-[var(--hp-text-primary)]">3. 商家入驻与轻量交易流程</h2>
+              <h2 className="text-base font-semibold text-[var(--hp-text-primary)]">4. 商家入驻与轻量交易流程</h2>
               <p>
                 经营主体可申请 <strong className="text-[var(--hp-text-primary)]">个人商家</strong>（实名核验与本人绑定）或 <strong className="text-[var(--hp-text-primary)]">企业商家</strong>（支持所有者、交易管理员与资料编辑员协作，其中资料编辑员仅维护公开资料，无法查看交易与联系方式）。
               </p>
@@ -80,7 +103,7 @@ export default async function HelpPage() {
             </CardContent>
 
             <CardContent id="contact" className="space-y-3 px-6 py-5 text-sm leading-7 text-[var(--hp-text-secondary)]">
-              <h2 className="text-base font-semibold text-[var(--hp-text-primary)]">4. 联系我们、内容举报与隐私权利</h2>
+              <h2 className="text-base font-semibold text-[var(--hp-text-primary)]">5. 联系我们、内容举报与隐私权利</h2>
               <p>
                 如发现违规内容、欺诈线索或需要行使个人数据查阅、更正、导出及删除权利，请通过以下站内通道提交可追溯请求：
               </p>
@@ -99,6 +122,6 @@ export default async function HelpPage() {
           </article>
         </Card>
       </div>
-    </SiteShell>
+    </DocsShell>
   );
 }

@@ -87,10 +87,10 @@ export function DailyCheckinCard() {
           <span>{loading ? "签到中…" : checkedIn ? "今日已签到" : "每日签到"}</span>
         </Button>
         <Link
-          href="/settings#credit-ledger"
+          href="/center?tab=credits"
           className="text-[11px] text-[var(--hp-text-muted)] transition-colors hover:text-[var(--hp-accent)]"
         >
-          积分流水
+          积分明细
         </Link>
       </div>
       {statusText ? (

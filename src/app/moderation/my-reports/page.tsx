@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { TradeWorkspaceShell } from "@/components/layout/TradeWorkspaceShell";
 import {
   Badge,
   buttonVariants,
@@ -17,10 +17,8 @@ import {
 } from "@/components/ui";
 import { cn } from "@/design-system";
 import { getModerationDb, listMyReports } from "@/modules/moderation";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { formatDateTimeCn, formatModerationTargetType } from "@/shared/copy/labels";
 import { zhCN } from "@/shared/copy/zh-CN";
-import { getDb } from "@/shared/db";
 
 export const dynamic = "force-dynamic";
 
@@ -33,15 +31,10 @@ export default async function MyReportsPage() {
   if (access.state === "anonymous") redirect("/login");
   if (access.state === "unverified") redirect("/verify-email");
 
-  const db = getDb();
-  const [tabs, nodes, items] = await Promise.all([
-    listActiveTabs(db),
-    listActiveNodes(db),
-    listMyReports(getModerationDb(), access.auth.accountId, { limit: 100 }),
-  ]);
+  const items = await listMyReports(getModerationDb(), access.auth.accountId, { limit: 100 });
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
+    <TradeWorkspaceShell viewer={access.auth.user} activeKey="reports">
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
           <div>
@@ -117,6 +110,6 @@ export default async function MyReportsPage() {
           )}
         </CardContent>
       </Card>
-    </SiteShell>
+    </TradeWorkspaceShell>
   );
 }

@@ -13,7 +13,7 @@ import { TopicThreadClient } from "@/components/discussion/TopicThreadClient";
 import { TradeTopicCard } from "@/components/discussion/TradeTopicCard";
 import { TopicPreferenceBar } from "@/components/engagement/TopicPreferenceBar";
 import { UpvoteButton } from "@/components/engagement/UpvoteButton";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { ReadingShell } from "@/components/layout/ReadingShell";
 import { ReportButton } from "@/components/moderation/ReportButton";
 import { Breadcrumb, buttonVariants, Card, SidebarSection } from "@/components/ui";
 import { cn } from "@/design-system";
@@ -27,7 +27,6 @@ import {
   listViewerUpvotedTargets,
 } from "@/modules/engagement";
 import { listEligibleMerchantsForTradeTopic } from "@/modules/merchant";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 import { getEnv } from "@/shared/env";
@@ -95,10 +94,7 @@ export default async function TopicDetailPage({
     ? resolveFloorPage(requestedFloor, pageSize)
     : (parsePositiveInt(query.page) ?? 1);
 
-  const [tabs, access] = await Promise.all([
-    listActiveTabs(db),
-    getServerViewerAccess(),
-  ]);
+  const access = await getServerViewerAccess();
   const viewer = access.state === "verified" ? access.auth.user : null;
   const viewerAccountId = access.state === "verified" ? access.auth.accountId : null;
 
@@ -118,22 +114,20 @@ export default async function TopicDetailPage({
     notFound();
   }
 
-  const [nodes, replyPage] = await Promise.all([
-    listActiveNodes(db, { tabSlug: topic.node.tabSlug }),
+  const replyPage =
     topic.status === "hidden"
-      ? Promise.resolve({
+      ? {
           items: [],
           page: 1,
           pageSize,
           totalFloors: 0,
           totalPages: 1,
-        })
-      : listTopicReplies(db, {
+        }
+      : await listTopicReplies(db, {
           topicPublicId: topic.publicId,
           page: targetPage,
           pageSize,
-        }),
-  ]);
+        });
 
   const [viewerUpvotes, viewerPrefs, eligibleMerchants] = viewerAccountId
     ? await Promise.all([
@@ -163,15 +157,11 @@ export default async function TopicDetailPage({
   );
 
   return (
-    <SiteShell
-      tabs={tabs}
-      nodes={nodes}
-      activeTabSlug={topic.node.tabSlug}
-      activeNodeSlug={topic.node.slug}
+    <ReadingShell
       viewer={viewer}
-      sidebarExtra={
+      contextSidebar={
         <SidebarSection title="关于本帖与版块">
-          <div className="space-y-2.5 text-xs">
+          <div className="space-y-3 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[var(--hp-text-muted)]">作者</span>
               <UserIdentity author={topic.author} showAvatar size="xs" />
@@ -180,7 +170,7 @@ export default async function TopicDetailPage({
               <span className="text-[var(--hp-text-muted)]">所属版块</span>
               <Link
                 href={`/n/${encodeURIComponent(topic.node.slug)}`}
-                className="font-medium text-[var(--hp-accent)] hover:underline"
+                className="font-medium text-[var(--hp-accent-fg)] hover:underline"
               >
                 {topic.node.name}
               </Link>
@@ -283,6 +273,6 @@ export default async function TopicDetailPage({
         totalFloors={replyPage.totalFloors}
         totalPages={replyPage.totalPages}
       />
-    </SiteShell>
+    </ReadingShell>
   );
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { TradeWorkspaceShell } from "@/components/layout/TradeWorkspaceShell";
 import { TransactionDetailClient } from "@/components/marketplace/TransactionDetailClient";
 import { Alert } from "@/components/ui";
 import {
@@ -10,7 +10,6 @@ import {
   getTransactionReviewsForParticipant,
   MarketplaceError,
 } from "@/modules/marketplace";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -29,7 +28,6 @@ export default async function TransactionDetailPage(props: {
 
   const { publicId } = await props.params;
   const db = getDb();
-  const [tabs, nodes] = await Promise.all([listActiveTabs(db), listActiveNodes(db)]);
 
   let detail;
   let reviewsPanel;
@@ -46,21 +44,21 @@ export default async function TransactionDetailPage(props: {
       notFound();
     }
     return (
-      <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
+      <TradeWorkspaceShell viewer={access.auth.user} activeKey="transactions">
         <Alert variant="error" className="text-xs">
           无权访问该笔交易记录（仅交易参与方及对应商家 Owner / Trade Manager 可查看）。
         </Alert>
-      </SiteShell>
+      </TradeWorkspaceShell>
     );
   }
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
+    <TradeWorkspaceShell viewer={access.auth.user} activeKey="transactions">
       <TransactionDetailClient
         initialTransaction={detail}
         initialReviews={reviewsPanel}
         viewerPublicId={access.auth.user.publicId}
       />
-    </SiteShell>
+    </TradeWorkspaceShell>
   );
 }

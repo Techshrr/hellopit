@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { CHINESE_COUNTRY_OPTIONS, CHINESE_TIMEZONE_OPTIONS, formatCountryNameCn, formatTimeZoneNameCn } from "@/shared/copy/locale-selectors";
+import { formatRelativeTimeCn } from "@/shared/copy/time";
+import { parseUserAgentSummary } from "@/shared/copy/user-agent";
 import {
+  formatAuditStateSummary,
   formatCompletionClaimStatus,
   formatCreditReason,
   formatCreditSource,
+  formatMerchantOperatingStatus,
   formatModerationAction,
   formatModerationTargetType,
   formatReportCategory,
+  formatTradeIntentDecisionReason,
   formatUpdateCheckStatus,
   formatUpdateStepName,
   formatUpdateStepStatus,
@@ -103,5 +109,40 @@ describe("全站简体中文枚举字典映射单元测试", () => {
     ]) {
       expect(formatUpdateStepName(step)).not.toBe(step);
     }
+  });
+
+  it("商家经营态、意向处理原因及审计状态变更摘要应完整中文映射，不暴露 pending_verification / ACCEPTED", () => {
+    expect(formatMerchantOperatingStatus("pending_verification")).toBe("待认证");
+    expect(formatMerchantOperatingStatus("verified")).toBe("已认证");
+    expect(formatMerchantOperatingStatus("suspended")).toBe("已暂停");
+    expect(formatTradeIntentDecisionReason("ACCEPTED")).toBe("对方已接受意向并建立交易记录");
+    expect(formatAuditStateSummary('{"operatingStatus":"verified"}')).toBe("经营状态：已通过认证");
+  });
+
+  it("精确相对时间、中文时区与国家选择器及设备 UA 解析应返回自然简体中文", () => {
+    const now = new Date("2026-12-16T12:00:00.000Z");
+    expect(formatRelativeTimeCn(new Date("2026-12-16T11:59:30.000Z"), now)).toBe("刚刚");
+    expect(formatRelativeTimeCn(new Date("2026-12-16T11:45:00.000Z"), now)).toBe("15 分钟前");
+    expect(formatRelativeTimeCn(new Date("2026-12-16T09:30:00.000Z"), now)).toBe("2 小时 30 分钟前");
+    expect(formatRelativeTimeCn(new Date("2026-12-14T09:30:00.000Z"), now)).toBe("2 天 2 小时 30 分钟前");
+
+    expect(CHINESE_TIMEZONE_OPTIONS.length).toBeGreaterThanOrEqual(20);
+    expect(CHINESE_COUNTRY_OPTIONS.length).toBeGreaterThanOrEqual(25);
+    expect(formatTimeZoneNameCn("Asia/Shanghai")).toContain("北京");
+    expect(formatCountryNameCn("JP")).toContain("日本");
+
+    const macChrome = parseUserAgentSummary(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    );
+    expect(macChrome.deviceLabel).toBe("桌面电脑");
+    expect(macChrome.osLabel).toContain("macOS");
+    expect(macChrome.browserLabel).toBe("Chrome 131");
+    expect(macChrome.displayText).not.toContain("Mozilla");
+
+    const iphoneSafari = parseUserAgentSummary(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+    );
+    expect(iphoneSafari.deviceLabel).toBe("iPhone 手机");
+    expect(iphoneSafari.browserLabel).toBe("Safari 18.1");
   });
 });

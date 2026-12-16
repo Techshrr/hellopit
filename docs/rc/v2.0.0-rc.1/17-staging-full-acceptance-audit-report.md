@@ -1,9 +1,9 @@
 # HelloPit V2.0.0-rc.1 — 临时授权测试服务器全量实机验收与安全审计报告
 
 - **项目仓库**：`Techshrr/hellopit`
-- **验收分支**：`rc/v2.0.0-rc.1`（承接基线 `cbb8903` → `c05e0f8` 及后续简体中文唯一产品语言收口整改）
+- **验收分支**：`rc/v2.0.0-rc.1`（承接基线 `120e775` 及全站视觉设计、中文产品语言、邮件模板净化与 8 份完整法律草案专项整改）
 - **验收环境**：临时授权云主机 `104.156.252.253`（域名 `https://staging.hellopit.com`，HTTPS 由 Caddy 自动签发 Let's Encrypt 证书终结）
-- **发布状态结论**：**`READY WITH CONFIGURATION GATES`（技术验收与真人交互验收全部通过，按既定配置门禁等待正式上线审批；严禁合并 `main`、严禁创建正式 Release/Tag、严禁部署生产环境）**
+- **发布状态结论**：**`READY WITH CONFIGURATION & LEGAL REVIEW GATES`（工程/安全/OAuth/Turnstile/DR/设计质量整改与 Staging 实机复测均已通过；8 份法律政策已交付完整中文草案，生产上线前仍须完成运营主体要素确认并经执业律师终审；严禁合并 `main`、严禁创建正式 Release/Tag、严禁部署生产环境）**
 - **保密声明**：本报告已严格脱敏，不包含任何服务器登录凭证、数据库密码、Gmail SMTP 授权码、Cloudflare R2 访问密钥、GitHub OAuth Secret、Google OIDC 客户端密钥文件内容或 Cloudflare Turnstile Secret Key。
 
 ---
@@ -80,6 +80,17 @@
 - 一次性 `/setup` 锁定与 `EMPTY_ALLOWLIST -> DENY` 门禁、RBAC 前后台隔离、移动端 `390px` 置顶轮播（零横向溢出）、双浏览器 HTTPS SSE 回复无损草稿及 `session.revoked` 即时断连均已实测通过；
 - TL0 认证商家双轨发布与 `Trade Intent -> InProgress -> CompletionPending -> Completed -> 双盲互评` 全链路闭环实测通过；
 - 宿主机隔离 `dist/updater.cjs` 已实测 SHA-256 篡改拦截（`failed`）、坏版本健康超时自动回滚（`rolled_back`）与在线增量升级（`succeeded`）并完整还原。
+
+### 3.6 `/impeccable critique` 专项视觉质量、中文产品语言与法律中心复测
+
+在工程基线验收完成后，对全站执行了双视角 `/impeccable critique` 审查，落地品牌重塑、对比度修复、字阶修正、防错重排、64 封邮件模板净化及 8 份法律政策草案与三栏阅读器：
+
+1. **Staging 线上品牌与法律中心核验**：清理 Staging PG `system_configs` 中测试蓝块 `logo_light` 与 Redis 缓存后，首页恢复展示纯净中性极简 `HelloPitLogoMark` + 站点名称；访问 `https://staging.hellopit.com/legal/terms-of-service` 自动升级为 `0.9.0-draft` 完整 Markdown 正文与三栏目录导航（不覆盖管理员手工发布版本）。
+2. **Impeccable Detector URL 后置复测（9 条 Staging 公开路由 × 桌面/移动双视口）**：
+   - 桌面 `1440×900`：问题由 **29 条（21 Primary / 8 Advisory）** 降至 **4 条（4 Primary / 0 Advisory）**；
+   - 移动 `390×844`：问题由 **23 条（15 Primary / 8 Advisory）** 降至 **5 条（5 Primary / 0 Advisory）**；
+   - `low-contrast`（15→0）、`undersized-ui-text`（7→0）、`tiny-text`（3→0）、`flat-type-hierarchy`（1→0）全部清零；残余项仅包含代码块 `div.hp-code-block` 误报、Card 内嵌 `Alert` 与法律文档 `blockquote` 左竖线。
+3. **16 张全角色 `after_shots/` 对比实测**：全部页面零横向溢出（`0/16`），详情见 [19-impeccable-critique-and-remediation-report.md](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/19-impeccable-critique-and-remediation-report.md)。
 
 ---
 

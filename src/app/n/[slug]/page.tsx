@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { TopicListLiveClient } from "@/components/discussion/TopicListLiveClient";
 import { TopicSortBar } from "@/components/discussion/TopicListRows";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { CommunityShell } from "@/components/layout/CommunityShell";
 import { Badge, Breadcrumb, Button, buttonVariants, Card, NativeSelect } from "@/components/ui";
 import { cn } from "@/design-system";
 import {
@@ -98,8 +98,8 @@ export default async function NodePage({ params, searchParams }: NodePageProps) 
       ? await listIgnoredTopicIds(db, access.auth.accountId)
       : undefined;
 
-  const [tabNodes, pinnedTopics, topicFeed] = await Promise.all([
-    listActiveNodes(db, { tabSlug: node.tabSlug }),
+  const [allNodes, pinnedTopics, topicFeed] = await Promise.all([
+    listActiveNodes(db),
     listPinnedTopics(db, { nodeSlug: node.slug, excludeTopicIds }),
     listTopics(db, {
       sort,
@@ -120,9 +120,9 @@ export default async function NodePage({ params, searchParams }: NodePageProps) 
     : `/n/${encodeURIComponent(node.slug)}`;
 
   return (
-    <SiteShell
+    <CommunityShell
       tabs={tabs}
-      nodes={tabNodes}
+      nodes={allNodes}
       activeTabSlug={node.tabSlug}
       activeNodeSlug={node.slug}
       viewer={viewer}
@@ -149,7 +149,7 @@ export default async function NodePage({ params, searchParams }: NodePageProps) 
               </Link>
             </div>
           </div>
-          <h1 className="text-base font-semibold text-[var(--hp-text-primary)]">{node.name}</h1>
+          <h1 className="text-lg font-semibold text-[var(--hp-text-primary)]">{node.name}</h1>
           {node.description ? (
             <p className="text-xs text-[var(--hp-text-muted)]">{node.description}</p>
           ) : null}
@@ -206,6 +206,6 @@ export default async function NodePage({ params, searchParams }: NodePageProps) 
           showNodeBadge={false}
         />
       </Card>
-    </SiteShell>
+    </CommunityShell>
   );
 }

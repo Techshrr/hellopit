@@ -25,9 +25,11 @@ import { assertValidUsername, normalizeAndValidateEmail } from "./validators";
 export type PublicProfileResolution =
   | {
       kind: "active";
+      accountId: number;
       profile: {
         publicId: string;
         username: string;
+        bio: string | null;
         role: string;
         trustLevel: number;
         status: string;
@@ -550,8 +552,10 @@ export async function resolvePublicProfileByUsername(
 
   const directRows = await db
     .select({
+      id: accounts.id,
       publicId: accounts.publicId,
       username: accounts.username,
+      bio: accounts.bio,
       role: accounts.role,
       trustLevel: accounts.trustLevel,
       manualTrustLevelOverride: accounts.manualTrustLevelOverride,
@@ -578,9 +582,11 @@ export async function resolvePublicProfileByUsername(
 
     return {
       kind: "active",
+      accountId: direct.id,
       profile: {
         publicId: direct.publicId,
         username: direct.username,
+        bio: direct.bio ?? null,
         role: direct.role,
         trustLevel: direct.manualTrustLevelOverride ?? direct.trustLevel,
         status: direct.status,
@@ -983,4 +989,43 @@ export async function getOwnPrivacyExportAccountSnapshot(
       createdAt: a.createdAt.toISOString(),
     })),
   };
+}
+
+/**
+ * 读取指定账号当前公开个人简介。
+ */
+export async function getAccountBio(
+  db: Database,
+  accountId: number
+): Promise<string> {
+  const rows = await db
+    .select({ bio: accounts.bio })
+    .from(accounts)
+    .where(eq(accounts.id, accountId))
+    .limit(1);
+  return rows[0]?.bio ?? "";
+}
+
+/**
+ * 更新账号公开个人简介（最大 280 字，纯文本保存）。
+ */
+export async function updateAccountBio(
+  deps: IdentityDeps,
+  input: { accountId: number; bio: string }
+): Promise<{ bio: string }> {
+  const normalized = input.bio.replace(/\r\n/g, "\n").trim();
+  if (normalized.length > 280) {
+    throw new IdentityError("INVALID_BIO", 400, "个人简介长度不能超过 280 个字符");
+  }
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+  await deps.db
+    .update(accounts)
+    .set({
+      bio: normalized.length > 0 ? normalized : null,
+      updatedAt: now,
+    })
+    .where(eq(accounts.id, input.accountId));
+
+  return { bio: normalized };
 }

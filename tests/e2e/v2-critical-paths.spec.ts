@@ -190,7 +190,8 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
     await expect(page).toHaveURL(`${server.baseUrl}/`);
 
     await page.goto(`${server.baseUrl}/merchants/new`);
-    await page.getByLabel("注册 / 所在地国家或地区").selectOption("JP");
+    await page.getByTestId("merchant-reg-country-select").click();
+    await page.getByRole("option", { name: /日本/ }).click();
     await page.getByPlaceholder("例如：极客云基础设施服务商").fill("E2E 极客优选商号");
     await page.getByPlaceholder("geek-cloud-host").fill(merchantSlug);
     await page.getByRole("button", { name: "创建商家主页并继续认证" }).click();

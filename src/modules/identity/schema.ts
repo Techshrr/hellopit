@@ -26,6 +26,7 @@ export const accounts = pgTable(
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     role: varchar("role", { length: 16 }).notNull().default("member"),
     isBootstrapAdmin: boolean("is_bootstrap_admin").notNull().default(false),
+    bio: varchar("bio", { length: 280 }),
     locale: varchar("locale", { length: 16 }).notNull().default("zh-CN"),
     timeZone: varchar("time_zone", { length: 64 }).notNull().default("UTC"),
     residenceCountryCode: varchar("residence_country_code", { length: 2 }),

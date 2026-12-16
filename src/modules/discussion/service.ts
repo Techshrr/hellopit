@@ -585,6 +585,7 @@ export async function listTopics(
     sort?: TopicSortMode;
     tabSlug?: string;
     nodeSlug?: string;
+    authorAccountId?: number;
     merchantPublicIdOrSlug?: string;
     tradeKind?: TradeKind;
     tradeStatus?: TradeStatus;
@@ -605,6 +606,9 @@ export async function listTopics(
   const now = systemClock.now();
 
   const conditions: SQL[] = [eq(topics.status, "active")];
+  if (typeof options.authorAccountId === "number" && options.authorAccountId > 0) {
+    conditions.push(eq(topics.authorAccountId, options.authorAccountId));
+  }
   if (options.merchantPublicIdOrSlug) {
     try {
       const m = await getMerchantByPublicIdOrSlug(db, options.merchantPublicIdOrSlug);

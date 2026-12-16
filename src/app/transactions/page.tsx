@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { TradeTransactionCard } from "@/components/business";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { TradeWorkspaceShell } from "@/components/layout/TradeWorkspaceShell";
 import {
   buttonVariants,
   Card,
@@ -15,7 +15,6 @@ import {
 } from "@/components/ui";
 import { cn } from "@/design-system";
 import { listMyTradeTransactions } from "@/modules/marketplace";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -31,14 +30,10 @@ export default async function TransactionsListPage() {
   if (access.state === "unverified") redirect("/verify-email");
 
   const db = getDb();
-  const [tabs, nodes, items] = await Promise.all([
-    listActiveTabs(db),
-    listActiveNodes(db),
-    listMyTradeTransactions(db, access.auth.accountId),
-  ]);
+  const items = await listMyTradeTransactions(db, access.auth.accountId);
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
+    <TradeWorkspaceShell viewer={access.auth.user} activeKey="transactions">
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
           <div>
@@ -73,6 +68,6 @@ export default async function TransactionsListPage() {
           )}
         </CardContent>
       </Card>
-    </SiteShell>
+    </TradeWorkspaceShell>
   );
 }

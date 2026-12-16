@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getServerLocale, getServerViewerAccess } from "@/app/_lib/viewer";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { DocsShell } from "@/components/layout/DocsShell";
 import { LegalDocumentReader, type LegalTocItem } from "@/components/legal/LegalDocumentReader";
 import { renderSafeMarkdown } from "@/modules/discussion";
 import { getPublicLegalDocumentBySlug, LegalError, listPublicLegalDocuments } from "@/modules/legal";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -24,6 +23,29 @@ function extractH2Toc(markdown: string): LegalTocItem[] {
     }
   }
   return items;
+}
+
+/**
+ * 若正文紧跟 `# 标题` 后包含重复的头部元数据（如 **版本号**、**适用平台**、**运营主体**、**最后修订**），
+ * 在进入正文章节前予以剥离，避免与页面标题栏信息重复堆叠。
+ */
+function stripRedundantMarkdownLead(markdown: string): string {
+  const firstSectionIdx = markdown.search(/\r?\n##\s+/);
+  if (firstSectionIdx <= 0) return markdown;
+  const lead = markdown.slice(0, firstSectionIdx);
+  const rest = markdown.slice(firstSectionIdx).replace(/^\r?\n+/, "");
+  const cleanedLeadLines = lead
+    .split(/\r?\n/)
+    .filter((line) => {
+      const t = line.trim();
+      if (/^#\s+/.test(t)) return false;
+      if (/^\*\*(版本号|适用平台|适用范围|适用对象|运营主体|数据控制者|隐私联系邮箱|知识产权受理邮箱|最后修订|重要提醒)\*\*[：:]/.test(t)) {
+        return false;
+      }
+      return true;
+    });
+  const keptLead = cleanedLeadLines.join("\n").trim();
+  return keptLead ? `${keptLead}\n\n${rest}` : rest;
 }
 
 export async function generateMetadata({
@@ -57,12 +79,7 @@ export default async function LegalDocumentDetailPage({
   const { slug } = await params;
   const decodedSlug = decodeURIComponent(slug);
   const db = getDb();
-  const [tabs, nodes, access, locale] = await Promise.all([
-    listActiveTabs(db),
-    listActiveNodes(db),
-    getServerViewerAccess(),
-    getServerLocale(),
-  ]);
+  const [access, locale] = await Promise.all([getServerViewerAccess(), getServerLocale()]);
 
   const accountId = access.state === "verified" ? access.auth.accountId : null;
   let doc;
@@ -80,16 +97,12 @@ export default async function LegalDocumentDetailPage({
 
   const allDocs = await listPublicLegalDocuments(db, { locale, accountId });
   const rawMarkdown = doc.activeVersion?.bodyMarkdown ?? "";
-  const tocItems = extractH2Toc(rawMarkdown);
-  const renderedHtml = rawMarkdown ? renderSafeMarkdown(rawMarkdown).html : "";
+  const cleanedMarkdown = rawMarkdown ? stripRedundantMarkdownLead(rawMarkdown) : "";
+  const tocItems = extractH2Toc(cleanedMarkdown);
+  const renderedHtml = cleanedMarkdown ? renderSafeMarkdown(cleanedMarkdown).html : "";
 
   return (
-    <SiteShell
-      tabs={tabs}
-      nodes={nodes}
-      viewer={access.state === "verified" ? access.auth.user : null}
-      hideSidebar
-    >
+    <DocsShell viewer={access.state === "verified" ? access.auth.user : null} section="legal">
       <LegalDocumentReader
         currentDoc={doc}
         allDocs={allDocs}
@@ -97,6 +110,6 @@ export default async function LegalDocumentDetailPage({
         tocItems={tocItems}
         viewerAuthenticated={access.state === "verified"}
       />
-    </SiteShell>
+    </DocsShell>
   );
 }

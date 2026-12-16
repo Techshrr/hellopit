@@ -2,11 +2,12 @@
 
 ## 1. 设计目标与视觉定位
 
-HelloPit Design System 2.0 面向「严谨技术讨论 + 轻量交易撮合」双重场景，在保留 V2EX 式高信息密度与阅读克制感的同时，引入现代商业化 SaaS 产品的空间层次、清晰排版与一致交互反馈：
+HelloPit Design System 2.0 面向「严谨技术讨论 + 轻量交易协作」双重场景，彻底摆脱早期参考站依赖与模板化视觉复用，确立 HelloPit 专属的 **「纯净中性灰白 × 极简炭黑 + 克制交互蓝」** 品牌视觉识别体系，并按页面核心任务独立构建 6 套布局壳层：
 
-- **双主题同等品质**：亮色主题采用柔和纸感层次（`#F5F6F8` 画布 / `#FCFCFD` 内容面 / `#FFFFFF` 浮层），暗色主题采用柔和石墨深蓝层次（`#0E1117` 画布 / `#151A23` 内容面 / `#1D2432` 浮层），配合 **Cobalt-Indigo 品牌主强调色**（亮色 `#3B5BDB` / 暗色 `#748FFC`），避免刺眼纯白与纯黑。
-- **克制、无模板化**：主列表、帖子楼层与管理队列以细分割线和紧凑间距组织，频道导航采用下划线焦点指示，禁止卡片嵌套、过度圆角、渐变装饰或侧边粗装饰条。
-- **纯正简体中文体验**：面向 V2 首发阶段，全站用户与管理员界面统一采用纯正简体中文，内部领域术语、枚举值与角色代码均通过 `src/shared/copy/labels.ts` 映射为中文展示，不破坏后端多语言词典契约。
+- **纯净中性灰白 × 极简炭黑 + 克制交互蓝**：亮色主题采用高通透中性纸白画布（`#f8f9fa` 画布 / `#ffffff` 内容面 / `#f1f3f5` 次级块），暗色主题采用柔和深炭灰阶（`#0b0d10` 画布 / `#13161b` 内容面 / `#1b2028` 浮层），以 **极简炭黑（`#111827` / 暗色 `#f3f4f6`）承载主行动按钮与品牌重心**，配合 **克制交互蓝（`#2563eb` / 暗色 `#60a5fa`）表达焦点态、链接、选中指示与关键徽标**，在高信息密度与长时间阅读舒适度之间取得稳定平衡。
+- **6 套独立页面布局壳层与用户空间三分界**：禁止全站机械套用社区首页双栏与右侧栏；独立拆分 **社区发现与信息流（`CommunityShell`）**、**帖子阅读（`ReadingShell`）**、**公开个人/商家空间（`ProfileShell`）**、**个人工作台（`WorkspaceShell`）**、**法律与帮助文档（`DocsShell`）** 及 **后台治理（`AdminShell`）**；用户空间明确区分为公开个人主页 `/u/[username]`、个人中心 `/center` 与 8 子页账号设置 `/settings/*`。
+- **克制、无模板化、专注阅读**：主列表、帖子楼层与管理队列以细分割线和清晰留白组织，严格消除卡片嵌套与多余边框；帮助中心（`/help`）、关于页（`/about`）与法律政策中心（`/legal/*`）采用顶部页眉与正文等宽对齐的无干扰阅读模式。
+- **纯正现代简体中文体验**：严格遵守 [PRODUCT-LANGUAGE-GUIDELINES.md](./PRODUCT-LANGUAGE-GUIDELINES.md)（V3.0），统一使用「分类 → 版块 → 帖子 → 回复」结构词汇，不向用户或后台暴露内部状态机、HTTP 状态码与原始 JSON。
 
 ---
 
@@ -16,19 +17,19 @@ HelloPit Design System 2.0 面向「严谨技术讨论 + 轻量交易撮合」�
 
 ### 2.1 色彩变量
 
-| 语义分类 | CSS 变量 | 亮色（Light） | 深色（Graphite-Cobalt Dark） | 用途 |
+| 语义分类 | CSS 变量 | 亮色（Neutral Light） | 深色（Neutral Dark） | 用途 |
 | :--- | :--- | :--- | :--- | :--- |
-| Background | `--hp-bg` | `#F5F6F8` | `#0E1117` | 整站页面底层画布 |
-| Surface | `--hp-surface` | `#FCFCFD` | `#151A23` | 主内容区、卡片与侧栏表面 |
-| Surface Secondary | `--hp-surface-secondary` | `#ECEFF4` | `#1E2533` | 次级区域、徽章底色、代码块顶栏 |
-| Elevated Surface | `--hp-surface-elevated` | `#FFFFFF` | `#1D2432` | 弹窗、下拉菜单、抽屉与气泡浮层 |
-| Sunken Surface | `--hp-surface-sunken` | `#ECEFF4` | `#1E2533` | 表单内置块、空状态底色与代码底色 |
-| Primary Text | `--hp-text-primary` | `#131A26` | `#E8ECF4` | 标题、正文与关键内容 |
-| Secondary Text | `--hp-text-secondary` | `#435066` | `#B6C0D1` | 副文本、按钮次要文字与导航项 |
-| Muted Text | `--hp-text-muted` | `#5D6B82` | `#93A1B7` | 时间、楼层、占位符与辅助提示 |
-| Border / Divider | `--hp-border` / `--hp-divider` | `#D9E0EC` / `#E7EBF2` | `#273142` / `#202838` | 外框描边与列表行内分割线 |
-| Primary / Accent | `--hp-primary` / `--hp-accent` | `#162033` / `#3B5BDB` | `#E8ECF4` / `#748FFC` | 主操作按钮与 Cobalt-Indigo 焦点高亮 |
-| 状态语义 | `--hp-{success,warning,error,info,trade}-{bg,fg,border}` | 专属低饱和底色与高对比前景 | 暗色专属透明混色底与高可读文字 | 审批态、交易态、表单校验与警示条 |
+| Background | `--hp-bg` | `#f8f9fa` | `#0b0d10` | 整站页面底层中性灰白/深炭画布 |
+| Surface | `--hp-surface` | `#ffffff` | `#13161b` | 主内容区、卡片与阅读区域表面 |
+| Surface Secondary | `--hp-surface-secondary` | `#f1f3f5` | `#1b2028` | 次级区域、徽章底色、代码块顶栏 |
+| Elevated Surface | `--hp-surface-elevated` | `#ffffff` | `#1a1f27` | 弹窗、下拉菜单、抽屉与气泡浮层 |
+| Sunken Surface | `--hp-surface-sunken` | `#f3f4f6` | `#171b22` | 表单内置块、空状态底色与代码底色 |
+| Primary Text | `--hp-text-primary` | `#111827` | `#f3f4f6` | 标题、正文与关键内容（> 14:1） |
+| Secondary Text | `--hp-text-secondary` | `#4b5563` | `#d1d5db` | 副文本、按钮次要文字与导航项（> 7:1） |
+| Muted Text | `--hp-text-muted` | `#6b7280` | `#9ca3af` | 时间、楼层、占位符与辅助提示（> 4.8:1） |
+| Border / Divider | `--hp-border` / `--hp-divider` | `#e5e7eb` / `#f0f2f5` | `#252b36` / `#1e232c` | 外框描边与列表行内分割线 |
+| Primary / Accent | `--hp-primary` / `--hp-accent` | `#111827` / `#2563eb` | `#f3f4f6` / `#60a5fa` | 主操作按钮与克制交互蓝焦点高亮 |
+| 状态语义与警示 | `--hp-{success,warning,error,info,trade,badge-danger}-*` | 高对比语义色（`Warning` `#9a4109`、`Badge Danger` `#dc2626`） | 暗色高可读配比（`Warning` `#fcd34d` 等） | 审批态、交易态、未读角标与表单校验 |
 
 > 注意：`--hp-surface-sunken`、`--hp-surface-muted`、`--hp-text-subtle`、`--hp-text-disabled`、`--hp-border-soft` 等别名必须在 `:root` 与 `.dark` 中分别显式声明，避免 CSS 自定义属性按静态继承解析导致暗色模式失效。
 
@@ -41,8 +42,8 @@ HelloPit Design System 2.0 面向「严谨技术讨论 + 轻量交易撮合」�
 
 ### 2.3 动效与无障碍准则
 
-- 过渡时长控制在 `100ms–240ms`，采用 `cubic-bezier(0.23, 1, 0.32, 1)` 阻尼感缓动曲线，仅对低频浮层/对话框施加状态过渡，高频讨论列表保持干脆响应，并遵守 `@media (prefers-reduced-motion: reduce)` 自动降级。
-- 交互元素统一具备 `focus-visible` 蓝环高亮（`--hp-focus`），不移除键盘焦点指示；禁用态保持可识别对比度。
+- **触控与标题层级铁律**：移动端导航抽屉按钮、搜索、通知铃铛、主题切换及复选框触控区须保证不低于 `40px–44px` 可点热区；任意列表页 `<h1>` 主标题字号必须严格高于列表子项 `<h2>`，界面禁止 `10px` 正文或微缩徽标。
+- **实时动效克制原则**：使用原生 `@keyframes hp-fade-slide-in` 配合 `cubic-bezier(0.23, 1, 0.32, 1)`，避免使用无效 `animate-in` 或通用 `transition-all`；禁止使用 `router.refresh()` 导致输入草稿丢失。
 
 ---
 
@@ -78,8 +79,8 @@ HelloPit Design System 2.0 面向「严谨技术讨论 + 轻量交易撮合」�
    - 严禁混用或引入第二套 UI 组件库（禁止 AntD / MUI / Chakra UI 等），亦禁止在 `/design-system` 之外新增无关样式演示路由。
 3. **受控 Showcase 门禁（`/design-system`）**：
    - 路由 `src/app/design-system/page.tsx` 在开发与测试环境下可访问；当 `NODE_ENV === "production"` 时，除非显式设置 `ENABLE_DESIGN_SYSTEM_SHOWCASE="true"`，否则自动调用 `notFound()` 返回 `404`。
-4. **零中英文混杂界面规范**：
-   - 面向用户与管理员的前端页面、弹窗、表单占位符、下拉选项与提示信息一律使用纯正简体中文，禁止直接暴露 `Tab`、`Node`、`Topic`、`Credit`、`TL0–TL7`、`Owner`、`PublicID`、`Slug`、`under_review` 等内部代码/枚举词；允许保留必要品牌、协议与技术专有名词（`HelloPit`、`GitHub`、`Markdown`、`HTTPS`、`SMTP`、`SHA-256`、`Ed25519`、`UTC`、`ISO 3166-1`、`PNG/JPEG/WebP`）。
+4. **纯正简体中文产品语言规范（V3.0）**：
+   - 面向用户与管理员的前端页面、弹窗、表单占位符、下拉选项、邮件模板与法律文档一律遵循 [PRODUCT-LANGUAGE-GUIDELINES.md](./PRODUCT-LANGUAGE-GUIDELINES.md) 使用自然、通俗、克制的简体中文，禁止直接暴露 `Tab`、`Node`、`Topic`、`InProgress`、`Completed`、`TL0–TL4`、`Owner`、`Editor`、`409`、`#50/#51` 等内部状态或工程标识；保留必要品牌与技术专有名词（`HelloPit`、`GitHub`、`Google`、`Cloudflare Turnstile`、`Markdown`、`HTTPS`、`SHA-256`、`Cookie`）。
 
 ---
 

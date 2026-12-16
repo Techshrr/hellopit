@@ -5,11 +5,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   ChevronDown,
-  Coins,
-  FileWarning,
   Handshake,
+  LayoutDashboard,
   LogOut,
-  Mail,
   ReceiptText,
   Settings,
   Shield,
@@ -67,7 +65,7 @@ export function UserMenu({ username, trustLevel, role }: UserMenuProps) {
           variant="secondary"
           size="sm"
           data-testid="user-menu-trigger"
-          className="shrink-0 px-1.5 sm:max-w-[160px] sm:px-2.5 lg:max-w-[200px]"
+          className="shrink-0 px-1.5 sm:max-w-[170px] sm:px-2.5 lg:max-w-[200px]"
         >
           <Avatar name={username} size="xs" />
           <span className="hidden truncate font-medium sm:inline">{username}</span>
@@ -95,19 +93,19 @@ export function UserMenu({ username, trustLevel, role }: UserMenuProps) {
           <DropdownMenuItem asChild>
             <Link href={`/u/${encodeURIComponent(username)}`} className="no-underline">
               <User className="h-3.5 w-3.5 text-[var(--hp-text-muted)]" aria-hidden="true" />
-              <span>个人主页</span>
+              <span>个人主页（公开）</span>
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/center" className="no-underline">
+              <LayoutDashboard className="h-3.5 w-3.5 text-[var(--hp-text-muted)]" aria-hidden="true" />
+              <span>个人中心</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link href="/settings" className="no-underline">
               <Settings className="h-3.5 w-3.5 text-[var(--hp-text-muted)]" aria-hidden="true" />
-              <span>个人中心与资料设置</span>
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link href="/settings#credit-ledger" className="no-underline">
-              <Coins className="h-3.5 w-3.5 text-[var(--hp-text-muted)]" aria-hidden="true" />
-              <span>每日签到与积分流水</span>
+              <span>账号设置</span>
             </Link>
           </DropdownMenuItem>
         </DropdownMenuGroup>
@@ -118,36 +116,19 @@ export function UserMenu({ username, trustLevel, role }: UserMenuProps) {
           <DropdownMenuItem asChild>
             <Link href="/trade-intents" className="no-underline">
               <Handshake className="h-3.5 w-3.5 text-[var(--hp-text-muted)]" aria-hidden="true" />
-              <span>交易意向管理</span>
+              <span>交易意向</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link href="/transactions" className="no-underline">
               <ReceiptText className="h-3.5 w-3.5 text-[var(--hp-text-muted)]" aria-hidden="true" />
-              <span>我的交易记录</span>
+              <span>交易记录</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link href="/merchants/new" className="no-underline">
               <Store className="h-3.5 w-3.5 text-[var(--hp-text-muted)]" aria-hidden="true" />
-              <span>商家入驻与主体管理</span>
-            </Link>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuGroup>
-          <DropdownMenuItem asChild>
-            <Link href="/settings/notifications/email" className="no-underline">
-              <Mail className="h-3.5 w-3.5 text-[var(--hp-text-muted)]" aria-hidden="true" />
-              <span>邮件通知偏好</span>
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link href="/moderation/my-reports" className="no-underline">
-              <FileWarning className="h-3.5 w-3.5 text-[var(--hp-text-muted)]" aria-hidden="true" />
-              <span>我的举报记录</span>
+              <span>商家中心</span>
             </Link>
           </DropdownMenuItem>
         </DropdownMenuGroup>
@@ -166,7 +147,7 @@ export function UserMenu({ username, trustLevel, role }: UserMenuProps) {
                 <DropdownMenuItem asChild>
                   <Link href="/admin" className="font-medium text-[var(--hp-accent)] no-underline">
                     <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>进入独立管理后台</span>
+                    <span>管理后台</span>
                   </Link>
                 </DropdownMenuItem>
               ) : null}

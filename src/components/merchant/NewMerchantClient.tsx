@@ -1,21 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { Alert, Button, Card, FormField, Input, NativeSelect, Textarea, toast } from "@/components/ui";
+import { useMemo, useState, type FormEvent } from "react";
+import { Alert, Button, Card, Combobox, FormField, Input, NativeSelect, Textarea, toast } from "@/components/ui";
 import type { MerchantSummaryView, MerchantType } from "@/modules/merchant";
-
-const COMMON_COUNTRIES = [
-  { code: "CN", label: "中国大陆 (CN)" },
-  { code: "HK", label: "中国香港 (HK)" },
-  { code: "MO", label: "中国澳门 (MO)" },
-  { code: "TW", label: "中国台湾 (TW)" },
-  { code: "SG", label: "新加坡 (SG)" },
-  { code: "JP", label: "日本 (JP)" },
-  { code: "US", label: "美国 (US)" },
-  { code: "GB", label: "英国 (GB)" },
-  { code: "DE", label: "德国 (DE)" },
-];
+import { CHINESE_COUNTRY_OPTIONS } from "@/shared/copy/locale-selectors";
 
 export function NewMerchantClient() {
   const router = useRouter();
@@ -29,6 +18,14 @@ export function NewMerchantClient() {
   const [identityNumber, setIdentityNumber] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const countryOptions = useMemo(
+    () => [
+      ...CHINESE_COUNTRY_OPTIONS,
+      { value: "OTHER", label: "其他国家或地区", description: "手动输入国家或地区简码" },
+    ],
+    []
+  );
 
   const effectiveCountryCode = (
     regCountryPreset === "OTHER" ? regCountryCustom : regCountryPreset
@@ -101,26 +98,23 @@ export function NewMerchantClient() {
 
         <FormField label="注册 / 所在地国家或地区" htmlFor="merchant-reg-country" required>
           <div className="space-y-2">
-            <NativeSelect
+            <Combobox
               id="merchant-reg-country"
-              selectSize="sm"
+              dataTestId="merchant-reg-country-select"
+              options={countryOptions}
               value={regCountryPreset}
-              onChange={(e) => setRegCountryPreset(e.target.value)}
-            >
-              {COMMON_COUNTRIES.map((item) => (
-                <option key={item.code} value={item.code}>
-                  {item.label}
-                </option>
-              ))}
-              <option value="OTHER">其他国家或地区（手动填写两位代码）</option>
-            </NativeSelect>
+              onValueChange={setRegCountryPreset}
+              placeholder="搜索或选择国家与地区"
+              searchPlaceholder="输入中文名称或简码搜索..."
+              emptyText="未找到匹配地区，可选择「其他国家或地区」"
+            />
             {regCountryPreset === "OTHER" ? (
               <Input
                 type="text"
                 size="sm"
                 maxLength={2}
                 required
-                placeholder="例如：FR / CA"
+                placeholder="输入两位国际国家或地区代码（如 FR、CA）"
                 value={regCountryCustom}
                 onChange={(e) => setRegCountryCustom(e.target.value.toUpperCase())}
                 className="font-mono uppercase"

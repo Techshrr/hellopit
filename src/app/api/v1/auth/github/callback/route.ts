@@ -88,7 +88,7 @@ export async function GET(request: Request) {
     if (outcome.intent === "login") {
       targetPath = outcome.user.emailVerified ? "/" : "/verify-email";
     } else if (outcome.intent === "bind" || outcome.intent === "reauth") {
-      targetPath = "/settings";
+      targetPath = "/settings/connections";
     }
 
     const response = NextResponse.redirect(`${baseUrl}${targetPath}`, {

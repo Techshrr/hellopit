@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { TradeWorkspaceShell } from "@/components/layout/TradeWorkspaceShell";
 import { TradeIntentsWorkspace } from "@/components/marketplace/TradeIntentsWorkspace";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
 import { listMyTradeIntents } from "@/modules/marketplace";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -26,14 +25,10 @@ export default async function TradeIntentsPage(props: {
   const focus = Array.isArray(search.focus) ? search.focus[0] : search.focus;
 
   const db = getDb();
-  const [tabs, nodes, items] = await Promise.all([
-    listActiveTabs(db),
-    listActiveNodes(db),
-    listMyTradeIntents(db, access.auth.accountId, { scope: "all" }),
-  ]);
+  const items = await listMyTradeIntents(db, access.auth.accountId, { scope: "all" });
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
+    <TradeWorkspaceShell viewer={access.auth.user} activeKey="intents">
       <Card>
         <CardHeader>
           <CardTitle as="h1" className="text-base">交易意向工作台</CardTitle>
@@ -45,6 +40,6 @@ export default async function TradeIntentsPage(props: {
           <TradeIntentsWorkspace initialItems={items} focusPublicId={focus} />
         </CardContent>
       </Card>
-    </SiteShell>
+    </TradeWorkspaceShell>
   );
 }

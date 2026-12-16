@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { MerchantDirectoryItem } from "@/components/business";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { MerchantWorkspaceShell } from "@/components/layout/MerchantWorkspaceShell";
 import { NewMerchantClient } from "@/components/merchant/NewMerchantClient";
 import {
   buttonVariants,
@@ -16,7 +16,6 @@ import {
 } from "@/components/ui";
 import { cn } from "@/design-system";
 import { listMyMerchants } from "@/modules/merchant";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -32,14 +31,10 @@ export default async function NewMerchantPage() {
   if (access.state === "unverified") redirect("/verify-email");
 
   const db = getDb();
-  const [tabs, nodes, myMerchants] = await Promise.all([
-    listActiveTabs(db),
-    listActiveNodes(db),
-    listMyMerchants(db, access.auth.accountId),
-  ]);
+  const myMerchants = await listMyMerchants(db, access.auth.accountId);
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
+    <MerchantWorkspaceShell viewer={access.auth.user} activeKey="new">
       <Card>
         <CardHeader>
           <CardTitle as="h1" className="text-base">商家入驻与主体创建</CardTitle>
@@ -74,6 +69,6 @@ export default async function NewMerchantPage() {
           ) : null}
         </CardContent>
       </Card>
-    </SiteShell>
+    </MerchantWorkspaceShell>
   );
 }

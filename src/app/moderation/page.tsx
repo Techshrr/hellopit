@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { ProfileShell } from "@/components/layout/ProfileShell";
+import { WorkspaceShell } from "@/components/layout/WorkspaceShell";
 import { ModerationWorkbenchClient } from "@/components/moderation/ModerationWorkbenchClient";
 import { Alert, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
 import { getModerationDb, listModerationLogs, listReports } from "@/modules/moderation";
-import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
+import { listActiveNodes } from "@/modules/taxonomy";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -25,27 +26,37 @@ export default async function ModerationPage() {
   }
 
   const db = getDb();
-  const [tabs, nodes] = await Promise.all([listActiveTabs(db), listActiveNodes(db)]);
   const role = access.auth.user.role;
 
   if (role !== "moderator" && role !== "admin") {
     return (
-      <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
+      <ProfileShell viewer={access.auth.user}>
         <Alert variant="error" className="text-xs">
           无权访问社区治理与审计页面（仅版主与管理员可见）。
         </Alert>
-      </SiteShell>
+      </ProfileShell>
     );
   }
 
   const actor = { accountId: access.auth.accountId, role };
-  const [reportItems, logItems] = await Promise.all([
+  const [nodes, reportItems, logItems] = await Promise.all([
+    listActiveNodes(db),
     listReports(getModerationDb(), actor, { limit: 50 }),
     listModerationLogs(getModerationDb(), actor, { limit: 50 }),
   ]);
 
   return (
-    <SiteShell tabs={tabs} nodes={nodes} viewer={access.auth.user}>
+    <WorkspaceShell
+      viewer={access.auth.user}
+      title="社区治理台"
+      subtitle="查看版块举报受理队列与不可篡改审计日志。"
+      activeKey="moderation"
+      navItems={[
+        { key: "moderation", label: "举报与审计队列", href: "/moderation" },
+        { key: "my-reports", label: "我的举报记录", href: "/moderation/my-reports" },
+        ...(role === "admin" ? [{ key: "admin", label: "超级管理员后台", href: "/admin" }] : []),
+      ]}
+    >
       <Card>
         <CardHeader>
           <CardTitle as="h1" className="text-base">社区治理与审计日志工作台</CardTitle>
@@ -61,6 +72,6 @@ export default async function ModerationPage() {
           />
         </CardContent>
       </Card>
-    </SiteShell>
+    </WorkspaceShell>
   );
 }

@@ -18,9 +18,9 @@ export function HelloPitLogoMark({
       fill="none"
       aria-hidden="true"
     >
-      <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill="#143A36" />
-      <path d="M10.25 9.5V22.5M21.75 13V22.5M10.25 16H21.75" stroke="#F9FAF8" strokeWidth="2.5" strokeLinecap="round" />
-      <circle cx="21.75" cy="9.25" r="2.25" fill="#E59838" />
+      <rect x="1.5" y="1.5" width="29" height="29" rx="7.5" fill="#111827" />
+      <path d="M10.25 9.5V22.5M21.75 13V22.5M10.25 16H21.75" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="21.75" cy="9.25" r="2.25" fill="#2563EB" />
     </svg>
   );
 }

@@ -4,12 +4,10 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { FileText, History, ShieldCheck } from "lucide-react";
 import {
-  Alert,
   Badge,
   buttonVariants,
   Card,
   CardContent,
-  CardHeader,
   InlineCode,
 } from "@/components/ui";
 import { cn } from "@/design-system";
@@ -40,7 +38,7 @@ const POLICY_GROUPS: Array<{ title: string; slugs: string[] }> = [
     slugs: ["merchant-terms", "trade-disclaimer"],
   },
   {
-    title: "版权、治理与技术说明",
+    title: "版权、治理与说明",
     slugs: ["ip-copyright-policy", "content-reporting-policy", "cookie-policy"],
   },
 ];
@@ -71,8 +69,8 @@ export function LegalDocumentReader({
   }, [renderedHtml, tocItems]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
-      {/* 移动端顶部政策切换与目录 */}
+    <div className="space-y-5">
+      {/* 移动端顶部切换栏 */}
       <div className="space-y-3 lg:hidden">
         <div className="flex items-center justify-between gap-2">
           <Link href="/legal" className={cn(buttonVariants({ variant: "outline", size: "xs" }))}>
@@ -109,7 +107,7 @@ export function LegalDocumentReader({
         {tocItems.length > 0 ? (
           <details className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-3.5 py-2.5 text-xs">
             <summary className="cursor-pointer font-medium text-[var(--hp-text-primary)]">
-              本页章节目录（{tocItems.length} 节）
+              本页目录（{tocItems.length} 节）
             </summary>
             <ol className="mt-2 space-y-1.5 border-t border-[var(--hp-divider)] pt-2">
               {tocItems.map((item) => (
@@ -127,9 +125,9 @@ export function LegalDocumentReader({
         ) : null}
       </div>
 
-      <div className="flex items-start gap-6">
-        {/* 桌面端左栏：8 份政策分组目录 */}
-        <aside className="hidden w-56 shrink-0 space-y-5 lg:sticky lg:top-20 lg:block">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[216px_minmax(0,1fr)] xl:grid-cols-[216px_minmax(0,1fr)_200px]">
+        {/* 左栏：政策分组目录 */}
+        <aside className="hidden space-y-4 lg:sticky lg:top-20 lg:block">
           <div className="space-y-4 rounded-[var(--hp-radius-lg)] border border-[var(--hp-border)] bg-[var(--hp-surface)] p-3.5">
             <Link
               href="/legal"
@@ -184,64 +182,49 @@ export function LegalDocumentReader({
           </div>
         </aside>
 
-        {/* 中央主阅读区 */}
-        <article className="min-w-0 flex-1 space-y-5">
+        {/* 中央主阅读区（清爽单一文档头，无嵌套框堆叠） */}
+        <article className="min-w-0 space-y-6">
           <Card>
-            <CardHeader className="space-y-3 border-b border-[var(--hp-divider)] pb-4">
+            <div className="border-b border-[var(--hp-divider)] px-6 py-5 sm:px-8">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={isDraft ? "warning" : "success"}>
-                  {isDraft ? "草案底稿 · 待律师终审" : "现行生效版本"}
-                </Badge>
                 {active ? (
-                  <Badge variant="subtle" className="font-mono">
-                    v{active.version}
+                  <Badge variant={isDraft ? "neutral" : "success"}>
+                    {isDraft ? `草案 ${active.version}` : `v${active.version}`}
                   </Badge>
                 ) : null}
-                {active?.isMajorRevision ? <Badge variant="danger">重大修订</Badge> : null}
-                <Badge variant="outline">{formatLegalScope(currentDoc.requiredAtScope)}</Badge>
+                {active?.isMajorRevision ? <Badge variant="warning">重大修订</Badge> : null}
+                <span className="text-xs text-[var(--hp-text-muted)]">
+                  {formatLegalScope(currentDoc.requiredAtScope)}
+                </span>
               </div>
 
-              <h1 className="text-xl font-semibold tracking-tight text-[var(--hp-text-primary)] sm:text-2xl">
+              <h1 className="mt-2.5 text-xl font-semibold tracking-tight text-[var(--hp-text-primary)] sm:text-2xl">
                 {active?.title ?? currentDoc.defaultTitleZhCn}
               </h1>
 
               {active ? (
-                <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-[var(--hp-text-muted)]">
-                  <span>生效日期：{formatDateTimeCn(active.effectiveAt)}</span>
-                  <span>发布更新：{formatDateTimeCn(active.publishedAt)}</span>
-                  <span>文档语言：{active.effectiveLocale === "zh-CN" ? "简体中文" : active.effectiveLocale}</span>
-                </div>
+                <p className="mt-2 text-xs text-[var(--hp-text-muted)]">
+                  生效日期：{formatDateTimeCn(active.effectiveAt)} · 最近更新：{formatDateTimeCn(active.publishedAt)}
+                  {isDraft ? " · 当前为正式上线前公开草案，主体与管辖条款待确认后由执业律师审定生效" : ""}
+                </p>
               ) : null}
-            </CardHeader>
+            </div>
 
-            <CardContent className="space-y-5 pt-5">
+            <CardContent className="space-y-6 px-6 py-6 sm:px-8">
               {active ? (
                 <>
-                  {isDraft ? (
-                    <Alert variant="info" className="text-xs leading-relaxed">
-                      本文本为 HelloPit 结合真实系统架构编制的完整中文政策草案。其中标注「待运营主体确认」的公司主体、官方邮箱与法律管辖条款，须在正式商业上线前确认并经适用法域执业律师审定后发布为正式版本。
-                    </Alert>
-                  ) : null}
-
-                  {active.summary ? (
-                    <div className="rounded-[var(--hp-radius-md)] bg-[var(--hp-surface-sunken)] px-4 py-3 text-sm leading-relaxed text-[var(--hp-text-secondary)]">
-                      <span className="font-medium text-[var(--hp-text-primary)]">核心摘要：</span>
-                      {active.summary}
-                    </div>
-                  ) : null}
-
                   <div
                     ref={proseRef}
                     className={cn(
                       "hp-legal-prose break-words text-[15px] leading-7 text-[var(--hp-text-secondary)]",
                       "[&_h1]:hidden",
-                      "[&_h2]:mt-7 [&_h2]:mb-3 [&_h2]:border-b [&_h2]:border-[var(--hp-divider)] [&_h2]:pb-1.5 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-[var(--hp-text-primary)]",
+                      "[&_h2]:mt-8 [&_h2]:mb-3 [&_h2]:border-b [&_h2]:border-[var(--hp-divider)] [&_h2]:pb-2 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-[var(--hp-text-primary)] first:[&_h2]:mt-0",
                       "[&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-[var(--hp-text-primary)]",
                       "[&_p]:mb-3.5",
                       "[&_strong]:font-semibold [&_strong]:text-[var(--hp-text-primary)]",
                       "[&_ul]:mb-3.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mb-3.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mb-1.5",
                       "[&_a]:text-[var(--hp-accent-fg)] [&_a]:underline [&_a]:underline-offset-2",
-                      "[&_blockquote]:my-4 [&_blockquote]:rounded-r-[var(--hp-radius-md)] [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--hp-accent)] [&_blockquote]:bg-[var(--hp-surface-sunken)] [&_blockquote]:px-4 [&_blockquote]:py-2.5 [&_blockquote]:text-sm",
+                      "[&_blockquote]:my-4 [&_blockquote]:rounded-[var(--hp-radius-md)] [&_blockquote]:border [&_blockquote]:border-[var(--hp-border)] [&_blockquote]:bg-[var(--hp-surface-sunken)] [&_blockquote]:px-4 [&_blockquote]:py-3 [&_blockquote]:text-sm",
                       "[&_blockquote_p:last-child]:mb-0",
                       "[&_code]:rounded [&_code]:bg-[var(--hp-surface-sunken)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs [&_code]:text-[var(--hp-text-primary)]",
                       "[&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_table]:text-xs",
@@ -262,33 +245,32 @@ export function LegalDocumentReader({
                     </div>
                   ) : null}
 
-                  <details className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)]/55 px-4 py-3 text-xs">
-                    <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-[var(--hp-text-primary)]">
+                  <details className="border-t border-[var(--hp-divider)] pt-4 text-xs">
+                    <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-[var(--hp-text-muted)] hover:text-[var(--hp-text-primary)]">
                       <span className="inline-flex items-center gap-1.5">
-                        <History className="h-3.5 w-3.5 text-[var(--hp-text-muted)]" aria-hidden="true" />
-                        <span>版本历史与内容校验信息（共 {Math.max(1, versionHistory.length)} 个版本）</span>
+                        <History className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>查看版本记录与校验摘要（{Math.max(1, versionHistory.length)} 个版本）</span>
                       </span>
-                      <span className="text-[var(--hp-text-muted)]">展开查看</span>
+                      <span>展开</span>
                     </summary>
-                    <div className="mt-3 space-y-2.5 border-t border-[var(--hp-divider)] pt-3">
-                      <div className="text-[var(--hp-text-muted)]">
-                        当前内容 SHA-256 校验摘要：<InlineCode>{active.contentSha256}</InlineCode>
+                    <div className="mt-3 space-y-2.5 text-xs text-[var(--hp-text-muted)]">
+                      <div>
+                        内容 SHA-256：<InlineCode>{active.contentSha256}</InlineCode>
                       </div>
                       {versionHistory.length > 0 ? (
-                        <ul className="space-y-2">
+                        <ul className="divide-y divide-[var(--hp-divider)] rounded-[var(--hp-radius-md)] border border-[var(--hp-border)]">
                           {versionHistory.map((item) => (
                             <li
                               key={item.publicId}
-                              className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--hp-radius-sm)] bg-[var(--hp-surface)] px-3 py-2"
+                              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
                             >
                               <div className="space-y-0.5">
                                 <div className="font-medium text-[var(--hp-text-primary)]">
-                                  v{item.version}{" "}
-                                  {item.isMajorRevision ? "· 重大修订" : ""}
+                                  v{item.version} {item.isMajorRevision ? "· 重大修订" : ""}
                                 </div>
-                                <div className="text-[var(--hp-text-muted)]">{item.summary}</div>
+                                <div>{item.summary}</div>
                               </div>
-                              <div className="text-[var(--hp-text-muted)] tabular-nums">
+                              <div className="tabular-nums">
                                 生效：{formatDateTimeCn(item.effectiveAt)}
                               </div>
                             </li>
@@ -304,21 +286,18 @@ export function LegalDocumentReader({
             </CardContent>
           </Card>
 
-          {/* 相关政策推荐 */}
           {relatedDocs.length > 0 ? (
-            <Card>
-              <CardHeader className="pb-2">
-                <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--hp-text-primary)]">
-                  <FileText className="h-4 w-4 text-[var(--hp-accent)]" aria-hidden="true" />
-                  <span>相关政策与规则</span>
-                </div>
-              </CardHeader>
-              <CardContent className="grid gap-2.5 sm:grid-cols-3">
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--hp-text-muted)]">
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>其他相关政策</span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
                 {relatedDocs.map((rel) => (
                   <Link
                     key={rel.slug}
                     href={`/legal/${rel.slug}`}
-                    className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)]/60 p-3 no-underline transition-colors hover:border-[var(--hp-accent)]/45 hover:bg-[var(--hp-surface-hover)]"
+                    className="rounded-[var(--hp-radius-lg)] border border-[var(--hp-border)] bg-[var(--hp-surface)] p-3.5 no-underline transition-colors hover:border-[var(--hp-accent)]/40 hover:bg-[var(--hp-surface-hover)]"
                   >
                     <div className="text-xs font-semibold text-[var(--hp-text-primary)]">
                       {rel.defaultTitleZhCn}
@@ -328,14 +307,14 @@ export function LegalDocumentReader({
                     </div>
                   </Link>
                 ))}
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           ) : null}
         </article>
 
-        {/* 桌面端右栏：本页章节目录 */}
+        {/* 右栏：本页目录 */}
         {tocItems.length > 0 ? (
-          <aside className="hidden w-48 shrink-0 xl:sticky xl:top-20 xl:block">
+          <aside className="hidden xl:sticky xl:top-20 xl:block">
             <div className="rounded-[var(--hp-radius-lg)] border border-[var(--hp-border)] bg-[var(--hp-surface)] p-3.5 text-xs">
               <div className="mb-2.5 font-semibold text-[var(--hp-text-primary)]">本页目录</div>
               <ol className="space-y-1.5 border-l border-[var(--hp-divider)] pl-3">

@@ -35,8 +35,10 @@ export {
 export {
   createReply,
   getReplyByFloor,
+  listPublicRepliesByAuthor,
   listTopicReplies,
   resolveFloorPage,
+  type AuthorPublicReplySummary,
   type PublicReplyItem,
   type ReplyPageResult,
 } from "./reply-service";
