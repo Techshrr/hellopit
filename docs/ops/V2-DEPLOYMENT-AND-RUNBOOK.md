@@ -21,8 +21,26 @@
 3. **内置独立运维与隔离更新组件（打包于镜像 `/app/dist/`）**
    - `node dist/migrate.cjs`：两阶段 PostgreSQL 迁移执行器（对应开发态 `pnpm db:migrate`）。
    - `node dist/init-setup-token.cjs`：首位 Super Admin 一次性初始化凭证签发工具（对应开发态 `pnpm db:init-setup-token`）。
-   - `node dist/updater.cjs`：独立特权在线更新守护进程（建议运行于宿主机隔离进程，通过 `127.0.0.1:5432` 访问 PostgreSQL 与 `.env` 版本标签切换）。
+   - `node dist/updater.cjs`：独立特权在线更新守护进程（建议运行于宿主机隔离 `systemd` 服务，在进程环境中将 `DATABASE_URL`/`REDIS_URL` 覆盖为宿主机 `127.0.0.1:5432`/`127.0.0.1:6379`，不要修改 `.env` 文件内的 `postgres`/`redis` 容器主机名，避免容器内迁移与服务启动失败）。
    - `node dist/bootstrap-allowlist.cjs`：**紧急运维恢复工具**（仅限灾难恢复，不再作为正常安装流程）。
+
+### 1.1 反向代理、SSE 与 `.env` Shell 兼容要点
+- **包含尖括号的 `MAIL_FROM` 务必加双引号**：如 `MAIL_FROM="HelloPit <noreply@example.com>"`，防止 bash / systemd 读取或 `source .env` 时把 `<...>` 误解析为输入重定向。
+- **反代 SSE 禁缓冲与安全头**：经实机验证，Next.js 全局响应默认未在框架层下发全部反代级安全响应头，Caddy 生产配置建议统一设置 `flush_interval -1` 与基础安全头：
+  ```caddyfile
+  community.example.com {
+    encode zstd gzip
+    header {
+      X-Content-Type-Options "nosniff"
+      X-Frame-Options "DENY"
+      Referrer-Policy "strict-origin-when-cross-origin"
+      Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    }
+    reverse_proxy 127.0.0.1:3000 {
+      flush_interval -1
+    }
+  }
+  ```
 4. **有状态基础设施（均仅监听 `127.0.0.1`）**
    - `postgres:17-alpine`（`127.0.0.1:5432`）：持久化卷 `hellopit_pg_data`（`/var/lib/postgresql/data`）。
    - `redis:7-alpine`（`127.0.0.1:6379`）：开启 AOF（`redis-server --appendonly yes`），持久化卷 `hellopit_redis_data`（`/data`）。
