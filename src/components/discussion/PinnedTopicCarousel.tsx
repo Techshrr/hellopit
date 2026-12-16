@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, ListFilter, Pause, Pin, Play } from "lucide-react";
 import {
   Badge,
@@ -40,6 +40,7 @@ export function PinnedTopicCarousel({
   const [focused, setFocused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [allOpen, setAllOpen] = useState(false);
+  const touchStartXRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
@@ -97,13 +98,30 @@ export function PinnedTopicCarousel({
             setFocused(false);
           }
         }}
+        onTouchStart={(e) => {
+          if (e.touches.length === 1) {
+            touchStartXRef.current = e.touches[0]!.clientX;
+          }
+        }}
+        onTouchEnd={(e) => {
+          const startX = touchStartXRef.current;
+          touchStartXRef.current = null;
+          if (startX === null || isSingle || e.changedTouches.length === 0) return;
+          const dx = e.changedTouches[0]!.clientX - startX;
+          if (Math.abs(dx) < 36) return;
+          if (dx < 0) {
+            stepNext();
+          } else {
+            stepPrev();
+          }
+        }}
         className={cn(
           "flex h-11 items-center justify-between gap-2 border-b border-[var(--hp-divider)] bg-[var(--hp-surface-sunken)]/65 px-3 sm:px-4",
           className
         )}
       >
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-          <span className="inline-flex shrink-0 items-center gap-1 text-[var(--hp-accent)]">
+          <span className="hidden shrink-0 items-center gap-1 text-[var(--hp-accent)] sm:inline-flex">
             <Pin className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
 
@@ -187,7 +205,7 @@ export function PinnedTopicCarousel({
               aria-label={paused ? "继续轮播" : "暂停轮播"}
               aria-pressed={paused}
               onClick={() => setPaused((p) => !p)}
-              className="hidden h-7 w-7 px-0 sm:inline-flex"
+              className="inline-flex h-7 w-7 px-0"
             >
               {paused ? (
                 <Play className="h-3 w-3" aria-hidden="true" />

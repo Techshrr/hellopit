@@ -10,21 +10,22 @@
 依据 `Dockerfile` 与 `docker-compose.yml`，HelloPit V2 采用**同仓库、同 Docker 镜像、独立双进程**的自托管 Modular Monolith 架构：
 
 1. **Web 服务进程（`web`）**
+   - 镜像与网络：`image: ${HELLOPIT_IMAGE_REPO:-hellopit}:${HELLOPIT_APP_VERSION:-2.0.0-rc.1}`，读取 `.env` 并覆盖容器内网连接；默认绑定 `${WEB_BIND_HOST:-127.0.0.1}:${WEB_PORT:-3000}:3000` 交由 Caddy / Nginx 等反向代理终结 TLS，禁止裸露数据库与缓存端口至公网。
    - 启动命令：`sh -c "node dist/migrate.cjs && exec node server.js"`
    - 监听端口：`PORT=3000`（`HOSTNAME="0.0.0.0"`），承载 Next.js SSR / Server Components、REST API（`/api/v1/*`）与双轨 SSE 实时流（公开 `/api/v1/stream/community` 与私有 `/api/v1/notifications/stream`）。
    - 容器健康检查：`GET http://127.0.0.1:3000/api/health`，停机宽限期 `stop_grace_period: 15s`。
 2. **后台异步 Worker 进程（`worker`）**
    - 启动命令：`sh -c "node dist/migrate.cjs && exec node dist/worker.cjs"`
-   - 职责：Outbox 邮件与通知事件可靠投递、BullMQ 队列消费与指数退避重试、双盲评价到期自动公开、Trade Intent 自动过期、完成确认超时退回 `InProgress`、交易长期无活动自动过期、`Trade Topic` 30 天无新回复过期、商家认证到期提醒与失效联动、Trust Level 自动评估与热门分重算、孤儿媒体清理与隐私导出任务。
+   - 职责：Outbox 邮件与通知事件可靠投递、BullMQ 队列消费与指数退避重试、置顶帖到期清理（5 分钟周期）、双盲评价到期自动公开、Trade Intent 自动过期、完成确认超时退回 `InProgress`、交易长期无活动自动过期、`Trade Topic` 30 天无新回复过期、商家认证到期提醒与失效联动、Trust Level 自动评估与热门分重算、孤儿媒体清理与隐私导出任务。
    - 停机宽限期：`stop_grace_period: 15s`。
 3. **内置独立运维与隔离更新组件（打包于镜像 `/app/dist/`）**
    - `node dist/migrate.cjs`：两阶段 PostgreSQL 迁移执行器（对应开发态 `pnpm db:migrate`）。
    - `node dist/init-setup-token.cjs`：首位 Super Admin 一次性初始化凭证签发工具（对应开发态 `pnpm db:init-setup-token`）。
-   - `node dist/updater.cjs`：独立特权在线更新守护进程（与 Web 进程权限隔离）。
+   - `node dist/updater.cjs`：独立特权在线更新守护进程（建议运行于宿主机隔离进程，通过 `127.0.0.1:5432` 访问 PostgreSQL 与 `.env` 版本标签切换）。
    - `node dist/bootstrap-allowlist.cjs`：**紧急运维恢复工具**（仅限灾难恢复，不再作为正常安装流程）。
-4. **有状态基础设施**
-   - `postgres:17-alpine`：持久化卷 `hellopit_pg_data`（`/var/lib/postgresql/data`）。
-   - `redis:7-alpine`：开启 AOF（`redis-server --appendonly yes`），持久化卷 `hellopit_redis_data`（`/data`）。
+4. **有状态基础设施（均仅监听 `127.0.0.1`）**
+   - `postgres:17-alpine`（`127.0.0.1:5432`）：持久化卷 `hellopit_pg_data`（`/var/lib/postgresql/data`）。
+   - `redis:7-alpine`（`127.0.0.1:6379`）：开启 AOF（`redis-server --appendonly yes`），持久化卷 `hellopit_redis_data`（`/data`）。
 
 ---
 

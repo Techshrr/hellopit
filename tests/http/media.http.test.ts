@@ -64,6 +64,8 @@ describe("T08 真实 Next.js HTTP 图片上传门禁与 SVG 拦截测试", () =>
         username: "http_t08_u1",
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(regRes.status).toBe(201);

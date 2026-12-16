@@ -84,6 +84,8 @@ describe("T13 真实 Next.js HTTP 收藏、关注与个人 Ignore 信息流隔�
         username,
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

@@ -146,6 +146,8 @@ describe("V2-T03 真实 Next.js HTTP 全站中央邮箱白名单、OAuth 与存�
         username,
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(regRes.status).toBe(201);
@@ -172,6 +174,8 @@ describe("V2-T03 真实 Next.js HTTP 全站中央邮箱白名单、OAuth 与存�
           username: "http_t03_bad1",
           password: "Password123!",
           turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
         }),
       });
       expect(regRes.status).toBe(403);
@@ -337,6 +341,19 @@ describe("V2-T03 真实 Next.js HTTP 全站中央邮箱白名单、OAuth 与存�
       { headers: { Cookie: ghFlow1, "x-real-ip": "10.63.1.5" }, redirect: "manual" }
     );
     expect(ghCb1.status).toBe(302);
+    expect(ghCb1.headers.get("location")).toBe(`${server.baseUrl}/oauth/consent`);
+    const ghPending1 = extractCookiePair(getSetCookies(ghCb1), "hellopit_oauth_pending");
+    const ghComplete1 = await fetch(`${server.baseUrl}/api/v1/auth/github/complete-signup`, {
+      method: "POST",
+      headers: {
+        Origin: server.baseUrl,
+        Cookie: ghPending1,
+        "Content-Type": "application/json",
+        "x-real-ip": "10.63.1.5",
+      },
+      body: JSON.stringify({ acceptLegalConsent: true }),
+    });
+    expect(ghComplete1.status).toBe(201);
 
     // 4b. 同时注册普通密码账号 tempuser@t03temp.example
     const tempSessionCookie = await registerAndVerifyUser(

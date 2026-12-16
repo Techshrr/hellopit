@@ -6,13 +6,13 @@
 
 ## 1. 自托管架构与同镜像多进程模型
 
-HelloPit 采用自托管 Docker 部署架构，不依赖 Serverless 平台专有特性，同一个生产镜像（`Dockerfile`）按职责启动四个协同组件：
+HelloPit 采用自托管 Docker 部署架构，不依赖 Serverless 平台专有特性，同一个生产镜像（`Dockerfile`，包含 `.next/standalone`、`.next/static`、`public` 静态资源、`dist/*` 与 `drizzle/` 迁移脚本）按职责启动多个协同组件：
 
-1. **PostgreSQL 17**：存储全部核心业务关系数据、不可篡改审计与流水、全文搜索索引。
-2. **Redis 7 (`--appendonly yes`)**：有状态会话二级缓存、频控计数、BullMQ 队列、SSE Pub/Sub 广播与 900 秒近期环形回放缓冲。
-3. **Web 进程（`web`）**：执行 `node dist/migrate.cjs && exec node server.js`，对外提供 SSR、REST JSON API 与 SSE 实时流，零 Shell/Docker 宿主机特权。
-4. **Worker 进程（`worker`）**：执行 `node dist/migrate.cjs && exec node dist/worker.cjs`，负责异步邮件投递、置顶过期扫描（5 分钟周期）、交易与意向定时过期、评价双盲到期公开、孤儿媒体清理与每日热榜重算。
-5. **隔离升级守护进程（`dist/updater.cjs`）**：部署于独立特权守护进程或容器，负责离线/在线镜像切换、`pg_dump` 备份与健康失败回滚。
+1. **PostgreSQL 17（仅绑定 `127.0.0.1:5432`）**：存储全部核心业务关系数据、不可篡改审计与流水、全文搜索索引。
+2. **Redis 7 (`--appendonly yes`，仅绑定 `127.0.0.1:6379`)**：有状态会话二级缓存、频控计数、BullMQ 队列、SSE Pub/Sub 广播与 900 秒近期环形回放缓冲。
+3. **Web 进程（`web`，默认绑定 `127.0.0.1:3000` 交由反向代理 HTTPS 终结）**：镜像标签 `${HELLOPIT_IMAGE_REPO:-hellopit}:${HELLOPIT_APP_VERSION:-2.0.0-rc.1}`，读取 `.env` 并覆写容器内部 `DATABASE_URL` / `REDIS_URL`，执行 `node dist/migrate.cjs && exec node server.js`，对外提供 SSR、REST JSON API 与 SSE 实时流，零 Shell/Docker 宿主机特权。
+4. **Worker 进程（`worker`）**：与 Web 共用版本化镜像及 `.env`，执行 `node dist/migrate.cjs && exec node dist/worker.cjs`，负责异步邮件投递、置顶过期扫描（5 分钟周期）、交易与意向定时过期、评价双盲到期公开、孤儿媒体清理与每日热榜重算。
+5. **隔离升级守护进程（`dist/updater.cjs`）**：部署于独立特权守护进程或宿主机 `systemd` 服务，经宿主机回环 `127.0.0.1:5432` 连接 PostgreSQL，负责离线/在线镜像切换、`pg_dump` 备份与健康失败回滚。
 
 ---
 

@@ -168,7 +168,7 @@ describe("V2-T18 跨模块安全渗透矩阵与真实 Next.js HTTP 全链路回�
     const res = await fetch(`${server.baseUrl}/api/v1/auth/register`, {
       method: "POST",
       headers: { Origin: server.baseUrl, "Content-Type": "application/json", "x-real-ip": ip },
-      body: JSON.stringify({ email, username, password: "Password123!", turnstileToken: "ok" }),
+      body: JSON.stringify({ email, username, password: "Password123!", turnstileToken: "ok" , acceptTermsOfService: true, acceptPrivacyPolicy: true}),
     });
     expect(res.status).toBe(201);
     const cookie = extractCookiePair(getSetCookies(res), "hellopit_session");
@@ -201,6 +201,8 @@ describe("V2-T18 跨模块安全渗透矩阵与真实 Next.js HTTP 全链路回�
           username: "t18_badreg",
           password: "Password123!",
           turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
         }),
       });
       expect(regBad.status).toBe(403);
@@ -242,6 +244,8 @@ describe("V2-T18 跨模块安全渗透矩阵与真实 Next.js HTTP 全链路回�
         username: "t18_crlf",
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect([400, 403]).toContain(regCrlf.status);
@@ -289,8 +293,21 @@ describe("V2-T18 跨模块安全渗透矩阵与真实 Next.js HTTP 全链路回�
       { headers: { Cookie: flow1, "x-real-ip": "10.58.3.1" }, redirect: "manual" }
     );
     expect(cb1.status).toBe(302);
+    expect(cb1.headers.get("location")).toBe(`${server.baseUrl}/oauth/consent`);
+    const pending1 = extractCookiePair(getSetCookies(cb1), "hellopit_oauth_pending");
+    const complete1 = await fetch(`${server.baseUrl}/api/v1/auth/github/complete-signup`, {
+      method: "POST",
+      headers: {
+        Origin: server.baseUrl,
+        Cookie: pending1,
+        "Content-Type": "application/json",
+        "x-real-ip": "10.58.3.1",
+      },
+      body: JSON.stringify({ acceptLegalConsent: true }),
+    });
+    expect(complete1.status).toBe(201);
     // 注册/登录了未验证邮箱账户后，访问需验证 Member 的接口必须返回 403 EMAIL_NOT_VERIFIED
-    const unverifiedCookie = extractCookiePair(getSetCookies(cb1), "hellopit_session");
+    const unverifiedCookie = extractCookiePair(getSetCookies(complete1), "hellopit_session");
     const blockedTopic = await fetch(`${server.baseUrl}/api/v1/topics`, {
       method: "POST",
       headers: { Origin: server.baseUrl, Cookie: unverifiedCookie, "Content-Type": "application/json" },

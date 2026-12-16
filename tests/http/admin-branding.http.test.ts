@@ -105,6 +105,8 @@ describe("网站动态品牌资产管理 HTTP 集成测试", () => {
         username,
         password: "Password!234",
         turnstileToken: "pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
         acceptTerms: true,
         acceptPrivacy: true,
       }),

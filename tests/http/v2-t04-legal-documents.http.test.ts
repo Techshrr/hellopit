@@ -101,6 +101,8 @@ describe("V2-T04 真实 Next.js HTTP 法律文档公开读取、409 重大修订
         username,
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

@@ -71,6 +71,8 @@ describe("V2-T09 真实 Next.js HTTP 商家创建门槛、唯一 Owner 注销拦
         username,
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

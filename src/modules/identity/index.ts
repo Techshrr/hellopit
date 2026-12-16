@@ -57,7 +57,10 @@ export {
   type UpdateAccountPreferencesInput,
 } from "./preferences-service";
 export {
+  cancelPendingGitHubOAuthSignup,
+  completePendingGitHubOAuthSignup,
   getAccountCredentialsSummary,
+  getPendingGitHubOAuthSignup,
   handleGitHubOAuthCallback,
   isSessionReauthenticated,
   markSessionReauthenticated,
@@ -70,6 +73,7 @@ export {
   type GitHubOAuthIntent,
   type IdentityOAuthDeps,
   type OAuthCallbackOutcome,
+  type PendingGitHubSignupPreview,
 } from "./oauth-service";
 export {
   confirmPasswordReset,

@@ -81,6 +81,8 @@ describe("V2-T11 真实 Next.js HTTP 商家公开主页 SSR、搜索发现与 TL
         username,
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

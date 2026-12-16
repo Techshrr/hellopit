@@ -78,6 +78,8 @@ describe("V2-T10 真实 Next.js HTTP 认证材料上传、Admin 审核查阅、�
         username,
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

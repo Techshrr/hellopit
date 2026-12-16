@@ -83,6 +83,8 @@ describe("T20 真实 Next.js HTTP 隐藏 404、Sitemap 排除、Disputed 警示�
         username,
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

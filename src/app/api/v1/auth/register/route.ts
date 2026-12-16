@@ -4,11 +4,7 @@ import {
   registerWithEmail,
   resolveAccountIdByPublicId,
 } from "@/modules/identity";
-import {
-  ensureLegalCatalogSeeded,
-  listPublicLegalDocuments,
-  recordLegalAcceptances,
-} from "@/modules/legal";
+import { recordRegistrationLegalAcceptances } from "@/modules/legal";
 import { getDb } from "@/shared/db";
 import { jsonNoStore, setSessionCookie } from "@/shared/security";
 import {
@@ -27,6 +23,7 @@ const registerSchema = z.object({
   turnstileToken: z.string().min(1, "请完成人机验证"),
   inviteCode: z.string().trim().max(64).optional(),
   emailVerificationCode: z.string().trim().max(16).optional(),
+  acceptLegalConsent: z.boolean().optional(),
   acceptTermsOfService: z.boolean().optional(),
   acceptPrivacyPolicy: z.boolean().optional(),
   requireLegalConsent: z.boolean().optional(),
@@ -40,24 +37,27 @@ export async function POST(request: Request) {
   if ("response" in parsed) return parsed.response;
 
   const {
+    acceptLegalConsent,
     acceptTermsOfService,
     acceptPrivacyPolicy,
-    requireLegalConsent,
+    requireLegalConsent: _requireLegalConsent,
     emailVerificationCode,
     ...coreInput
   } = parsed.data;
+  void _requireLegalConsent;
 
-  const mustVerifyLegalConsent =
-    requireLegalConsent === true ||
-    acceptTermsOfService !== undefined ||
-    acceptPrivacyPolicy !== undefined;
+  const isLegalConsentAccepted =
+    (acceptTermsOfService === true && acceptPrivacyPolicy === true) ||
+    (acceptLegalConsent === true &&
+      acceptTermsOfService !== false &&
+      acceptPrivacyPolicy !== false);
 
-  if (mustVerifyLegalConsent && (!acceptTermsOfService || !acceptPrivacyPolicy)) {
+  if (!isLegalConsentAccepted) {
     return jsonNoStore(
       {
         error: {
           code: "LEGAL_CONSENT_REQUIRED",
-          message: "请先阅读并勾选同意《服务条款》与《隐私政策》",
+          message: "请先阅读并勾选同意服务条款、可接受使用政策、隐私政策与 Cookie 政策",
         },
       },
       { status: 400 }
@@ -74,36 +74,14 @@ export async function POST(request: Request) {
       userAgent: meta.userAgent,
     });
 
-    if (acceptTermsOfService === true && acceptPrivacyPolicy === true) {
-      const db = getDb();
-      const accountId = await resolveAccountIdByPublicId(db, result.user.publicId);
-      if (accountId) {
-        await ensureLegalCatalogSeeded(db);
-        const docs = await listPublicLegalDocuments(db, { locale: "zh-CN" });
-        const items = docs
-          .filter(
-            (doc) =>
-              (doc.slug === "terms-of-service" || doc.slug === "privacy-policy") &&
-              doc.activeVersion !== null
-          )
-          .map((doc) => ({
-            slug: doc.slug,
-            version: doc.activeVersion!.version,
-            locale: doc.activeVersion!.effectiveLocale,
-          }));
-        if (items.length > 0) {
-          await recordLegalAcceptances(
-            { db },
-            {
-              accountId,
-              actionContext: "registration",
-              items,
-              ipAddress: meta.remoteIp,
-              userAgent: meta.userAgent,
-            }
-          );
-        }
-      }
+    const db = getDb();
+    const accountId = await resolveAccountIdByPublicId(db, result.user.publicId);
+    if (accountId) {
+      await recordRegistrationLegalAcceptances(db, {
+        accountId,
+        ipAddress: meta.remoteIp,
+        userAgent: meta.userAgent,
+      });
     }
 
     const response = jsonNoStore(

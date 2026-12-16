@@ -70,6 +70,8 @@ describe("V2-T06 真实 Next.js HTTP 隐私中心、恢复态入口、失白名�
         username,
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

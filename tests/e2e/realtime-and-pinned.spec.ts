@@ -318,6 +318,25 @@ test.describe.serial("Phase 4–5 多置顶聚合轮播与全站双浏览器实�
       await visitorPage.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
 
+      // 移动端 390px 视口：暂停/继续与下一条手动切换按钮必须可见且无横向溢出
+      await visitorPage.setViewportSize({ width: 390, height: 844 });
+      const mobilePauseBtn = visitorPage.getByRole("button", { name: /继续轮播|暂停轮播/ });
+      const mobileNextBtn = visitorPage.getByRole("button", { name: "下一条置顶" });
+      await expect(mobilePauseBtn).toBeVisible();
+      await expect(mobileNextBtn).toBeVisible();
+      await mobileNextBtn.click();
+      await expect(visitorPage.getByTestId("pinned-carousel-counter")).toHaveText("1/2");
+      await mobilePauseBtn.click();
+      await expect(visitorPage.getByRole("button", { name: /继续轮播|暂停轮播/ })).toHaveAttribute(
+        "aria-pressed",
+        "false"
+      );
+      const hasMobileOverflow = await visitorPage.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth
+      );
+      expect(hasMobileOverflow).toBe(false);
+      await visitorPage.setViewportSize({ width: 1280, height: 800 });
+
       // 第二个会话（管理员）后台取消二号帖置顶，访客页无需刷新自动更新为 1 条静态置顶
       await loginPage(adminPage, adminUser, true);
       await adminPage.goto(`${server.baseUrl}/admin?section=community`, {

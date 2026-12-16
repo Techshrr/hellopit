@@ -157,7 +157,7 @@ describe("T05 真实 Next.js HTTP GitHub OAuth 回调与凭据绑定解绑测试
     );
     expect(badCallback.status).toBe(400);
 
-    // 3. 重新发起后完整携带 flowCookie 回调 -> 302 到 / 且写入 hellopit_session
+    // 3. 首次 GitHub OAuth 回调：未确认协议前严禁建号与发 Session，302 至 /oauth/consent 并写入 pending cookie
     const startRes2 = await fetch(`${server.baseUrl}/api/v1/auth/github/start?intent=login`, {
       redirect: "manual",
     });
@@ -173,8 +173,54 @@ describe("T05 真实 Next.js HTTP GitHub OAuth 回调与凭据绑定解绑测试
       }
     );
     expect(okCallback.status).toBe(302);
-    expect(okCallback.headers.get("location")).toBe(`${server.baseUrl}/`);
-    const sessionCookie = extractCookiePair(getSetCookies(okCallback), "hellopit_session");
+    expect(okCallback.headers.get("location")).toBe(`${server.baseUrl}/oauth/consent`);
+    const pendingCookie = extractCookiePair(getSetCookies(okCallback), "hellopit_oauth_pending");
+    expect(pendingCookie).toContain("hellopit_oauth_pending=");
+    expect(extractCookiePair(getSetCookies(okCallback), "hellopit_session")).toBe("");
+
+    // 确认页展示 GitHub 账号与 4 份注册协议链接，且数据库尚未建号
+    const preAccountRows = await pool.query<{ id: number }>(
+      "SELECT id FROM accounts WHERE email_lower = 't05_http_gh1@example.com'"
+    );
+    expect(preAccountRows.rows).toHaveLength(0);
+
+    const consentPageRes = await fetch(`${server.baseUrl}/oauth/consent`, {
+      headers: { Cookie: pendingCookie },
+    });
+    expect(consentPageRes.status).toBe(200);
+    const consentHtml = await consentPageRes.text();
+    expect(consentHtml).toContain("@t05_http_gh1");
+    expect(consentHtml).toContain("《服务条款》");
+    expect(consentHtml).toContain("《Cookie 政策》");
+
+    // 省略同意或未勾选提交 complete-signup -> 400 LEGAL_CONSENT_REQUIRED（且保留 pendingCookie 可重试）
+    const deniedComplete = await fetch(`${server.baseUrl}/api/v1/auth/github/complete-signup`, {
+      method: "POST",
+      headers: {
+        Origin: server.baseUrl,
+        Cookie: pendingCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({}),
+    });
+    expect(deniedComplete.status).toBe(400);
+    expect(((await deniedComplete.json()) as { error: { code: string } }).error.code).toBe(
+      "LEGAL_CONSENT_REQUIRED"
+    );
+
+    // 明确勾选同意后完成注册 -> 201 颁发 Session 并落库 4 份 registration 同意记录
+    const okComplete = await fetch(`${server.baseUrl}/api/v1/auth/github/complete-signup`, {
+      method: "POST",
+      headers: {
+        Origin: server.baseUrl,
+        Cookie: pendingCookie,
+        "Content-Type": "application/json",
+        "x-real-ip": "10.51.0.1",
+      },
+      body: JSON.stringify({ acceptLegalConsent: true }),
+    });
+    expect(okComplete.status).toBe(201);
+    const sessionCookie = extractCookiePair(getSetCookies(okComplete), "hellopit_session");
     expect(sessionCookie).toContain("hellopit_session=");
 
     const meRes = await fetch(`${server.baseUrl}/api/v1/auth/me`, {
@@ -182,11 +228,43 @@ describe("T05 真实 Next.js HTTP GitHub OAuth 回调与凭据绑定解绑测试
     });
     expect(meRes.status).toBe(200);
     const meJson = (await meRes.json()) as {
-      user: { username: string; trustLevel: number; emailVerified: boolean };
+      user: { publicId: string; username: string; trustLevel: number; emailVerified: boolean };
     };
     expect(meJson.user.username).toBe("t05_http_gh1");
     expect(meJson.user.trustLevel).toBe(0);
     expect(meJson.user.emailVerified).toBe(true);
+
+    const legalAccRows = await pool.query<{ slug: string }>(
+      `SELECT ld.slug
+       FROM legal_acceptances la
+       JOIN legal_documents ld ON ld.id = la.document_id
+       JOIN accounts a ON a.id = la.account_id
+       WHERE a.public_id = $1
+       ORDER BY ld.slug ASC`,
+      [meJson.user.publicId]
+    );
+    expect(legalAccRows.rows.map((r) => r.slug)).toEqual([
+      "acceptable-use-policy",
+      "cookie-policy",
+      "privacy-policy",
+      "terms-of-service",
+    ]);
+
+    // 3.5 已注册老用户再次通过 GitHub OAuth 登录 -> 直接 302 至 /，不经过 /oauth/consent
+    const startRepeat = await fetch(`${server.baseUrl}/api/v1/auth/github/start?intent=login`, {
+      redirect: "manual",
+    });
+    const repeatState = new URL(startRepeat.headers.get("location")!).searchParams.get("state")!;
+    const repeatFlow = extractCookiePair(getSetCookies(startRepeat), "hellopit_oauth_flow");
+    const repeatCb = await fetch(
+      `${server.baseUrl}/api/v1/auth/github/callback?code=http_code_1&state=${encodeURIComponent(repeatState)}`,
+      {
+        headers: { Cookie: repeatFlow, "x-real-ip": "10.51.0.3" },
+        redirect: "manual",
+      }
+    );
+    expect(repeatCb.status).toBe(302);
+    expect(repeatCb.headers.get("location")).toBe(`${server.baseUrl}/`);
 
     // 4. 通过 GitHub intent=reauth 完成重验证后，尝试解绑唯一凭据 GitHub 被拒，设置密码后即可解绑
     const reauthStart = await fetch(`${server.baseUrl}/api/v1/auth/github/start?intent=reauth`, {

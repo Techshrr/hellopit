@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  completePendingGitHubOAuthSignup,
   getSessionContext,
   handleGitHubOAuthCallback,
   reauthenticateWithPassword,
@@ -106,21 +107,36 @@ describe("T05 GitHub OAuth、防接管与双轨凭据绑定解绑 PG/Redis 集�
       })
     ).rejects.toMatchObject({ code: "OAUTH_STATE_INVALID", status: 400 });
 
-    // 正常完成 State + FlowSecret 校验
+    // 正常完成 State + FlowSecret 校验 -> 首次注册先进入 pending_signup，未确认协议禁止建号
     const flow1b = await startGitHubOAuthFlow(deps, { intent: "login" });
-    const loginVerified = await handleGitHubOAuthCallback(deps, {
+    const pendingVerified = await handleGitHubOAuthCallback(deps, {
       state: flow1b.state,
       code: "gh-code-verified",
       flowSecret: flow1b.flowSecret,
       remoteIp: "10.50.0.1",
     });
+    expect(pendingVerified.intent).toBe("pending_signup");
+    if (pendingVerified.intent !== "pending_signup") throw new Error("unreachable");
+
+    await expect(
+      completePendingGitHubOAuthSignup(deps, {
+        pendingToken: pendingVerified.pendingToken,
+        legalConsentAccepted: false,
+        remoteIp: "10.50.0.1",
+      })
+    ).rejects.toMatchObject({ code: "LEGAL_CONSENT_REQUIRED", status: 400 });
+
+    const loginVerified = await completePendingGitHubOAuthSignup(deps, {
+      pendingToken: pendingVerified.pendingToken,
+      legalConsentAccepted: true,
+      remoteIp: "10.50.0.1",
+    });
     expect(loginVerified.intent).toBe("login");
-    if (loginVerified.intent !== "login") throw new Error("unreachable");
     expect(loginVerified.user.emailVerified).toBe(true);
     expect(loginVerified.user.trustLevel).toBe(0);
     expect((await resolveViewerAccess(deps, loginVerified.rawToken)).state).toBe("verified");
 
-    // Case 2: 未确认已验证邮箱 -> 处于 unverified 受限门禁状态，直至完成邮箱验证
+    // Case 2: 未确认已验证邮箱 -> 同意协议建号后处于 unverified 受限门禁状态，直至完成邮箱验证
     const flow2 = await startGitHubOAuthFlow(deps, { intent: "login" });
     githubOAuthAdapter.registerCode("gh-code-unverified", {
       githubUserId: "gh_t05_1002",
@@ -133,6 +149,7 @@ describe("T05 GitHub OAuth、防接管与双轨凭据绑定解绑 PG/Redis 集�
       state: flow2.state,
       code: "gh-code-unverified",
       flowSecret: flow2.flowSecret,
+      legalConsentAccepted: true,
       remoteIp: "10.50.0.2",
     });
     expect(loginUnverified.intent).toBe("login");

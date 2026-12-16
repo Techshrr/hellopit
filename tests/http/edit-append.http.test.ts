@@ -81,6 +81,8 @@ describe("T11 真实 Next.js HTTP 限时编辑、撤回占位与 Append 渲染�
         username: "http_t11_u1",
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(regRes.status).toBe(201);

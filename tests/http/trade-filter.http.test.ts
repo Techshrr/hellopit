@@ -77,6 +77,8 @@ describe("T17 真实 Next.js HTTP 交易区筛选、搜索筛选与联系方式�
         username: "http_t17_seller",
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(regRes.status).toBe(201);

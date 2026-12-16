@@ -15,6 +15,7 @@ import {
   extractRequestMeta,
   handleAuthRouteError,
   OAUTH_FLOW_COOKIE_NAME,
+  OAUTH_PENDING_COOKIE_NAME,
   readSessionTokenFromRequest,
 } from "../../_lib";
 
@@ -22,6 +23,16 @@ export const dynamic = "force-dynamic";
 
 function clearOAuthFlowCookie(response: NextResponse): void {
   response.cookies.set(OAUTH_FLOW_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+    secure: isSessionCookieSecure(),
+  });
+}
+
+function clearOAuthPendingCookie(response: NextResponse): void {
+  response.cookies.set(OAUTH_PENDING_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
@@ -57,6 +68,22 @@ export async function GET(request: Request) {
       userAgent: meta.userAgent,
     });
 
+    if (outcome.intent === "pending_signup") {
+      const response = NextResponse.redirect(`${baseUrl}/oauth/consent`, {
+        status: 302,
+        headers: NO_STORE_HEADERS,
+      });
+      clearOAuthFlowCookie(response);
+      response.cookies.set(OAUTH_PENDING_COOKIE_NAME, outcome.pendingToken, {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 600,
+        secure: isSessionCookieSecure(),
+      });
+      return response;
+    }
+
     let targetPath = "/";
     if (outcome.intent === "login") {
       targetPath = outcome.user.emailVerified ? "/" : "/verify-email";
@@ -69,6 +96,7 @@ export async function GET(request: Request) {
       headers: NO_STORE_HEADERS,
     });
     clearOAuthFlowCookie(response);
+    clearOAuthPendingCookie(response);
 
     if (outcome.intent === "login") {
       setSessionCookie(response, outcome.rawToken, outcome.expiresAt);

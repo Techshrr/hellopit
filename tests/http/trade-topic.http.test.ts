@@ -77,6 +77,8 @@ describe("T16 真实 Next.js HTTP Trade Topic 全链路隐私防爬、状态流�
         username,
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

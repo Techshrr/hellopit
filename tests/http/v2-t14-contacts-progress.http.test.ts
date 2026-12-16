@@ -94,6 +94,8 @@ describe("V2-T14 真实 Next.js HTTP 受控联系方式披露/撤回/终态隐�
         username,
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

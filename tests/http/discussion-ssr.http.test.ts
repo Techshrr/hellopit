@@ -83,6 +83,8 @@ describe("T09 真实 Next.js HTTP Topic 发布、T08 图片上传联调、SSR �
         username: "http_t09_u1",
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(regRes.status).toBe(201);

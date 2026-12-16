@@ -257,7 +257,11 @@ test.describe("UI/UX 全站整改专项 Playwright E2E 验收", () => {
 
     await page.fill("#reg-password-confirm", "Password!234");
     await page.getByRole("button", { name: "提交注册" }).click();
-    await expect(page.getByText("请先阅读并勾选同意《服务条款》与《隐私政策》").first()).toBeVisible();
+    await expect(
+      page.getByText("请先阅读并勾选同意《服务条款》《可接受使用政策》《隐私政策》与《Cookie 政策》").first()
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "《可接受使用政策》" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "《Cookie 政策》" })).toBeVisible();
 
     // 点击协议链接打开新标签，不应误勾选也不应清空表单已填输入
     const [popup] = await Promise.all([

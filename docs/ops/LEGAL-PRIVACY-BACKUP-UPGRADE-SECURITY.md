@@ -9,9 +9,12 @@
 1. **8 份标准法定文档目录（`/legal` 与 `/legal/[slug]`）**：
    - 服务条款（`terms-of-service`）、隐私政策（`privacy-policy`）、可接受使用规范（`acceptable-use-policy`）、商家服务条款（`merchant-terms`）、交易免责声明（`trade-disclaimer`）、知识产权与版权政策（`ip-copyright-policy`）、内容举报与处置政策（`content-reporting-policy`）、Cookie 与本地存储政策（`cookie-policy`）。
    - 所有文档版本一经发布不可变；支持管理员发布常规修订或勾选「重大条款变更强制重签」，后者使未重新确认最新版本的受影响账户在写操作端点收到 `409 LEGAL_ACCEPTANCE_REQUIRED`。
-2. **注册流程统一单勾选同意（`#reg-accept-legal`）**：
-   - `/register` 仅保留一个清晰的必选确认框，同时代表确认《服务条款》及《隐私政策》；条款链接以独立新窗口打开，绝不破坏用户已输入的表单草稿与邮箱验证码。
-   - 提交后在服务端同时写入 `terms-of-service` 与 `privacy-policy` 最新版本的同意记录（包含同意时间、IP/UA 摘要及版本编号）。
+2. **注册流程统一单勾选同意与服务端强校验（`#reg-accept-legal`）**：
+   - `/register` 保留单个清晰的必选确认框，明确覆盖全部 4 份注册范围政策：《服务条款》《可接受使用政策》《隐私政策》及《Cookie 政策》；条款链接均以独立新窗口打开，绝不破坏用户已输入的表单草稿与邮箱验证码。
+   - `POST /api/v1/auth/register` 对协议同意字段实施**无条件服务端强制校验**——直接调用 API 省略同意字段或任一字段为 `false` 均立即返回 `400 LEGAL_CONSENT_REQUIRED`，禁止绕过前端开户；提交成功后服务端同步将全部 4 份 `requiredAtScope === "registration"` 政策的最新版本写入 `legal_acceptances`（含时间戳、IP/UA 摘要及版本编号）。
+3. **第三方 GitHub OAuth 首次注册协议确认闭环（`/oauth/consent`）**：
+   - HelloPit V2 当前认证体系支持邮箱密码与 GitHub OAuth 双轨登录（未扩充接入 Google OIDC）。
+   - 已绑定账号通过 GitHub OAuth 二次登录直接签发会话；首次通过 GitHub OAuth 注册的新账号在回调核验邀请制开关、中央邮箱域名白名单与邮箱防接管保护后，先暂存受限一次性确认上下文于 Redis（TTL 600s）并跳转 `/oauth/consent`，**未明确勾选全部 4 份注册政策并经 `POST /api/v1/auth/github/complete-signup` 提交前绝不在数据库创建账号或颁发会话**；确认提交后原子开户、记录全部 4 份 `legal_acceptances` 并颁发会话。
 
 ---
 

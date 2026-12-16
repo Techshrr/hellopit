@@ -107,6 +107,8 @@ describe("V2-T16 真实 Next.js HTTP 双盲评价、1 次公开回复、商家�
         username,
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

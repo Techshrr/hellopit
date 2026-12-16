@@ -111,6 +111,8 @@ describe("V2-T02 真实 Next.js HTTP 无前缀多语种协商、缓存隔离与�
         username: "http_t02_u1",
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(regRes.status).toBe(201);

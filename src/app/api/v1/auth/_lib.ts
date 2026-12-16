@@ -20,6 +20,7 @@ import {
 ensureEmailDispatchRegistered();
 
 export const OAUTH_FLOW_COOKIE_NAME = "hellopit_oauth_flow";
+export const OAUTH_PENDING_COOKIE_NAME = "hellopit_oauth_pending";
 
 export function extractRequestMeta(request: Request): {
   remoteIp: string;

@@ -104,6 +104,8 @@ describe("V2-T12 真实 Next.js HTTP Trade Intent 发起、多单确认、Editor
         username,
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);
@@ -131,6 +133,8 @@ describe("V2-T12 真实 Next.js HTTP Trade Intent 发起、多单确认、Editor
         username: `uv_${shortKey}`,
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     const unverifiedCookie = extractCookiePair(getSetCookies(unverifiedRes), "hellopit_session");

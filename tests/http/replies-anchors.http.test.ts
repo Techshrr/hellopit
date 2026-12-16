@@ -75,6 +75,8 @@ describe("T10 真实 Next.js HTTP 线性回复、跨页锚点 SSR 与预览测�
         username: "http_t10_u1",
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(regRes.status).toBe(201);

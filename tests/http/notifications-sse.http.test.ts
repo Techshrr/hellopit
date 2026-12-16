@@ -83,6 +83,8 @@ describe("T18 真实 Next.js HTTP SSE 实时推送、未授权拦截与断线 RE
         username,
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

@@ -65,6 +65,8 @@ describe("V2-T05 真实 Next.js HTTP 地区准入查询、Admin 配置审计与�
         username,
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

@@ -41,10 +41,11 @@
 ## 3. 核心接口分层速查
 
 - **页面 SSR 与公开读取**：`/`（首页聚合与置顶轮播）、`/n/[slug]`（版块详情与交易筛选）、`/t/[publicId]`（帖子详情与线性楼层）、`/u/[username]`（个人主页及历史别名 308 跳转）、`/merchants/[slug]`（商家公开主页与信誉）、`/search`、`/legal/*`、`/about`、`/help`。
-- **认证与配置入口**：`/setup`、`/login`、`/register`、`/reset-password`、`/verify-email`、`/verify-email-change`、`/settings`、`/settings/notifications/email`、`/email/unsubscribe`。
+- **认证与配置入口**：`/setup`、`/login`、`/register`、`/oauth/consent`、`/reset-password`、`/verify-email`、`/verify-email-change`、`/settings`、`/settings/notifications/email`、`/email/unsubscribe`。
 - **社区与交易工作区**：`/new`、`/notifications`、`/trade-intents`、`/transactions`、`/transactions/[publicId]`、`/merchants/new`、`/merchants/[slug]/manage`、`/moderation`、`/moderation/my-reports`。
 - **后台管理入口**：`/admin/login`、`/admin?section={overview,users,community,merchants,trade,compliance,settings,audit}`、`/admin/updates`。
 - **REST & SSE API（`/api/v1/*`）**：
+  - 注册与授权：`POST /api/v1/auth/register`（强制校验注册法律政策同意）、`GET /api/v1/auth/github/{start,callback}`、`POST/DELETE /api/v1/auth/github/complete-signup`。
   - 实时流：`GET /api/v1/stream/community`（公开）、`GET /api/v1/notifications/stream`（私有）。
   - 置顶与讨论：`GET /api/v1/topics/pinned`、`GET /api/v1/topics?excludePinned=true`、`GET/PATCH /api/v1/moderation/topics/[publicId]`、`GET /api/v1/admin/pinned-topics`。
   - 品牌与基础设置：`GET /api/v1/branding`、`GET/PATCH/DELETE /api/v1/admin/branding/settings`、`POST/DELETE /api/v1/admin/branding/assets/[slot]`。

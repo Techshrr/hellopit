@@ -110,6 +110,8 @@ describe("多置顶聚合、权限边界、去重与到期清理 HTTP 集成测�
         username,
         password: "Password!234",
         turnstileToken: "pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

@@ -107,6 +107,8 @@ describe("V2-T17 统一 Admin 治理台、Moderator 越权隔离、高敏重验�
         username,
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

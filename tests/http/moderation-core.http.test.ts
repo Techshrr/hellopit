@@ -85,6 +85,8 @@ describe("T19 真实 Next.js HTTP 举报、治理权限边界、禁言与审计�
         username,
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

@@ -99,7 +99,7 @@ export function RegisterForm({
     }
 
     if (!acceptLegal) {
-      const msg = "请先阅读并勾选同意《服务条款》与《隐私政策》";
+      const msg = "请先阅读并勾选同意《服务条款》《可接受使用政策》《隐私政策》与《Cookie 政策》";
       setLegalError(msg);
       setError(msg);
       legalCheckboxRef.current?.focus();
@@ -123,6 +123,7 @@ export function RegisterForm({
           password,
           turnstileToken,
           requireLegalConsent: true,
+          acceptLegalConsent: acceptLegal,
           acceptTermsOfService: acceptLegal,
           acceptPrivacyPolicy: acceptLegal,
           ...(inviteCode.trim() ? { inviteCode: inviteCode.trim() } : {}),
@@ -329,7 +330,17 @@ export function RegisterForm({
             >
               《服务条款》
             </Link>
-            ，并已阅读
+            与
+            <Link
+              href="/legal/acceptable-use-policy"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="mx-0.5 font-medium text-[var(--hp-accent)] underline underline-offset-2 hover:text-[var(--hp-accent-hover)]"
+            >
+              《可接受使用政策》
+            </Link>
+            ，并已阅读了解
             <Link
               href="/legal/privacy-policy"
               target="_blank"
@@ -338,6 +349,16 @@ export function RegisterForm({
               className="mx-0.5 font-medium text-[var(--hp-accent)] underline underline-offset-2 hover:text-[var(--hp-accent-hover)]"
             >
               《隐私政策》
+            </Link>
+            及
+            <Link
+              href="/legal/cookie-policy"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="mx-0.5 font-medium text-[var(--hp-accent)] underline underline-offset-2 hover:text-[var(--hp-accent-hover)]"
+            >
+              《Cookie 政策》
             </Link>
             。
           </label>

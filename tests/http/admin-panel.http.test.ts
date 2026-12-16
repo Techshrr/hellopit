@@ -89,6 +89,8 @@ describe("T21 真实 Next.js HTTP Admin 权限拦截、邀请制注册流转与�
         username,
         password: "Password!234",
         turnstileToken: "pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(regRes.status).toBe(201);
@@ -170,6 +172,8 @@ describe("T21 真实 Next.js HTTP Admin 权限拦截、邀请制注册流转与�
         username: "http_t21_noinv",
         password: "Password!234",
         turnstileToken: "pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(uninvitedReg.status).toBe(403);
@@ -203,6 +207,8 @@ describe("T21 真实 Next.js HTTP Admin 权限拦截、邀请制注册流转与�
         username: "http_t21_invok",
         password: "Password!234",
         turnstileToken: "pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
         inviteCode: invite.code,
       }),
     });
@@ -220,6 +226,8 @@ describe("T21 真实 Next.js HTTP Admin 权限拦截、邀请制注册流转与�
         username: "http_t21_invdup",
         password: "Password!234",
         turnstileToken: "pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
         inviteCode: invite.code,
       }),
     });

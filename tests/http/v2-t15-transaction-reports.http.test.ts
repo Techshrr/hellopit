@@ -94,6 +94,8 @@ describe("V2-T15 真实 Next.js HTTP 交易异常举报、我的举报页与零�
         username,
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

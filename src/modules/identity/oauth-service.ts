@@ -31,9 +31,11 @@ import { isUsernameReserved } from "./username-guard";
 const logger = createLogger("identity-oauth");
 
 const OAUTH_STATE_PREFIX = "oauth:state:";
+const OAUTH_PENDING_SIGNUP_PREFIX = "oauth:pending_signup:";
 const REAUTH_KEY_PREFIX = "reauth:sess:";
 const REAUTH_TTL_SECONDS = 300;
 const OAUTH_STATE_TTL_SECONDS = 600;
+const OAUTH_PENDING_SIGNUP_TTL_SECONDS = 600;
 
 export type GitHubOAuthIntent = "login" | "bind" | "reauth";
 
@@ -50,8 +52,30 @@ interface StoredOAuthState {
   redirectUri: string;
 }
 
+interface StoredPendingGitHubSignup {
+  githubUserId: string;
+  login: string;
+  emailLower: string;
+  emailVerified: boolean;
+  expiresAtMs: number;
+}
+
+export interface PendingGitHubSignupPreview {
+  provider: "github";
+  login: string;
+  email: string;
+  emailVerified: boolean;
+  expiresAt: Date;
+}
+
 export type OAuthCallbackOutcome =
   | ({ intent: "login"; created: boolean } & AuthSessionResult)
+  | {
+      intent: "pending_signup";
+      pendingToken: string;
+      expiresAt: Date;
+      preview: Omit<PendingGitHubSignupPreview, "expiresAt">;
+    }
   | { intent: "bind"; githubLogin: string }
   | { intent: "reauth"; reauthenticated: true };
 
@@ -67,6 +91,10 @@ export interface AccountCredentialsSummary {
 
 function oauthStateKey(stateToken: string): string {
   return `${OAUTH_STATE_PREFIX}${hashSecretToken(stateToken)}`;
+}
+
+function oauthPendingSignupKey(pendingToken: string): string {
+  return `${OAUTH_PENDING_SIGNUP_PREFIX}${hashSecretToken(pendingToken)}`;
 }
 
 function reauthRedisKey(sessionPublicId: string): string {
@@ -187,6 +215,7 @@ export async function handleGitHubOAuthCallback(
     code: string;
     flowSecret: string;
     currentSession?: AuthenticatedContext | null;
+    legalConsentAccepted?: boolean;
     remoteIp?: string;
     userAgent?: string | null;
   }
@@ -486,17 +515,94 @@ export async function handleGitHubOAuthCallback(
       "当前邮箱域名暂未开放使用，请更换受支持的邮箱域名"
     );
   }
-  await assertEmailDomainAllowed(deps, normalizedDomainCheck.emailLower, {
+  const emailLower = normalizedDomainCheck.emailLower;
+  await assertEmailDomainAllowed(deps, emailLower, {
     expectEmailAddress: true,
   });
 
-  // 防未验证本地账号邮箱接管漏洞
-  const emailNormalized = normalizedDomainCheck.emailLower;
-  const emailLower = normalizedDomainCheck.emailLower;
-  const isConfirmedVerifiedEmail = Boolean(emailLower && profile.emailVerified);
+  // 预检同邮箱本地账户碰撞（防止未验证接管与静默合并）
+  const preColliding = await deps.db
+    .select({
+      id: accounts.id,
+      emailVerifiedAt: accounts.emailVerifiedAt,
+    })
+    .from(accounts)
+    .where(and(eq(accounts.emailLower, emailLower), isNull(accounts.deletedAt)))
+    .limit(1);
+
+  if (preColliding[0]) {
+    if (preColliding[0].emailVerifiedAt === null) {
+      throw new IdentityError(
+        "OAUTH_EMAIL_TAKEOVER_BLOCKED",
+        409,
+        "存在同邮箱但尚未验证的本地账户，严禁自动关联或接管；请先验证原账户后再绑定 GitHub"
+      );
+    }
+    throw new IdentityError(
+      "OAUTH_EMAIL_EXISTS_REQUIRES_LINKING",
+      409,
+      "该邮箱已被已有账户使用，请先使用原方式登录后在设置中绑定 GitHub"
+    );
+  }
+
+  if (input.legalConsentAccepted !== true) {
+    const pendingToken = generateOpaqueToken(24);
+    const expiresAt = new Date(now.getTime() + OAUTH_PENDING_SIGNUP_TTL_SECONDS * 1000);
+    const pendingPayload: StoredPendingGitHubSignup = {
+      githubUserId: profile.githubUserId,
+      login: profile.login,
+      emailLower,
+      emailVerified: profile.emailVerified,
+      expiresAtMs: expiresAt.getTime(),
+    };
+    await deps.redis.set(
+      oauthPendingSignupKey(pendingToken),
+      JSON.stringify(pendingPayload),
+      "EX",
+      OAUTH_PENDING_SIGNUP_TTL_SECONDS
+    );
+    return {
+      intent: "pending_signup",
+      pendingToken,
+      expiresAt,
+      preview: {
+        provider: "github",
+        login: profile.login,
+        email: emailLower,
+        emailVerified: profile.emailVerified,
+      },
+    };
+  }
+
+  return finalizeNewGitHubOAuthAccount(deps, {
+    githubUserId: profile.githubUserId,
+    login: profile.login,
+    emailLower,
+    emailVerified: profile.emailVerified,
+    remoteIp: input.remoteIp,
+    userAgent: input.userAgent,
+  });
+}
+
+async function finalizeNewGitHubOAuthAccount(
+  deps: IdentityDeps,
+  input: {
+    githubUserId: string;
+    login: string;
+    emailLower: string;
+    emailVerified: boolean;
+    remoteIp?: string;
+    userAgent?: string | null;
+  }
+): Promise<{ intent: "login"; created: true } & AuthSessionResult> {
+  const clock = deps.clock ?? systemClock;
+  const now = clock.now();
+  const emailLower = input.emailLower;
+  const emailNormalized = emailLower;
+  const isConfirmedVerifiedEmail = Boolean(emailLower && input.emailVerified);
   const rawVerifyToken = !isConfirmedVerifiedEmail && emailLower ? generateOpaqueToken(32) : null;
   const verifyTokenHash = rawVerifyToken ? hashSecretToken(rawVerifyToken) : null;
-  const baseUsername = buildSanitizedBaseUsername(profile.login);
+  const baseUsername = buildSanitizedBaseUsername(input.login);
 
   const createdAccount = await withPublicIdCollisionRetry(async (publicId) => {
     return deps.db.transaction(async (tx) => {
@@ -568,8 +674,8 @@ export async function handleGitHubOAuthCallback(
         await tx.insert(oauthIdentities).values({
           accountId: account.id,
           provider: "github",
-          providerUserId: profile.githubUserId,
-          providerLogin: profile.login,
+          providerUserId: input.githubUserId,
+          providerLogin: input.login,
           providerEmail: emailLower,
           createdAt: now,
           updatedAt: now,
@@ -643,6 +749,122 @@ export async function handleGitHubOAuthCallback(
     rawToken: session.rawToken,
     expiresAt: session.expiresAt,
   };
+}
+
+export async function getPendingGitHubOAuthSignup(
+  deps: Pick<IdentityDeps, "redis">,
+  pendingToken: string
+): Promise<PendingGitHubSignupPreview | null> {
+  const token = pendingToken.trim();
+  if (!token) return null;
+  const raw = await deps.redis.get(oauthPendingSignupKey(token));
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as StoredPendingGitHubSignup;
+    return {
+      provider: "github",
+      login: parsed.login,
+      email: parsed.emailLower,
+      emailVerified: parsed.emailVerified,
+      expiresAt: new Date(parsed.expiresAtMs),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function cancelPendingGitHubOAuthSignup(
+  deps: Pick<IdentityDeps, "redis">,
+  pendingToken: string
+): Promise<void> {
+  const token = pendingToken.trim();
+  if (!token) return;
+  await deps.redis.del(oauthPendingSignupKey(token));
+}
+
+export async function completePendingGitHubOAuthSignup(
+  deps: IdentityDeps,
+  input: {
+    pendingToken: string;
+    legalConsentAccepted: boolean;
+    remoteIp?: string;
+    userAgent?: string | null;
+  }
+): Promise<{ intent: "login"; created: true } & AuthSessionResult> {
+  if (input.legalConsentAccepted !== true) {
+    throw new IdentityError(
+      "LEGAL_CONSENT_REQUIRED",
+      400,
+      "请先阅读并勾选同意服务条款、可接受使用政策、隐私政策与 Cookie 政策"
+    );
+  }
+
+  const token = input.pendingToken.trim();
+  if (!token) {
+    throw new IdentityError(
+      "OAUTH_PENDING_INVALID",
+      400,
+      "第三方注册确认会话不存在或已过期，请返回登录页重新授权"
+    );
+  }
+
+  const key = oauthPendingSignupKey(token);
+  const txRes = await deps.redis.multi().get(key).del(key).exec();
+  const raw = txRes?.[0]?.[1] as string | null | undefined;
+  if (!raw) {
+    throw new IdentityError(
+      "OAUTH_PENDING_INVALID",
+      400,
+      "第三方注册确认会话已过期或已被使用，请返回登录页重新发起 GitHub 授权"
+    );
+  }
+
+  let pending: StoredPendingGitHubSignup;
+  try {
+    pending = JSON.parse(raw) as StoredPendingGitHubSignup;
+  } catch {
+    throw new IdentityError("OAUTH_PENDING_INVALID", 400, "第三方注册上下文损坏，请重新发起授权");
+  }
+
+  const regPolicy = await getRegistrationPolicy(deps.db);
+  if (regPolicy.mode === "invite_only") {
+    throw new IdentityError(
+      "INVITE_ONLY_REGISTRATION",
+      403,
+      "当前站点已开启仅邀请码注册，无法通过 GitHub OAuth 直接创建新账号；请使用邀请码注册后在设置中绑定"
+    );
+  }
+
+  await assertEmailDomainAllowed(deps, pending.emailLower, {
+    expectEmailAddress: true,
+  });
+
+  const existingLink = await deps.db
+    .select({ accountId: oauthIdentities.accountId })
+    .from(oauthIdentities)
+    .where(
+      and(
+        eq(oauthIdentities.provider, "github"),
+        eq(oauthIdentities.providerUserId, pending.githubUserId)
+      )
+    )
+    .limit(1);
+  if (existingLink[0]) {
+    throw new IdentityError(
+      "OAUTH_ALREADY_LINKED",
+      409,
+      "该 GitHub 账号已完成注册绑定，请直接重新登录"
+    );
+  }
+
+  return finalizeNewGitHubOAuthAccount(deps, {
+    githubUserId: pending.githubUserId,
+    login: pending.login,
+    emailLower: pending.emailLower,
+    emailVerified: pending.emailVerified,
+    remoteIp: input.remoteIp,
+    userAgent: input.userAgent,
+  });
 }
 
 export async function reauthenticateWithPassword(

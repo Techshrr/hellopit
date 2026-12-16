@@ -84,6 +84,8 @@ describe("V2-T08 真实 Next.js HTTP 邮件偏好中心、GET 防预取与 RFC 8
         username: "http_t08_u1",
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(regRes.status).toBe(201);

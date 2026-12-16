@@ -97,6 +97,8 @@ describe("V2-T13 真实 Next.js HTTP Trade Transaction 五态流转、防同人�
         username,
         password: "Password123!",
         turnstileToken: "ok",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

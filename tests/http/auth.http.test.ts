@@ -61,6 +61,8 @@ describe("T03 真实 Next.js HTTP 认证 Cookie、CSRF 与防缓存集成测试"
         username: "http_t03_u1",
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
 

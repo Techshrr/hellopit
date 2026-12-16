@@ -8,6 +8,7 @@ export {
   listPublicLegalDocuments,
   publishLegalDocumentVersion,
   recordLegalAcceptances,
+  recordRegistrationLegalAcceptances,
   type LegalAcceptanceType,
   type LegalCatalogEntrySpec,
   type LegalScope,

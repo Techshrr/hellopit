@@ -132,6 +132,25 @@ describe("注册邮箱验证码与法律政策同意审计 HTTP 集成测试", (
     expect(codeMatch?.[1]).toBeTruthy();
     const verificationCode = codeMatch![1]!;
 
+    const omittedConsentRes = await fetch(`${server.baseUrl}/api/v1/auth/register`, {
+      method: "POST",
+      headers: {
+        Origin: server.baseUrl,
+        "Content-Type": "application/json",
+        "x-real-ip": "10.22.0.3",
+      },
+      body: JSON.stringify({
+        email: "http_regcode_u1@example.com",
+        username: "http_regcode_u1",
+        password: "Password!234",
+        turnstileToken: "local-pass",
+        emailVerificationCode: verificationCode,
+      }),
+    });
+    expect(omittedConsentRes.status).toBe(400);
+    const omittedErr = (await omittedConsentRes.json()) as { error?: { code?: string } };
+    expect(omittedErr.error?.code).toBe("LEGAL_CONSENT_REQUIRED");
+
     const missingConsentRes = await fetch(`${server.baseUrl}/api/v1/auth/register`, {
       method: "POST",
       headers: {
@@ -195,6 +214,8 @@ describe("注册邮箱验证码与法律政策同意审计 HTTP 集成测试", (
       [accountId]
     );
     expect(legalRes.rows.map((r) => r.slug)).toEqual([
+      "acceptable-use-policy",
+      "cookie-policy",
       "privacy-policy",
       "terms-of-service",
     ]);

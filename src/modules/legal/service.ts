@@ -416,6 +416,46 @@ export async function publishLegalDocumentVersion(
   };
 }
 
+export async function recordRegistrationLegalAcceptances(
+  db: Database,
+  input: {
+    accountId: number;
+    ipAddress?: string | null;
+    userAgent?: string | null;
+    clock?: Clock;
+  }
+): Promise<{ acceptedCount: number; slugs: string[] }> {
+  const clock = input.clock ?? systemClock;
+  await ensureLegalCatalogSeeded(db, clock);
+  const docs = await listPublicLegalDocuments(db, { locale: "zh-CN", clock });
+  const items = docs
+    .filter((doc) => doc.requiredAtScope === "registration" && doc.activeVersion !== null)
+    .map((doc) => ({
+      slug: doc.slug,
+      version: doc.activeVersion!.version,
+      locale: doc.activeVersion!.effectiveLocale,
+    }));
+
+  if (items.length === 0) {
+    return { acceptedCount: 0, slugs: [] };
+  }
+
+  const res = await recordLegalAcceptances(
+    { db, clock },
+    {
+      accountId: input.accountId,
+      actionContext: "registration",
+      items,
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+    }
+  );
+  return {
+    acceptedCount: res.acceptedCount,
+    slugs: items.map((item) => item.slug),
+  };
+}
+
 export async function recordLegalAcceptances(
   deps: { db: Database; clock?: Clock },
   input: {

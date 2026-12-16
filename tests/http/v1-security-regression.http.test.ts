@@ -118,6 +118,8 @@ describe("T22 V1 全链路真实 Next.js HTTP 回归与安全渗透矩阵测试"
         username,
         password: "Password!234",
         turnstileToken: "pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(regRes.status).toBe(201);

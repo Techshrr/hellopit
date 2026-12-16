@@ -76,6 +76,8 @@ describe("T15 真实 Next.js HTTP 站内搜索 API、SSR 页面与匿名/未验�
         username,
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(res.status).toBe(201);

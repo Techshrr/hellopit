@@ -63,6 +63,8 @@ describe("T06 真实 Next.js HTTP 个人主页重定向、换绑邮箱与注销�
         username: "http_t06_old",
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(regRes.status).toBe(201);

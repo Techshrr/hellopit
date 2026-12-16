@@ -21,9 +21,9 @@
   - 独立 `Trade Intent` -> 事务级原子创建 `Trade Transaction`（`InProgress` / `CompletionPending` / `Completed` / `Cancelled` / `Expired` 五态状态机）、按单笔授权披露并终态自动隐藏的受控联系方式交换、不可覆盖追加式进度备注、双盲双向交易评价及交易异常治理举报。
 - **RC 系统安装、品牌自定义与独立实时产品体验升级**：
   - `/setup` 首位 Super Admin 一次性高熵初始化向导（`pnpm db:init-setup-token` 签发，消费后立即失效并锁定），以及普通会员 `/login` 与管理员 `/admin/login` 分离入口；
-  - Design System 2.0 与独立产品语言体系（`分类 → 版块 → 帖子 → 回复`）、全站界面统一简体中文、单勾选框注册同意弹窗与表单层级优化；
+  - Design System 2.0 与独立产品语言体系（`分类 → 版块 → 帖子 → 回复`）、全站界面统一简体中文、单勾选框覆盖全量 4 项注册协议（《服务条款》《可接受使用政策》《隐私政策》《Cookie 政策》）、`POST /api/v1/auth/register` 无条件服务端强制校验，以及首次 GitHub OAuth 注册 `/oauth/consent` + `POST /api/v1/auth/github/complete-signup` 协议确认闭环；
   - 持久化网站基础信息/SEO 设置与 5 类品牌资产在线上传替换（即时同步全站页面与系统邮件，免重新构建部署）；
-  - 清晰九分组后台导航架构，新增「置顶帖子聚合管理」与 `PinnedTopicCarousel` 多置顶聚合单行垂直轮播（首页全站置顶 / 版块聚合全站+版块并严格去重，Worker 周期清理过期置顶）；
+  - 清晰九分组后台导航架构，新增「置顶帖子聚合管理」与 `PinnedTopicCarousel` 多置顶聚合单行垂直轮播（首页全站置顶 / 版块聚合全站+版块并严格去重，移动端支持显式暂停/继续、手动切换与水平触摸滑动，Worker 周期清理过期置顶）；
   - 全站无刷新实时更新体系（`@shared/realtime` Redis Pub/Sub + ZSET 环形回放、公开 `/api/v1/stream/community` 与私有 `/api/v1/notifications/stream`、前端共享连接池 `useRealtimeStream`、多端局部静默刷新与草稿保留、会话吊销 `session.revoked` 即时中断）；
   - Admin 后台邮箱域名白名单检索、过滤与批量增删域名控制台（强制密码重验证）；
   - 独立的 `/admin/updates` 在线更新与维护中心（Pull 模式零业务数据上报、Ed25519 清单验签、SemVer 防降级与 `sequence` 防重放、Expand-Contract 强制校验、Disk/PG/Redis 预检），及 Web 完全隔离的宿主机/特权守护进程 `hellopit-updater`（`dist/updater.cjs`，预备份 `pg_dump`、SHA-256 核验、原子升级、中断自愈与失败自动回滚）。

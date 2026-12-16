@@ -78,6 +78,8 @@ describe("T04 真实 Next.js HTTP 邮箱验证门禁与未验证匿名降级集�
         username: "http_t04_u1",
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(regRes.status).toBe(201);
@@ -235,6 +237,8 @@ describe("T04 真实 Next.js HTTP 邮箱验证门禁与未验证匿名降级集�
         username: "http_t04_logout",
         password: "Password123!",
         turnstileToken: "local-pass",
+        acceptTermsOfService: true,
+        acceptPrivacyPolicy: true,
       }),
     });
     expect(regRes.status).toBe(201);
