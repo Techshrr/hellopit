@@ -29,7 +29,11 @@ import {
   toast,
 } from "@/components/ui";
 import type { PublicModerationLogItem, PublicReportItem } from "@/modules/moderation";
-import { formatReportStatus } from "@/shared/copy/labels";
+import {
+  formatModerationTargetType,
+  formatReportCategory,
+  formatReportStatus,
+} from "@/shared/copy/labels";
 
 type ActiveReportModalState =
   | {
@@ -356,15 +360,16 @@ export function ModerationWorkbenchClient({
                       >
                         {formatReportStatus(r.status)}
                       </Badge>
-                      <span className="font-mono font-medium text-[var(--hp-text-primary)]">
-                        {`${r.targetType}:${r.targetPublicId}`}
+                      <span className="font-medium text-[var(--hp-text-primary)]">
+                        {formatModerationTargetType(r.targetType)}{" "}
+                        <span className="font-mono">#{r.targetPublicId}</span>
                       </span>
-                      {r.category ? <Badge variant="warning">{r.category}</Badge> : null}
+                      {r.category ? <Badge variant="warning">{formatReportCategory(r.category)}</Badge> : null}
                       {r.relatedTopicPublicId ? (
-                        <Badge variant="subtle" className="font-mono">{`topic:${r.relatedTopicPublicId}`}</Badge>
+                        <Badge variant="subtle" className="font-mono">{`关联帖子 #${r.relatedTopicPublicId}`}</Badge>
                       ) : null}
                       {r.relatedMerchantPublicId ? (
-                        <Badge variant="subtle" className="font-mono">{`merchant:${r.relatedMerchantPublicId}`}</Badge>
+                        <Badge variant="subtle" className="font-mono">{`关联商家 #${r.relatedMerchantPublicId}`}</Badge>
                       ) : null}
                     </div>
                     <p className="text-xs text-[var(--hp-text-secondary)]">

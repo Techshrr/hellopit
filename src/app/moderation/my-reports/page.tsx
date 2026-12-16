@@ -18,7 +18,7 @@ import {
 import { cn } from "@/design-system";
 import { getModerationDb, listMyReports } from "@/modules/moderation";
 import { listActiveNodes, listActiveTabs } from "@/modules/taxonomy";
-import { formatDateTimeCn } from "@/shared/copy/labels";
+import { formatDateTimeCn, formatModerationTargetType } from "@/shared/copy/labels";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -78,7 +78,10 @@ export default async function MyReportsPage() {
                   </div>
 
                   <div className="text-[var(--hp-text-secondary)]">
-                    <span className="font-mono">{`${item.targetType}:${item.targetPublicId}`}</span>
+                    <span className="font-medium text-[var(--hp-text-primary)]">
+                      {formatModerationTargetType(item.targetType)}
+                    </span>{" "}
+                    <span className="font-mono">{`#${item.targetPublicId}`}</span>
                     {item.relatedTopicPublicId ? (
                       <span className="ml-2">
                         关联主题：

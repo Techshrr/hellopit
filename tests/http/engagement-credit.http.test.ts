@@ -265,6 +265,6 @@ describe("T12 真实 Next.js HTTP Upvote、每日签到与积分账本测试", (
       })
     ).text();
     expect(settingsHtml).toContain("总积分：8");
-    expect(settingsHtml).toContain("upvote_received");
+    expect(settingsHtml).toContain("内容获赞奖励");
   });
 });

@@ -24,7 +24,7 @@ import {
   TableRow,
 } from "@/components/ui";
 import { cn } from "@/design-system";
-import { formatDateTimeCn } from "@/shared/copy/labels";
+import { formatCreditReason, formatCreditSource, formatDateTimeCn } from "@/shared/copy/labels";
 import {
   getAccountCreditSummary,
   listBookmarkedTopics,
@@ -177,9 +177,9 @@ export default async function SettingsPage() {
                 <TableBody>
                   {creditSummary.entries.map((entry) => (
                     <TableRow key={entry.id}>
-                      <TableCell>{entry.reason}</TableCell>
-                      <TableCell className="font-mono text-[11px] text-[var(--hp-text-muted)]">
-                        {`${entry.sourceType}:${entry.sourceId}`}
+                      <TableCell>{formatCreditReason(entry.reason)}</TableCell>
+                      <TableCell className="text-[11px] text-[var(--hp-text-muted)]">
+                        {formatCreditSource(entry.sourceType, entry.sourceId)}
                       </TableCell>
                       <TableCell
                         className={cn(

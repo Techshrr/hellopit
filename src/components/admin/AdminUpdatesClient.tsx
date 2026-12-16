@@ -28,8 +28,11 @@ import type { UpdateOverview, UpdatePreflightReport } from "@/modules/updater";
 import {
   formatDateTimeCn,
   formatUpdateChannel,
+  formatUpdateCheckStatus,
   formatUpdateRunStatus,
   formatUpdateSeverity,
+  formatUpdateStepName,
+  formatUpdateStepStatus,
 } from "@/shared/copy/labels";
 
 interface AdminUpdatesClientProps {
@@ -259,13 +262,9 @@ export function AdminUpdatesClient({
             ),
             hint: `上次检测：${
               overview.settings.lastCheckedAt
-                ? `${formatDateTimeCn(overview.settings.lastCheckedAt)} UTC（${
-                    overview.settings.lastCheckStatus === "ok"
-                      ? "成功"
-                      : overview.settings.lastCheckStatus === "error"
-                        ? "失败"
-                        : overview.settings.lastCheckStatus
-                  }）`
+                ? `${formatDateTimeCn(overview.settings.lastCheckedAt)} UTC（${formatUpdateCheckStatus(
+                    overview.settings.lastCheckStatus ?? "ok"
+                  )}）`
                 : "从未检测"
             }`,
           },
@@ -327,7 +326,7 @@ export function AdminUpdatesClient({
                   );
                   return;
                 }
-                const msg = `更新检查完成，状态：${json.status}`;
+                const msg = `更新检查完成，状态：${formatUpdateCheckStatus(json.status ?? "ok")}`;
                 setNotice(msg);
                 toast.success(msg);
                 router.refresh();
@@ -577,7 +576,7 @@ export function AdminUpdatesClient({
                         #{run.publicId}
                       </span>
                       <span className="text-[var(--hp-text-secondary)]">
-                        {run.fromVersion} → {run.toVersion} ({run.channel})
+                        {run.fromVersion} → {run.toVersion}（{formatUpdateChannel(run.channel)}）
                       </span>
                       <StatusIndicator
                         tone={getRunStatusTone(run.status)}
@@ -603,7 +602,7 @@ export function AdminUpdatesClient({
                     <ul className="mt-2 space-y-0.5 border-t border-[var(--hp-divider)] pt-1.5 font-mono text-[10px] text-[var(--hp-text-muted)]">
                       {run.stepLogs.map((entry, idx) => (
                         <li key={`${run.publicId}-${idx}`}>
-                          [{entry.status.toUpperCase()}] {entry.step}: {entry.detail}
+                          [{formatUpdateStepStatus(entry.status)}] {formatUpdateStepName(entry.step)}：{entry.detail}
                         </li>
                       ))}
                     </ul>

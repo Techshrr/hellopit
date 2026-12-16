@@ -338,6 +338,10 @@ export function formatUpdateSeverity(severity: string): string {
 
 export function formatModerationTargetType(targetType: string): string {
   switch (targetType) {
+    case "tab":
+      return "分类";
+    case "node":
+      return "版块";
     case "topic":
       return "帖子";
     case "reply":
@@ -347,11 +351,16 @@ export function formatModerationTargetType(targetType: string): string {
     case "report":
       return "举报工单";
     case "config":
+    case "system_config":
       return "系统配置";
+    case "invite_code":
+      return "注册邀请码";
     case "merchant":
       return "商家主体";
     case "merchant_application":
       return "商家认证申请";
+    case "merchant_evidence":
+      return "商家认证材料";
     case "email_allowlist":
       return "邮箱域名白名单";
     case "legal_document":
@@ -364,6 +373,8 @@ export function formatModerationTargetType(targetType: string): string {
       return "交易记录";
     case "trade_review":
       return "交易评价";
+    case "update_run":
+      return "在线更新任务";
     default:
       return targetType;
   }
@@ -378,36 +389,79 @@ export function formatModerationAction(action: string): string {
     topic_lock: "锁定回复",
     topic_unlock: "解除锁定",
     topic_move: "移动版块",
+    topic_move_node: "移动帖子版块",
     topic_hide: "隐藏帖子",
     topic_unhide: "恢复帖子显示",
     reply_hide: "隐藏回复",
+    legal_purge_topic: "依法物理清除帖子",
+    legal_purge_reply: "依法物理清除回复",
     account_mute: "限时禁言",
     account_unmute: "解除禁言",
     account_ban: "永久封禁",
+    account_ban_permanent: "永久封禁账户",
     trust_level_override: "手动调整信任等级",
     trust_level_override_clear: "解除信任等级覆盖",
     moderator_assign: "委任版主",
     moderator_revoke: "撤销版主",
+    global_moderator_grant: "委任全站版主",
+    global_moderator_revoke: "撤销全站版主",
+    node_moderator_grant: "委任版块版主",
+    node_moderator_revoke: "撤销版块版主",
+    taxonomy_tab_create: "新建分类",
+    taxonomy_tab_update: "更新分类",
+    taxonomy_node_create: "新建版块",
+    taxonomy_node_update: "更新版块",
+    registration_mode_update: "更新注册准入模式",
+    invite_code_create: "生成注册邀请码",
+    invite_code_revoke: "作废注册邀请码",
     config_update: "更新系统配置",
+    system_config_update: "更新系统配置",
+    system_bootstrap_admin_created: "初始化创建首位管理员",
+    system_update_apply_queued: "发起在线升级任务",
+    system_update_settings_change: "更新在线升级设置",
     branding_asset_update: "更新网站品牌资产",
     branding_asset_updated: "更新网站品牌资产",
     branding_asset_reset: "重置网站品牌资产",
     site_settings_update: "更新网站基本信息",
     site_settings_reset: "恢复默认网站基本信息",
     email_allowlist_add: "添加白名单域名",
+    email_allowlist_batch_add: "批量添加白名单域名",
+    email_allowlist_disable: "停用白名单域名",
     email_allowlist_remove: "移出白名单域名",
     merchant_application_review: "审核商家认证申请",
+    merchant_app_under_review: "受理商家认证初审",
+    merchant_app_needs_information: "要求商家补充认证材料",
+    merchant_app_verified: "审核通过商家认证",
+    merchant_app_rejected: "驳回商家认证申请",
     merchant_status_suspended: "暂停商家经营状态",
     merchant_status_verified: "恢复商家认证状态",
     merchant_status_expired: "标记商家认证过期",
     merchant_status_withdrawn: "强制退出商家资格",
     merchant_owner_recovery: "失联商家所有者恢复",
     legal_document_publish: "发布法律政策版本",
+    legal_document_major_publish: "发布重大法律政策更新",
     jurisdiction_upsert: "更新地区准入策略",
+    jurisdiction_policy_upsert: "更新地区准入策略",
     privacy_request_process: "处置隐私请求",
+    privacy_request_pending_verification: "隐私请求待核验",
+    privacy_request_queued: "隐私请求已受理排队",
+    privacy_request_submitted: "隐私请求已提交",
+    privacy_request_in_progress: "隐私请求处理中",
+    privacy_request_processing: "隐私请求处理中",
+    privacy_request_completed: "隐私请求处理完成",
+    privacy_request_rejected: "驳回隐私请求",
+    report_under_review: "受理核查举报",
+    report_needs_info: "要求举报补充说明",
     report_resolve: "采纳并结案举报",
+    report_resolved: "采纳并结案举报",
     report_dismiss: "驳回举报",
+    report_dismissed: "驳回举报",
     trade_topic_dispute: "冻结交易帖警示",
+    trade_dispute_freeze: "冻结交易帖警示",
+    trade_dispute_resolve: "解除交易帖争议冻结",
+    trade_transaction_governance_freeze_topic: "交易举报联动冻结帖子",
+    merchant_suspend_from_transaction_report: "交易举报联动暂停商家",
+    trade_transaction_governance_mute_party: "交易举报联动禁言账户",
     trade_review_hide: "隐藏违规交易评价",
     trade_review_restore: "恢复交易评价展示",
   };
@@ -443,4 +497,136 @@ export function formatTradeEventReason(reason: string): string {
   if (reason === "INACTIVITY_EXPIRED") return "长期无有效活动自动过期";
   if (reason === "CANCELLED") return "已终止交易记录";
   return reason;
+}
+
+export function formatCreditReason(reason: string): string {
+  switch (reason) {
+    case "daily_checkin":
+      return "每日签到奖励";
+    case "upvote_received":
+      return "内容获赞奖励";
+    case "upvote_reversed":
+      return "取消赞同积分扣回";
+    default:
+      return reason;
+  }
+}
+
+export function formatCreditSource(sourceType: string, sourceId?: string | null): string {
+  const ref = sourceId ? sourceId.trim() : "";
+  switch (sourceType) {
+    case "checkin":
+      return ref ? `每日签到（${ref}）` : "每日签到";
+    case "topic":
+      return ref ? `帖子 #${ref}` : "帖子";
+    case "reply":
+      return ref ? `回复 #${ref}` : "回复";
+    case "account":
+      return ref ? `账户 #${ref}` : "账户";
+    default:
+      return ref ? `${sourceType} #${ref}` : sourceType;
+  }
+}
+
+export function formatReportCategory(category: string): string {
+  switch (category) {
+    case "fraud":
+      return "涉嫌欺诈或骗取财物";
+    case "false_info":
+      return "虚假交易信息或误导承诺";
+    case "merchant_impersonation":
+      return "冒充商家或伪造主体资质";
+    case "harassment":
+      return "恶意骚扰、威胁或不当言行";
+    case "identity_spoofing":
+      return "身份冒用或异常多号刷单";
+    case "prohibited_item_or_service":
+      return "发布违规违禁商品或服务";
+    case "other_severe_violation":
+      return "其他严重违反社区规则行为";
+    default:
+      return category;
+  }
+}
+
+export function formatCompletionClaimStatus(status: string): string {
+  switch (status) {
+    case "Pending":
+      return "待对方确认";
+    case "Confirmed":
+      return "已确认完成";
+    case "Withdrawn":
+      return "已撤回";
+    case "Rejected":
+      return "已退回继续交易";
+    case "TimedOut":
+      return "确认超时";
+    default:
+      return status;
+  }
+}
+
+export function formatUpdateCheckStatus(status: string): string {
+  switch (status) {
+    case "ok":
+      return "正常";
+    case "up_to_date":
+      return "已是最新版本";
+    case "update_available":
+      return "发现可用更新";
+    case "not_configured":
+      return "未配置更新源";
+    case "skipped_backoff":
+      return "退避期跳过检测";
+    case "error":
+      return "检测异常";
+    default:
+      return status;
+  }
+}
+
+export function formatUpdateStepStatus(status: string): string {
+  switch (status) {
+    case "ok":
+      return "通过";
+    case "warn":
+      return "告警";
+    case "error":
+      return "失败";
+    default:
+      return status;
+  }
+}
+
+export function formatUpdateStepName(step: string): string {
+  switch (step) {
+    case "queued_by_admin":
+      return "管理员已发起更新";
+    case "startup_recovery":
+      return "启动状态恢复";
+    case "recovery_completed":
+      return "状态恢复完成";
+    case "preflight_and_manifest_verified":
+      return "前置环境与清单验签";
+    case "database_backup_completed":
+      return "数据库备份";
+    case "artifact_downloaded":
+      return "更新制品下载";
+    case "artifact_verified":
+      return "制品哈希校验";
+    case "maintenance_entered":
+      return "进入维护模式";
+    case "program_version_switched":
+      return "切换应用版本";
+    case "database_migrated":
+      return "执行数据库迁移";
+    case "upgrade_succeeded":
+      return "健康检查与升级完成";
+    case "rollback_succeeded":
+      return "自动回滚成功";
+    case "rollback_failed":
+      return "自动回滚失败";
+    default:
+      return step;
+  }
 }

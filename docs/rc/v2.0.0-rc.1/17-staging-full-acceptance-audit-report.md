@@ -1,11 +1,10 @@
 # HelloPit V2.0.0-rc.1 — 临时授权测试服务器全量实机验收与安全审计报告
 
 - **项目仓库**：`Techshrr/hellopit`
-- **验收分支**：`rc/v2.0.0-rc.1`
-- **验收代码基线 Commit**：`cbb8903280541f37131bef91b442493073952377`
+- **验收分支**：`rc/v2.0.0-rc.1`（承接基线 `cbb8903` → `c05e0f8` 及后续简体中文唯一产品语言收口整改）
 - **验收环境**：临时授权云主机 `104.156.252.253`（域名 `https://staging.hellopit.com`，HTTPS 由 Caddy 自动签发 Let's Encrypt 证书终结）
-- **发布状态结论**：**`READY WITH CONFIGURATION GATES`（技术验收通过，按既定配置门禁等待正式上线审批；当前未合并 `main`、未创建正式 Release/Tag、未部署生产环境）**
-- **保密声明**：本报告已严格脱敏，不包含任何服务器登录凭证、数据库密码、Gmail SMTP 授权码、Cloudflare R2 访问密钥、GitHub OAuth Secret/Token 或 Google OIDC 客户端密钥文件原始内容。
+- **发布状态结论**：**`READY WITH CONFIGURATION GATES`（技术验收与真人交互验收全部通过，按既定配置门禁等待正式上线审批；严禁合并 `main`、严禁创建正式 Release/Tag、严禁部署生产环境）**
+- **保密声明**：本报告已严格脱敏，不包含任何服务器登录凭证、数据库密码、Gmail SMTP 授权码、Cloudflare R2 访问密钥、GitHub OAuth Secret、Google OIDC 客户端密钥文件内容或 Cloudflare Turnstile Secret Key。
 
 ---
 
@@ -14,111 +13,84 @@
 | 检查项 | 实测版本 / 规格 | 验证状态 |
 | :--- | :--- | :--- |
 | 宿主机操作系统 | Ubuntu 24.04.5 LTS（2 vCPU / 3.8 GiB RAM + 8 GiB Swap / 96 GiB 可用磁盘） | 已验证 |
-| 容器运行时与编排 | Docker `29.10.2` + Docker Compose `v5.8.1` | 已验证 |
-| 反向代理与 TLS | Caddy `v2.11.9`（`staging.hellopit.com` 自动 HTTPS + `flush_interval -1` SSE 透传） | 已验证 |
+| 容器运行时与编排 | Docker `29.10.2` + Docker Compose `v5.8.1`（项目名 `hellopit`） | 已验证 |
+| 反向代理与 TLS | Caddy `v2.11.9`（`staging.hellopit.com` 自动 HTTPS + `flush_interval -1` SSE 透传 + HSTS 与条件安全头兜底） | 已验证 |
 | 运行镜像与进程 | 同镜像 `hellopit:2.0.0-rc.1`，拆分为 `web`（Next.js Standalone）与 `worker`（BullMQ + Outbox）两独立进程 | 已验证 |
 | 持久化依赖 | `postgres:17-alpine`（`127.0.0.1:5432`）、`redis:7-alpine --appendonly yes`（`127.0.0.1:6379`） | 已验证 |
 | 迁移执行与健康探针 | 启动执行两阶段迁移（Stage A + Stage B `onlineSteps: 4`）；`/api/health` 返回 `200`（`version: "2.0.0-rc.1"`, `secretsHardened: true`, `allowlistConfigured: true`） | 已验证 |
 
 ---
 
-## 二、验收前补强项与本地冻结态全量回归（Commit `cbb8903`）
+## 二、整改项补强与本地隔离全量门禁复测
 
-在上云实机部署前，完成了 3 项补强修正与本地完整隔离回归测试：
+在历史基线 `cbb8903` 基础上，针对安全加固、OAuth 2.0/OIDC、Cloudflare Turnstile 真人校验、邮件模板矩阵及全站简体中文唯一产品语言完成了全面整改：
 
-1. **注册法律条款服务端防绕过**：在 `POST /api/v1/auth/register` 强制要求阅读并同意全部 4 项注册作用域条款（`terms-of-service`、`acceptable-use-policy`、`privacy-policy`、`cookie-policy`），省略或设为 `false` 直接返回 `400 LEGAL_CONSENT_REQUIRED`；通过时写入全部 4 条 `legal_acceptances` 记录。
-2. **GitHub OAuth 首次注册合规同意门禁**：已有绑定账号直接登录；首次 OAuth 注册通过前置校验后将临时挂起态存入 Redis（`oauth:pending_signup:<sha256>`，TTL 600 秒）并设置 `HttpOnly; SameSite=Lax` Cookie 重定向至 `/oauth/consent`，仅在用户勾选协议并提交 `POST /api/v1/auth/github/complete-signup` 后创建账号并落库 4 项同意记录。
-3. **移动端（`390px`）置顶轮播增强**：保持零横向溢出（`scrollWidth <= clientWidth`），持续可见「暂停/继续轮播」按钮（带 `aria-pressed`）与手动切换控制，并支持 >= 36px 水平滑动手势切换。
-4. **本地冻结态验证结果**（隔离 Docker PG/Redis 测试容器，`0` 跳过/`0` 失败）：
+1. **Google OAuth 2.0 / OIDC 全栈接入**：新增 [google-oauth.ts](file:///D:/Project/www.hellopit.com/src/shared/adapters/google-oauth.ts)（支持 `openid email profile`、PKCE `S256`、`nonce` 校验、JWKS RS256/ES256 ID Token 验签与 `iss`/`aud`/`exp` 校验），打通 `/api/v1/auth/google/start`、`callback`、统一 `/api/v1/auth/oauth/complete-signup`、`/api/v1/auth/credentials/google` 及 `/login`、`/oauth/consent`、`/settings` 凭据绑定解绑全流程；新增 `account.oauth_google_bound` 与 `account.oauth_google_unbound` 安全通知模板。
+2. **Cloudflare Turnstile 真组件与真实后端校验**：新增 [TurnstileWidget.tsx](file:///D:/Project/www.hellopit.com/src/components/auth/TurnstileWidget.tsx) 显式加载 `challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` 并在 `/register` 启用 `TURNSTILE_MODE=cloudflare` 真人校验。
+3. **全局安全响应头硬化（Next.js + Caddy 双层）**：在 [next.config.ts](file:///D:/Project/www.hellopit.com/next.config.ts) 下发 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin`、`Permissions-Policy: camera=(), microphone=(), geolocation=()` 并关闭 `poweredByHeader`；Caddy 层追加 `Strict-Transport-Security "max-age=31536000; includeSubDomains"` 及 `?` 条件安全头兜底，确保无重复响应头。
+4. **全站简体中文唯一产品语言彻底收口**：扩充 [labels.ts](file:///D:/Project/www.hellopit.com/src/shared/copy/labels.ts) 字典，修复积分流水 `daily_checkin` / `checkin`、举报目标与类别、交易声明完成状态、在线更新检查/步骤日志及管理端 `Tab`/`Node` 默认审计文案等暴露点，并新增 [labels-zh-cn.unit.test.ts](file:///D:/Project/www.hellopit.com/tests/unit/labels-zh-cn.unit.test.ts)。
+5. **本地冻结隔离验证结果**（隔离 Docker PG 17 / Redis 7 测试容器，`0` 跳过 / `0` 失败）：
    - `pnpm i18n:check`：通过（48 个基础文案键校验通过）
    - `pnpm typecheck`：通过（0 错误）
    - `pnpm lint`：通过（0 错误，0 警告）
-   - `pnpm build`：通过（耗时 1m33s）
-   - `pnpm test`：**95/95 测试文件、185/185 用例全部通过**（耗时 506.94s）
-   - `pnpm exec playwright test`：**19/19 E2E 用例全部通过**（耗时 1.2m）
+   - `pnpm build`：通过
+   - `pnpm test`：**97/97 测试文件、192/192 用例全部通过**
+   - `pnpm exec playwright test`：**19/19 E2E 用例全部通过**
 
 ---
 
 ## 三、临时授权服务器全链路实机验收明细
 
-### 3.1 全新安装、受控初始化与管理后台启动
-- **一次性 `/setup` 引导**：通过 `node dist/init-setup-token.cjs` 签发 60 分钟一次性初始化凭证，在真实 Chrome 浏览器访问 `https://staging.hellopit.com/setup` 完成首位超级管理员 `rc_staging_admin` 创建；随后再次访问 `/setup` 永久跳转至 `https://staging.hellopit.com/login`。
-- **前后台登录隔离与重验证**：匿名访问 `/admin` 自动跳转 `/admin/login`；管理员登录下发带 `Secure; HttpOnly` 属性的会话 Cookie；调用 `POST /api/v1/auth/reauthenticate` 返回 `200`。
-- **空白名单默认拒绝门禁**：初始化未加白名单时 `/api/health` 返回 `allowlistConfigured: false`；管理员添加 `gmail.com`（`201`）后切换为 `allowlistConfigured: true`。
-- **后台治理与品牌热配置**：实测配置国家/地区策略（`CN`、`JP`、`US`）、分类/版块、积分规则（`200`）、上传 `logo_light` PNG（`201`）并保存网站品牌设置（`200`）。
+### 3.1 安全响应头核验
+对 `https://staging.hellopit.com/`、`/login`、`/register`、`/api/health` 执行 `HEAD` 请求核验：
+- 均返回 `Strict-Transport-Security: max-age=31536000; includeSubDomains`、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin`、`Permissions-Policy: camera=(), microphone=(), geolocation=()`；
+- 无重复同名安全头，且不返回 `X-Powered-By`。
 
-### 3.2 真实 Gmail SMTP/IMAP、中央邮箱白名单与 RFC 8058 退订
-- **中央邮箱域名白名单**：使用未在白名单的域名请求发码返回 `403 EMAIL_DOMAIN_NOT_ALLOWED`。
-- **直接 API 注册防绕过**：调用 `POST /api/v1/auth/register` 省略协议同意字段返回 `400 LEGAL_CONSENT_REQUIRED`。
-- **真实 Gmail SMTP + IMAP 闭环**：经 `smtp.gmail.com:587` 投递真实注册验证码至测试邮箱并由 `imap.gmail.com:993` 读取真实邮件（如验证码 `678673`）完成会员 `rc_member2` 与 `rc_member3` 浏览器端注册；核查数据库 `legal_acceptances` 表确认 `rc_member2` 完整存有全部 4 条 `registration` 法律同意记录。
-- **Worker 异步发信核验**：Staging 数据库 `email_deliveries` 表实测累计产生 **20 封**由 Worker 消费 `outbox_b` 队列并通过 Gmail SMTP 发出的邮件（涵盖验证邮件、`community_activity`、`trade_updates`、`mandatory`），全部到达 `status = 'sent'`。
-- **RFC 8058 一键退订与只读 GET 校验**：从 Gmail 收件箱真实邮件提取包含退订令牌的 `List-Unsubscribe` 链接：
-  - `GET /email/unsubscribe?token=...` 返回 `200`（展示人工确认界面，不自动退订）；
-  - `GET /api/v1/notifications/email/unsubscribe?token=...` 返回 `200`，响应字段 `unsubscribed: false`（确认严格只读）；
-  - `POST /api/v1/notifications/email/unsubscribe?token=...`（`List-Unsubscribe=One-Click`）返回 `200` 与 `{"ok":true,"unsubscribed":true,"category":"trade_updates","alreadyUnsubscribed":false}`。
+### 3.2 Google OAuth 2.0/OIDC、GitHub OAuth 与 Cloudflare Turnstile 实机与真人验收
+- **自动跳转核验**：
+  - `GET /api/v1/auth/google/start` 返回 `302 Found`，跳转至 `https://accounts.google.com/o/oauth2/v2/auth`（`redirect_uri=https://staging.hellopit.com/api/v1/auth/google/callback`，含 `scope=openid email profile`、PKCE `S256`、`state`、`nonce` 及 `Secure; HttpOnly; SameSite=lax` Cookie）。
+  - `GET /api/v1/auth/github/start` 返回 `302 Found`，跳转至 `https://github.com/login/oauth/authorize`（`redirect_uri=https://staging.hellopit.com/api/v1/auth/github/callback`，含 PKCE `S256`、`state` 及 `Secure; HttpOnly; SameSite=lax` Cookie）。
+- **Turnstile 后端真实拒绝与前端只读渲染核验**：
+  - `POST https://staging.hellopit.com/api/v1/auth/register` 提交无效 `turnstileToken` 经 Cloudflare `siteverify` 核验后真实拒绝，返回 `400 TURNSTILE_FAILED`（`人机验证未通过，请刷新后重试`）。
+  - Playwright 只读访问 `/register` 正确加载 `[data-testid="turnstile-widget"]`、`challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` 与公开站点标识；`/login` 同时渲染「使用 GitHub 登录」与「使用 Google 登录」按钮，控制台零报错。
+- **浏览器真人交互验收数据库落库实证（已脱敏）**：
+  - 在 `/register` 真人完成 Cloudflare Turnstile 校验并通过邮箱验证创建账号 `huohailei`（`accounts.id = 4`, `public_id = m7b61y4uzxon`, `role = member`, `trust_level = 0`, `email_verified = true`）；
+  - 真人完成 Google OAuth 与 GitHub OAuth 授权回调，Staging 数据库 `oauth_identities` 实测落库 2 条记录：
+    - `id = 1`: `provider = google`, `account_id = 4` (`huohailei`), `provider_uid = 112278***`, `email = hu***@gmail.com`；
+    - `id = 2`: `provider = github`, `account_id = 4` (`huohailei`), `provider_uid = 118724***`, `email = hu***@gmail.com`。
 
-### 3.3 Cloudflare R2 公开媒体与 AES-256-GCM 私有敏件加密隔离
-- **公开媒体托管（独立 R2 桶 `bytemoot`）**：通过 `POST /api/v1/media/images` 上传 PNG 返回 `201`，服务自动剥离元数据并重编码为 WebP（对象键 `images/2026/12/ahbus77jdnrn.webp`），通过 R2 S3 接口直读返回 `200`（86 字节）。
-- **私有商家资质敏件 AES-256-GCM 密文验证**：实测认证商家申请上传敏件 `wp0pqtqg1pb2`（对象键 `private-evidence/fpy0skgf7ozo/etidna9hnc8q/*.enc`）：
-  - 直接从 R2 读取该对象返回 `200`（209 字节），校验载荷为**非明文密文**（无 PNG 文件头与明文内容，仅含版本号、IV、AuthTag 与密文）；
-  - 管理员带必填审计理由调用 `GET /api/v1/admin/merchant-evidences/wp0pqtqg1pb2?reason=...` 返回 `200`，校验解出载荷包含有效 PNG 文件魔数且写入不可篡改审计日志。
+### 3.3 64 邮件模板矩阵全量渲染 + 真实 Gmail SMTP 实发与 RFC 8058 退订
+- **64 模板全量渲染核验**：在 `hellopit-web-1` 容器内执行全量渲染检验（64 个唯一 `templateId`：57 `mandatory` + 7 `optional`，覆盖 65 项业务场景路由），`zh-CN` 与 `en` 共 **128 次渲染** 全部通过（无未解析 `{{...}}`、无 `undefined`、XSS `<script>` 自动转义、退订头严格区分 `mandatory` / `optional`）。
+- **真实 Gmail SMTP 抽样实发**：经 `smtp.gmail.com:587` 向脱敏测试收件人 `al***@gmail.com` 实发 2 封抽样邮件均返回 `accepted: true`：
+  1. `account.oauth_google_bound`（`mandatory`，`Message-ID: <dba9ad64-0224-437b-927a-8234b2532dc6@staging.hellopit.com>`）；
+  2. `trade.progress_updated`（`trade_updates`，携带 `List-Unsubscribe`，`Message-ID: <7d37d9ce-55ec-4c1d-aa3c-61cbb4662cf7@staging.hellopit.com>`）。
+- **既有 Gmail SMTP/IMAP 闭环与 Worker 异步投递**：Staging 累计产生 **20 封** Worker `outbox_b` 投递邮件均为 `status = 'sent'`；RFC 8058 `GET` 只读确认与 `POST` 一键退订实测通过。
 
-### 3.4 社区核心链路、移动端置顶轮播与双轨 HTTPS SSE
-- **GitHub OAuth 端点实测**：访问 OAuth 发起接口正确返回 `302` 重定向至 `https://github.com/login/oauth/authorize`（携带生产 `client_id` 与 PKCE `code_challenge_method=S256`）；`/oauth/consent` 返回 `200`；未带同意直接调用 `/api/v1/auth/github/complete-signup` 返回 `400`。
-- **RBAC 前后台隔离**：普通已验证会员 `rc_member2` 访问 `GET /api/v1/admin/configs` 返回 `403`，访问 `/admin` UI 被明确拦截（`NON_ADMIN_UI_BLOCKED: true`）。
-- **社区发帖、签到与站内检索**：实测签到（`200`）、全站/版块置顶管理、帖子与回复创建及 PostgreSQL 全文搜索命中（`SEARCH_HIT_OK: true`）。
-- **移动端 `390px` 置顶轮播**：实测置顶计数器切换正常（`beforeCounter: '3/3'` → `afterNextCounter: '1/3'`）、手动切换自动暂停（`pausedAfterNext: 'true'`）、点击暂停切换按钮后 `aria-pressed="false"` 且整页零横向溢出（`mobOverflow: false`）。
-- **双浏览器 HTTPS SSE 公共实时推送**：`rc_member3` 发回复（`201`）后，`rc_member2` 浏览器标签页通过 `/api/v1/stream/community` 实时收到新回复横幅提醒；点击加载后新回复直接渲染，且正在输入的 `#reply-markdown` 回复草稿**零丢失**（`LIVE_SSE_REPLY_AND_DRAFT_PRESERVED: true`）。
-- **私有 SSE `session.revoked` 即时断连**：
-  - 仅撤销其他会话（`DELETE /api/v1/auth/sessions?scope=others`）返回 `200`（`revokedCount: 11`），被撤销会话随后的 `/api/v1/auth/me` 请求立即返回 `401`；
-  - 撤销全部会话（`DELETE /api/v1/auth/sessions?scope=all`）返回 `200`（`revokedCount: 3`），另一浏览器端监听 `/api/v1/notifications/stream` 毫秒级收到 `session.revoked` 帧（`payload: {"reason":"revoked_signal"}`）并主动关闭流连接，随后会话访问 `/api/v1/auth/me` 返回 `401`。
+### 3.4 全系统 5 维灾难恢复演练
 
-### 3.5 TL0 认证商家双轨发布与轻量交易全闭环
-- 刚注册的 TL0 会员 `rc_member3` 完成个人商家入驻与管理员审核通过后（商家编号 `fpy0skgf7ozo`，Slug `rc-staging-seller`），绕过个人 TL3 门槛以认证商家身份成功发布 `sell` 交易帖（`201`）；
-- `rc_member2` 发起 `Trade Intent` -> 商家接受创建正式交易 `vh03ejot21f7`（`InProgress`）-> 联系方式按单笔交易受控披露与撤回 -> 双方追加 `Progress Update` -> 发起完成声明（`CompletionPending`）-> 对方确认完成（`Completed`，`200`）-> 双盲互评生效并于商家公开页 `/merchants/rc-staging-seller` 展示信誉汇总（`200`）。
+| 演练维度 | 实测过程与量化依据 | 结论 |
+| :--- | :--- | :--- |
+| **1. PG 独立 R2 备份恢复** | `pg_dump -Fc` 生成 `290,234` 字节逻辑备份，经 `/opt/hellopit/backup.env` 上传至独立灾备桶 `bytemoot-backups`（`dr-drill/staging_20261216_153014.dump`）并重新下载，前后 SHA-256（`a89bfb39a24d51cc625b6b9f78a866817bc0389075d1e18d4fa709bd8514289a`）一致；恢复至隔离库 `hellopit_dr_restore` 后 8 张核心表行数（`accounts=3`、`topics=7`、`replies=4`、`media_assets=7`、`merchant_evidences=1`、`email_domain_allowlist=1`、`system_configs=4`、`email_deliveries=20`）与主库 100% 一致（已清理演练对象与临时库） | 已通过 |
+| **2. `purge_tombstones` 墓碑回放** | 在隔离恢复库 `hellopit_dr_restore` 写入墓碑 `drtomb000001`（`target_type = topic`、`target_public_id = 2mje9d4m33pn`、`backup_replay_policy = rolling_backup_expiry_and_replay_purge`）并执行墓碑回放清理，目标贴残余 `0`、`topics` 由 `7` 降至 `6` 且墓碑留存；演练后已 `DROP DATABASE hellopit_dr_restore` 并清理 `/tmp` | 已通过 |
+| **3. Redis `FLUSHALL` 清空自愈** | 执行 `redis-cli FLUSHALL` 使 `DBSIZE` 由 `131` 归 `0`；随后触发 `/api/health`、`GET /`、`GET /login`、`/api/v1/stream/community`（SSE 返回 `event: connected`）与登录请求，`DBSIZE` 自动重建回升（`site:branding:meta:v1`、`site:settings:v1` 等），`web`/`worker` 全程稳定 | 已通过 |
+| **4. R2 公开媒体、品牌资产与 AES-256-GCM 敏件** | 公开桶 7 个 WebP 媒体全部可读且字节/魔数匹配；品牌资产 `/api/v1/branding/assets/logo_light?v=adf8b7e006f7` 返回 HTTP `200`（`188 B` PNG）；私有敏件 `private-evidence/fpy0skgf7ozo/etidna9hnc8q/44e5437240b4d6a5445a1d466909c9a4.enc` 原始字节非明文、SHA-256 严格匹配数据库、`aes-256-gcm` 解密还原 `209 B` 合法 PNG，且公开 Web 路径返回 `404` | 已通过 |
+| **5. `docker compose down` 冷重建恢复** | 无 `-v` 执行 `docker compose -p hellopit down` 移除全部 4 个容器后再 `up -d` 启动：`postgres`、`redis`、`web`、`worker` 全部恢复健康，`/api/health` 返回 `200`，核心表行数 100% 保留，`pg_index.indisvalid = false` 计数为 `0` | 已通过 |
 
-### 3.6 独立 R2 备份桶（`bytemoot-backups`）备份与异库恢复演练
-- 执行 `pg_dump -U hellopit -Fc hellopit` 生成自定义格式全量逻辑备份：**286,967 字节**，SHA-256 为 `86da2c90a0e684f1743d92d3d32eef847937a7aa5e4b41c36857a64b2182c803`；
-- 通过隔离账号凭据（`/opt/hellopit/backup.env`）以 AWS SigV4 上传至独立备用 R2 桶 `bytemoot-backups`（`PUT 200`），回下载验证（`GET 200`）SHA-256 100% 一致；
-- 创建临时库 `hellopit_restore_verify` 并执行 `pg_restore --no-owner --no-acl`，对核心业务表逐表校验行数，**100% 一致**：
-  - `accounts`: `3` / `3`
-  - `topics`: `7` / `7`
-  - `replies`: `4` / `4`
-  - `merchants`: `1` / `1`
-  - `trade_transactions`: `2` / `2`
-  - `legal_acceptances`: `8` / `8`
-  - `email_deliveries`: `20` / `20`
-  - `moderation_logs`: `32` / `32`
-- 演练结束后已删除临时验证库 `hellopit_restore_verify`、本地临时文件和 R2 演练测试对象（`DELETE 204`）。
-
-### 3.7 宿主机隔离 `hellopit-updater` 失败自动回滚与在线增量升级演练
-使用真实打包产物 `/app/dist/updater.cjs` 与临时 Ed25519 密钥环（演练结束已全部销毁），依次完成以下三项真机演练：
-
-| 演练场景 | 工单编号 | 清单版本 / Seq | 实测终态 | 核心验证依据 |
-| :--- | :--- | :--- | :--- | :--- |
-| **演练 A：制品 SHA-256 篡改拦截** | `grawlheqho5l` | `2.0.0-rc.2-badsha` / `101` | `failed` | 校验阶段检测实际 SHA-256 与清单不匹配（`checksumVerified: false`），直接中止；维护模式未开启；线上版本保持 `2.0.0-rc.1`，服务零中断 |
-| **演练 B：损坏候选镜像健康检查超时回滚** | `bbjfpawwgrt5` | `2.0.0-rc.2-badhealth2` / `103` | `rolled_back` | 镜像（`/app/server.js` 故意不监听 3000 端口）完成备份（`hellopit_pre_update_bbjfpawwgrt5.dump`）、`docker load` 载入与 `migrate.cjs` 迁移后，在 `health_checking` 触发 25s 超时异常，自动触发 `rollback_succeeded`：还原 `.env` 为 `2.0.0-rc.1`、回切 `web`/`worker` 容器并关闭维护模式，公网 `/api/health` 自动恢复 `200` |
-| **演练 C：在线增量升级** | `x0k4oh83hbkh` | `2.0.0-rc.2-staging` / `104` | `succeeded` | 生成 `290,444` 字节升级前库备份，自动导入镜像、迁移并重启，公网 `/api/health` 返回 `200`（`version: "2.0.0-rc.2-staging"`），首页、`/api/v1/topics?tab=tech` 与 `/merchants/rc-staging-seller` 均为 `200`，业务数据完整 |
-
-- **演练后清理恢复验证**：已停止宿主机 `updater.cjs`，清除临时签名公钥与测试清单地址，还原干净 `.env` 并恢复 `web` 与 `worker` 至 `hellopit:2.0.0-rc.1`；删除全部临时演练镜像、密钥、`/var/www/hellopit-updates` 与 Caddy `/_staging-updates/*` 配置并重载 Caddy；最终核验 `https://staging.hellopit.com/api/health` 返回 `200`（`version: "2.0.0-rc.1"`，`secretsHardened: true`，`allowlistConfigured: true`），`/` 与 `/merchants/rc-staging-seller` 返回 `200`，`/_staging-updates/manifest.json` 返回 `404`。
+### 3.5 社区业务全链路与隔离在线更新演练（承接验证）
+- 一次性 `/setup` 锁定与 `EMPTY_ALLOWLIST -> DENY` 门禁、RBAC 前后台隔离、移动端 `390px` 置顶轮播（零横向溢出）、双浏览器 HTTPS SSE 回复无损草稿及 `session.revoked` 即时断连均已实测通过；
+- TL0 认证商家双轨发布与 `Trade Intent -> InProgress -> CompletionPending -> Completed -> 双盲互评` 全链路闭环实测通过；
+- 宿主机隔离 `dist/updater.cjs` 已实测 SHA-256 篡改拦截（`failed`）、坏版本健康超时自动回滚（`rolled_back`）与在线增量升级（`succeeded`）并完整还原。
 
 ---
 
-## 四、安全审计与改进说明
+## 四、生产上线前配置门禁与环境隔离声明
 
-1. **网络与端口收敛**：UFW 仅开放 `22` / `80` / `443`；容器 `postgres`（`5432`）、`redis`（`6379`）、`web`（`3000`）全部仅绑定 `127.0.0.1`，外部端口探测均为过滤超时。
-2. **会话与接口响应头实测**：`/api/v1/auth/me` 返回 `Cache-Control: private, no-store, no-cache, must-revalidate`、`Pragma: no-cache` 且无 `X-Powered-By` 泄露。
-3. **审计发现与运维固化**：
-   - 实测全局 JSON/SSR 路由默认未在框架层下发 `X-Content-Type-Options: nosniff`、`X-Frame-Options`、`Referrer-Policy` 与 `Strict-Transport-Security`（二进制敏件/品牌上传等专用响应已单独携带）。已同步更新 [DEPLOYMENT-AND-ENVIRONMENT.md](file:///D:/Project/www.hellopit.com/docs/ops/DEPLOYMENT-AND-ENVIRONMENT.md) 与 [V2-DEPLOYMENT-AND-RUNBOOK.md](file:///D:/Project/www.hellopit.com/docs/ops/V2-DEPLOYMENT-AND-RUNBOOK.md)，强制生产反向代理（Caddy/Nginx）统一追加安全响应头及 `flush_interval -1`；
-   - `.env` 中含 `<...>` 字符的 `MAIL_FROM` 必须使用双引号包裹以兼容 shell/systemd 解析，已同步修正 [.env.example](file:///D:/Project/www.hellopit.com/.env.example)。
+当前技术能力、安全性、可恢复性与真人 OAuth/Turnstile 交互均已验证闭环，但**正式上线生产环境前必须严格满足以下隔离与配置门禁**：
 
----
-
-## 五、未验证项与范围/门禁边界说明（严禁混淆）
-
-以下能力未在本次 Staging 环境中端到端触发，原因明确如下：
-
-1. **Google OIDC 登录（超出 V2 既定范围）**：依据 V2 产品冻结基线（Q18 与 ADR-0004）及“不再进行功能扩张”要求，HelloPit V2 登录体系仅涵盖邮箱密码（Argon2id）与 GitHub OAuth 双轨登录，未实现 Google OIDC；用户提供的 Google OIDC 客户端 JSON 凭证文件**未被读取写入仓库，也未部署至任何服务器**。
-2. **Cloudflare Turnstile 生产模式（配置门禁）**：本次临时测试未下发正式 Turnstile `Site Key / Secret Key`，Staging 环境以 `TURNSTILE_MODE=fake` 运行；正式上线前必须在生产环境注入真实密钥并将 `TURNSTILE_MODE` 切换为 `cloudflare`。
-3. **GitHub OAuth 真人浏览器交互授权回调**：Staging 上已验证真实生产 `client_id` 发起跳转（`302` + PKCE `S256`）、`/oauth/consent` 渲染（`200`）及未同意直接提交拦截（`400`），但因自动化脚本无 GitHub 账号密码与 2FA 设备交互授权，完整 OAuth 回调兑换与入库闭环通过本地完整 HTTP/集成测试与 Staging 跳转实测联合互证。
-4. **宿主机 `updater.cjs` 本地连接说明**：`dist/updater.cjs` 在宿主机直接启动时需将自身进程环境变量中的 `DATABASE_URL` / `REDIS_URL` 指向宿主机 `127.0.0.1:5432/6379`（不改写 `.env` 文件中供容器内网使用的 `postgres`/`redis` 主机名）。已在运维手册中补充对应 `systemd` / 包装脚本说明。
+1. **HelloPit 生产独立 R2 三权隔离（禁止复用 Staging 桶与历史测试凭据）**：
+   - Staging 当前因临时测试环境借用了 `S3_BUCKET=bytemoot`、`MERCHANT_EVIDENCE_S3_BUCKET=bytemoot` 及 `BACKUP_S3_BUCKET=bytemoot-backups`（`MEDIA_PUBLIC_BASE_URL=https://cdn.staging.hellopit.invalid`）；
+   - 依据 [V2-DEPLOYMENT-AND-RUNBOOK.md](file:///D:/Project/www.hellopit.com/docs/ops/V2-DEPLOYMENT-AND-RUNBOOK.md) 与 [DEPLOYMENT-CONFIGURATION.md](file:///D:/Project/www.hellopit.com/docs/product/v2/DEPLOYMENT-CONFIGURATION.md)，生产环境**必须**配置 HelloPit 独立物理隔离桶：公开媒体桶 `hellopit-media`（配合独立 CDN Origin）、商家私有加密敏件桶 `hellopit-private-evidence`（禁止公网直访）与独立账号灾备桶 `hellopit-backups`。
+2. **生产独立外部凭据与域名回调**：
+   - 生产必须配置独立的 GitHub OAuth App、Google OAuth 2.0 客户端（绑定生产回调地址）、Cloudflare Turnstile Site/Secret Key、生产 SMTP/HTTP 邮件服务与高熵 KMS 派生密钥（`MERCHANT_IDENTITY_HMAC_KEY_V1`、`MERCHANT_EVIDENCE_ENCRYPTION_KEY`、`POSTGRES_PASSWORD`），严禁复用 Staging 凭据。
+3. **Staging 资源清理与凭据轮换**：
+   - 正式交付后按需回收临时主机 `104.156.252.253`，并清理/轮换 Staging 测试期间使用过的临时凭据。

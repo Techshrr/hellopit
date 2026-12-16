@@ -1,8 +1,8 @@
 # HelloPit V2.0.0-rc.1 — 正式发布候选交付清单（Release Candidate Delivery Checklist）
 
 - **交付版本标识**：`v2.0.0-rc.1`
-- **交付分支**：`rc/v2.0.0-rc.1`（基于已验证代码基线 Commit `cbb8903280541f37131bef91b442493073952377`）
-- **当前状态**：`READY WITH CONFIGURATION GATES`（**已通过本地全量隔离测试与临时服务器全链路实机验收；未合并 `main`，未打正式 Git Tag/Release，未部署生产环境**）
+- **交付分支**：`rc/v2.0.0-rc.1`（承接基线 `cbb8903` → `c05e0f8` 及后续简体中文唯一产品语言收口整改）
+- **当前状态**：`READY WITH CONFIGURATION GATES`（**已通过本地全量隔离测试、Staging 5 维灾难恢复演练、真人 Google/GitHub OAuth 与 Turnstile 交互验收；严禁合并 `main`，未打正式 Git Tag/Release，未部署生产环境**）
 
 ---
 
@@ -10,12 +10,12 @@
 
 | 类别 | 文件路径 | 说明 |
 | :--- | :--- | :--- |
-| 全量实机审计报告 | [17-staging-full-acceptance-audit-report.md](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/17-staging-full-acceptance-audit-report.md) | 覆盖 Staging 初始化、真实 Gmail SMTP/IMAP、R2 公共与加密敏件、SSE、商家交易、R2 异库恢复、在线升级与自动回滚实测记录 |
-| 核心运维运行手册 | [V2-DEPLOYMENT-AND-RUNBOOK.md](file:///D:/Project/www.hellopit.com/docs/ops/V2-DEPLOYMENT-AND-RUNBOOK.md) | 两阶段迁移、双进程 Docker 架构、初始化顺序、备份恢复与反代 SSE/安全头配置 |
+| 全量实机审计报告 | [17-staging-full-acceptance-audit-report.md](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/17-staging-full-acceptance-audit-report.md) | 覆盖本地门禁、安全响应头、Google/GitHub OAuth 与 Turnstile 真人交互、64 邮件模板 + Gmail SMTP 实发、5 维灾难恢复演练与简体中文收口实测记录 |
+| 核心运维运行手册 | [V2-DEPLOYMENT-AND-RUNBOOK.md](file:///D:/Project/www.hellopit.com/docs/ops/V2-DEPLOYMENT-AND-RUNBOOK.md) | 两阶段迁移、双进程 Docker 架构、初始化顺序、HelloPit 独立 R2 三桶隔离规范与反代 SSE/安全头配置 |
 | 部署与环境变量规范 | [DEPLOYMENT-AND-ENVIRONMENT.md](file:///D:/Project/www.hellopit.com/docs/ops/DEPLOYMENT-AND-ENVIRONMENT.md) | 容器编排、卷隔离、Caddy 生产反代模板与宿主机 Updater 说明 |
-| 环境变量模板 | [.env.example](file:///D:/Project/www.hellopit.com/.env.example) | 全量环境变量样例（已校准 `MAIL_FROM` 引号及安全默认值提示） |
+| 环境变量模板 | [.env.example](file:///D:/Project/www.hellopit.com/.env.example) | 全量环境变量样例（含 Google OAuth、Turnstile、独立 R2 与安全默认值提示） |
 | 上线配置门禁说明 | [DEPLOYMENT-CONFIGURATION.md](file:///D:/Project/www.hellopit.com/docs/product/v2/DEPLOYMENT-CONFIGURATION.md) | 官方环境门禁与部署前核查矩阵 |
-| 历史设计/审计基线 | [12-final-rc-acceptance-report.md](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/12-final-rc-acceptance-report.md) / [16-final-product-experience-report.md](file:///D:/Project/www.hellopit.com/docs/rc/v2.0.0-rc.1/16-final-product-experience-report.md) | Design System 2.0、术语统一、置顶轮播与双轨实时交互前期审计交付记录 |
+| 认证架构决策记录 | [0007-stateful-sessions-and-mandatory-email-verification.md](file:///D:/Project/www.hellopit.com/docs/adr/0007-stateful-sessions-and-mandatory-email-verification.md) | 有状态会话、双轨 OAuth（GitHub + Google OIDC）与强制邮箱验证基线 |
 
 ---
 
@@ -23,16 +23,16 @@
 
 | 验证维度 | 实测覆盖情况 | 结果 |
 | :--- | :--- | :--- |
-| 静态校验与构建 | `pnpm i18n:check`、`pnpm typecheck`、`pnpm lint`、`pnpm build`（冻结基线） | 全部通过（0 错误） |
-| 单元 / 集成 / HTTP 全量测试 | `pnpm test`（真实隔离 PostgreSQL 17 + Redis 7） | **95/95 文件、185/185 用例通过**（0 失败/0 跳过） |
+| 静态校验与构建 | `pnpm i18n:check`、`pnpm typecheck`、`pnpm lint`、`pnpm build` | 全部通过（0 错误） |
+| 单元 / 集成 / HTTP 全量测试 | `pnpm test`（真实隔离 PostgreSQL 17 + Redis 7） | **97/97 文件、192/192 用例通过**（0 失败/0 跳过） |
 | 端到端浏览器回归 | `pnpm exec playwright test`（双主题、390px/1440px、OAuth 同意、置顶轮播、实时通知） | **19/19 用例通过**（0 失败/0 跳过） |
-| 实机部署与 `/setup` 初始化 | Ubuntu 24.04 + Docker + Caddy HTTPS；一次性 `/setup` 锁定与 `EMPTY_ALLOWLIST -> DENY` 验证 | 已实测通过 |
-| 真实邮件与 RFC 8058 退订 | Gmail SMTP/IMAP 验证码注册、20 封 Worker 队列投递 `sent`、GET 只读 + POST 一键退订 | 已实测通过 |
-| 真实 R2 存储与 AES-256-GCM 加密 | 公开 WebP 媒体直取、私有敏件 R2 密文核验与管理员带原因审计解密 | 已实测通过 |
-| 双轨实时交互与会话撤销 | 公共 SSE 回复无损草稿加载、私有 SSE `session.revoked` 即时推送与会话失效 `401` | 已实测通过 |
-| TL0 商家双轨交易与双盲互评 | TL0 商家审核发布 `sell` 帖、Intent -> 五态交易流转 -> 联系方式披露与撤回 -> 双盲评价 | 已实测通过 |
-| 独立 R2 灾备与异库恢复演练 | `pg_dump -Fc` -> 独立桶 `bytemoot-backups` 往返 SHA-256 一致 -> `pg_restore` 8 表行数 100% 一致 | 已实测通过 |
-| 在线升级与失败自动回滚演练 | SHA-256 篡改拦截（`failed`）、坏版本健康检查超时自动回滚（`rolled_back`）、正常升级（`succeeded`）及现场还原 | 已实测通过 |
+| 全局安全响应头 | `next.config.ts` + Caddy HSTS 核验（`/`、`/login`、`/register`、`/api/health` 无重复头、无 `X-Powered-By`） | 已实测通过 |
+| Google OIDC & GitHub OAuth | `/start` 302 PKCE+Nonce 跳转核验 + 浏览器真人授权回调落库（`huohailei` 双绑定 `oauth_identities`） | 已实测通过 |
+| Cloudflare Turnstile 真人校验 | `TURNSTILE_MODE=cloudflare` 后端 `400 TURNSTILE_FAILED` 真实拒绝 + 前端真组件加载 + 浏览器真人通过注册 | 已实测通过 |
+| 64 邮件模板与真实 SMTP | 64 唯一模板 × 2 语种（128 次渲染）全通过 + Gmail SMTP 抽样实发 `accepted: true` + RFC 8058 退订 | 已实测通过 |
+| 5 维灾难恢复演练 | PG 独立 R2 备份恢复（SHA-256 一致、8 表全匹配）、`purge_tombstones` 回放、Redis `FLUSHALL` 自愈、R2 公开/AES-256-GCM 敏件/品牌核查、`docker compose down` 冷重建 | 全部 5 维实测通过 |
+| 简体中文唯一产品语言 | 修复积分流水（`daily_checkin`/`checkin`）、举报、交易声明、更新日志及管理端等全部原始枚举暴露点 | 已整改并通过单测 |
+| 社区核心链路与在线更新 | `/setup` 初始化、双轨 SSE 无损草稿、`session.revoked`、TL0 商家交易闭环、`updater.cjs` 演练 | 已实测通过 |
 
 ---
 
@@ -41,18 +41,18 @@
 以下各项在正式合并 `main` 并部署生产环境前必须由运维/负责人确认就绪：
 
 - [ ] **密钥与口令硬化**：替换 `POSTGRES_PASSWORD`、`MERCHANT_IDENTITY_HMAC_KEY_V1`、`MERCHANT_EVIDENCE_ENCRYPTION_KEY` 为高熵随机生产密钥，确保 `/api/health` 返回 `secretsHardened: true`。
-- [ ] **人机校验切换生产模式**：配置正式 Cloudflare Turnstile `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`，将 `TURNSTILE_MODE` 由 `fake` 切换为 `cloudflare`。
-- [ ] **外部 OAuth 与邮件传输**：配置生产域名回调对应的 GitHub OAuth `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`（`GITHUB_OAUTH_MODE=github`）；配置生产 SMTP 或 HTTP 邮件服务（注意 `MAIL_FROM="..."` 引号格式）并在初始化后配置中央邮箱域名白名单。
-- [ ] **对象存储桶隔离**：确保公开附件 `S3_BUCKET`（配合独立 CDN Origin `MEDIA_PUBLIC_BASE_URL`）、商家私有加密敏件 `MERCHANT_EVIDENCE_S3_BUCKET` 与独立账号灾备桶分别物理隔离，并开启自动化定时备份。
-- [ ] **反向代理 SSE 与安全头**：在生产 Caddy/Nginx 中配置 `flush_interval -1`（禁缓冲）并显式下发 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy` 与 HSTS 响应头。
+- [ ] **人机校验生产凭证**：配置独立生产 Cloudflare Turnstile `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`，保持 `TURNSTILE_MODE=cloudflare`。
+- [ ] **外部 OAuth 与邮件传输**：配置生产域名回调对应的 GitHub OAuth 与 Google OAuth 2.0/OIDC 生产凭据；配置生产 SMTP 或 HTTP 邮件服务（注意 `MAIL_FROM="..."` 引号格式）并在初始化后配置中央邮箱域名白名单。
+- [ ] **HelloPit 独立 R2 三桶物理隔离**：配置生产专属 `S3_BUCKET=hellopit-media`（配合独立 CDN Origin `MEDIA_PUBLIC_BASE_URL`）、独立私有敏件桶 `MERCHANT_EVIDENCE_S3_BUCKET=hellopit-private-evidence` 与独立账号灾备桶 `hellopit-backups`（严禁复用 Staging 临时借用桶），并开启自动化定时备份。
+- [ ] **反向代理 SSE 与安全头**：在生产 Caddy/Nginx 中配置 `flush_interval -1`（禁缓冲）并下发 `Strict-Transport-Security` 与兜底安全响应头。
 - [ ] **官方在线更新签名公钥与 `updater` 服务**：保持正式发布 Ed25519 私钥离线冷存储，仅在 `.env` 配置官方只读 `UPDATE_TRUSTED_PUBLIC_KEY_PEM` 与 `UPDATE_MANIFEST_URL`，宿主机通过 `systemd` 运行 `dist/updater.cjs`。
 - [ ] **法律与地区策略启用**：经由 `/admin` 审核并配置适用司法辖区的 `jurisdiction_policies` 与正式法律文档版本。
-- [ ] **临时授权服务器资源回收**（如无需保留 Staging）：验收完成后可按需销毁临时云主机 `104.156.252.253` 并轮换本次临时测试期间使用过的凭据与令牌。
+- [ ] **临时授权服务器资源回收与凭据轮换**：验收完成后销毁或回收临时云主机 `104.156.252.253`，并轮换 Staging 测试期间使用过的外部凭据与授权令牌。
 
 ---
 
 ## 四、当前分支保护与交付冻结声明
 
-- 本分支 `rc/v2.0.0-rc.1` 仅包含经过上述验证的代码与脱敏审计交付文档。
-- **尚未执行**：合并至 `main`、创建正式 Git Tag / GitHub Release、部署生产服务器。
+- 本分支 `rc/v2.0.0-rc.1` 仅包含经过上述全量验证的代码与脱敏审计交付文档。
+- **严禁且尚未执行**：合并至 `main`、创建正式 Git Tag / GitHub Release、部署生产服务器。
 - 待收到明确发布批准后，再按标准发布流程合并 `main` 并签发正式版本标签。

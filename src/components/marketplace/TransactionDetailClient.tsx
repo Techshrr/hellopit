@@ -35,7 +35,11 @@ import type {
   TradeTransactionDetailView,
   TransactionReviewPanelView,
 } from "@/modules/marketplace";
-import { formatDateTimeCn, formatReviewSentiment } from "@/shared/copy/labels";
+import {
+  formatCompletionClaimStatus,
+  formatDateTimeCn,
+  formatReviewSentiment,
+} from "@/shared/copy/labels";
 
 export interface TransactionDetailClientProps {
   initialTransaction: TradeTransactionDetailView;
@@ -583,7 +587,7 @@ export function TransactionDetailClient({
             <List>
               {tx.claims.map((c) => (
                 <ListItem key={c.publicId} className="px-0 py-2 text-xs text-[var(--hp-text-secondary)]">
-                  <span className="font-mono">#{c.publicId}</span> · {c.status} ·{" "}
+                  <span className="font-mono">#{c.publicId}</span> · {formatCompletionClaimStatus(c.status)} ·{" "}
                   {c.claimantParty.displayName}
                   {c.responseReason ? ` · ${c.responseReason}` : ""}
                 </ListItem>

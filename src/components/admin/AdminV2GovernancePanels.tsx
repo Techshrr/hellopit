@@ -34,6 +34,7 @@ import type { PublicModerationLogItem, PublicReportItem } from "@/modules/modera
 import {
   formatMerchantOperatingStatus,
   formatModerationTargetType,
+  formatReportCategory,
   formatReportStatus,
   formatReviewSentiment,
 } from "@/shared/copy/labels";
@@ -584,7 +585,7 @@ export function AdminV2GovernancePanels({
                       <span className="font-mono font-semibold text-[var(--hp-text-primary)]">
                         {formatModerationTargetType(r.targetType)} · {r.targetPublicId}
                       </span>
-                      {r.category ? <Badge variant="subtle">{r.category}</Badge> : null}
+                      {r.category ? <Badge variant="subtle">{formatReportCategory(r.category)}</Badge> : null}
                       <span className="text-[var(--hp-text-secondary)]">{r.reason}</span>
                     </div>
                     {r.status === "pending" || r.status === "under_review" || r.status === "needs_info" ? (

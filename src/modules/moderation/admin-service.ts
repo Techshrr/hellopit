@@ -182,7 +182,7 @@ export async function adminCreateTab(
         sortOrder: created.sortOrder,
         isActive: created.isActive,
       }),
-      reason: input.reason?.trim() || "管理员创建 Tab",
+      reason: input.reason?.trim() || "管理员创建分类",
       now,
     });
     return created;
@@ -220,7 +220,7 @@ export async function adminUpdateTab(
         sortOrder: updated.sortOrder,
         isActive: updated.isActive,
       }),
-      reason: input.reason?.trim() || "管理员更新 Tab",
+      reason: input.reason?.trim() || "管理员更新分类",
       now,
     });
     return updated;
@@ -253,7 +253,7 @@ export async function adminCreateNode(
         sortOrder: created.sortOrder,
         isActive: created.isActive,
       }),
-      reason: input.reason?.trim() || "管理员创建 Node",
+      reason: input.reason?.trim() || "管理员创建版块",
       now,
     });
     return created;
@@ -296,7 +296,7 @@ export async function adminUpdateNode(
         sortOrder: updated.sortOrder,
         isActive: updated.isActive,
       }),
-      reason: input.reason?.trim() || "管理员更新 Node",
+      reason: input.reason?.trim() || "管理员更新版块",
       now,
     });
     return updated;
@@ -343,7 +343,7 @@ export async function adminListNodeModerators(
       username: author?.username ?? null,
       displayName: author?.displayName ?? "未知用户",
       nodeSlug: node?.slug ?? String(row.nodeId),
-      nodeName: node?.name ?? "未知 Node",
+      nodeName: node?.name ?? "未知版块",
       createdAt: row.createdAt.toISOString(),
     };
   });
@@ -410,13 +410,13 @@ export async function adminAssignModerator(
 
     const nodeSlug = input.nodeSlug?.trim().toLowerCase() ?? "";
     if (!nodeSlug) {
-      throw new ModerationError("NODE_SLUG_REQUIRED", 400, "节点级授权必须指定目标 Node");
+      throw new ModerationError("NODE_SLUG_REQUIRED", 400, "版块级授权必须指定目标版块");
     }
 
     const allNodes = await listAllNodesForAdmin(db);
     const targetNode = allNodes.find((n) => n.slug === nodeSlug);
     if (!targetNode) {
-      throw new ModerationError("NODE_NOT_FOUND", 404, `Node "${nodeSlug}" 不存在`);
+      throw new ModerationError("NODE_NOT_FOUND", 404, `版块 "${nodeSlug}" 不存在`);
     }
 
     if (input.revoke) {
