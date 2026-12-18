@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { TopicListLiveClient } from "@/components/discussion/TopicListLiveClient";
 import { TopicSortBar } from "@/components/discussion/TopicListRows";
 import { CommunityShell } from "@/components/layout/CommunityShell";
+import { SkeletonTopicList } from "@/components/skeleton";
 import { Badge, buttonVariants, Card } from "@/components/ui";
 import { cn } from "@/design-system";
 import { listPinnedTopics, listTopics, type TopicSortMode } from "@/modules/discussion";
@@ -83,11 +85,9 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       : undefined;
 
   const effectiveTabSlug = activeTab?.slug;
-  const [allNodes, tabNodes, pinnedTopics, topicFeed] = await Promise.all([
+  const [allNodes, tabNodes] = await Promise.all([
     listActiveNodes(db),
     effectiveTabSlug ? listActiveNodes(db, { tabSlug: effectiveTabSlug }) : Promise.resolve([]),
-    listPinnedTopics(db, { tabSlug: effectiveTabSlug, excludeTopicIds }),
-    listTopics(db, { sort, tabSlug: effectiveTabSlug, excludeTopicIds, excludePinned: true }),
   ]);
 
   const baseHref = effectiveTabSlug
@@ -139,14 +139,40 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           </div>
         ) : null}
 
-        <TopicListLiveClient
-          key={`${effectiveTabSlug ?? "all"}:${sort}`}
-          initialPinnedTopics={pinnedTopics}
-          initialTopics={topicFeed.items}
-          tabSlug={effectiveTabSlug}
-          sort={sort}
-        />
+        <Suspense fallback={<SkeletonTopicList count={6} className="border-0 rounded-none" />}>
+          <HomeTopicFeedSection
+            tabSlug={effectiveTabSlug}
+            sort={sort}
+            excludeTopicIds={excludeTopicIds}
+          />
+        </Suspense>
       </Card>
     </CommunityShell>
+  );
+}
+
+async function HomeTopicFeedSection({
+  tabSlug,
+  sort,
+  excludeTopicIds,
+}: {
+  tabSlug?: string;
+  sort: TopicSortMode;
+  excludeTopicIds?: number[];
+}) {
+  const db = getDb();
+  const [pinnedTopics, topicFeed] = await Promise.all([
+    listPinnedTopics(db, { tabSlug, excludeTopicIds }),
+    listTopics(db, { sort, tabSlug, excludeTopicIds, excludePinned: true }),
+  ]);
+
+  return (
+    <TopicListLiveClient
+      key={`${tabSlug ?? "all"}:${sort}`}
+      initialPinnedTopics={pinnedTopics}
+      initialTopics={topicFeed.items}
+      tabSlug={tabSlug}
+      sort={sort}
+    />
   );
 }

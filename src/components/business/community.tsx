@@ -166,7 +166,7 @@ export function TopicItem({
             ) : null}
             <Link
               href={`/t/${item.publicId}`}
-              className="truncate text-[var(--hp-text-primary)] group-hover:text-[var(--hp-accent-fg)] hover:text-[var(--hp-accent-fg)] no-underline"
+              className="line-clamp-2 sm:truncate text-[var(--hp-text-primary)] group-hover:text-[var(--hp-accent-fg)] hover:text-[var(--hp-accent-fg)] no-underline"
             >
               {item.title}
             </Link>

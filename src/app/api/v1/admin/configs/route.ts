@@ -49,3 +49,5 @@ export async function PUT(request: Request) {
     return handleAdminRouteError(error);
   }
 }
+
+export { PUT as PATCH };

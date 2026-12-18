@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "i18n:check": "tsx scripts/check-i18n.ts",
     "test": "vitest run",
-    "test:unit": "vitest run tests/unit",
+    "test:unit": "vitest run --config vitest.unit.config.ts",
     "test:integration": "vitest run tests/integration",
     "test:http": "vitest run tests/http",
     "test:security": "vitest run tests/http/v1-security-regression.http.test.ts",

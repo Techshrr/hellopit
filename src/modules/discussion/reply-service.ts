@@ -8,6 +8,15 @@ import {
 import { markMediaAssetsReferenced } from "@/modules/media";
 import { listNodesByIds } from "@/modules/taxonomy";
 import { systemClock } from "@/shared/clock";
+import {
+  ANTI_FLOOD_POLICY_CONFIG_KEY,
+  computeAntiFloodCooldownSeconds,
+  formatCooldownDurationCn,
+  matchAntiFloodTriggerWord,
+  resolveEffectiveAntiFloodPolicy,
+  type AntiFloodPolicyConfig,
+} from "@/shared/config/anti-flood";
+import { getSystemConfig } from "@/shared/config/system-config-store";
 import type { Database } from "@/shared/db";
 import { enqueueOutboxEvent } from "@/shared/outbox";
 import { withPublicIdCollisionRetry } from "@/shared/public-id";
@@ -151,6 +160,83 @@ export async function createReply(
       throw new DiscussionError(err.code, err.status, err.message);
     }
     throw err;
+  }
+
+  // 防灌水冷却校验与词级匹配必须在打开 PostgreSQL FOR UPDATE 锁之前完成，避免无意义锁竞争
+  const cooldownKey = `discussion:anti_flood:cooldown:${input.authorAccountId}`;
+  try {
+    const remainingTtl = await deps.redis.ttl(cooldownKey);
+    if (remainingTtl > 0) {
+      throw new DiscussionError(
+        "ANTI_FLOOD_COOLDOWN",
+        429,
+        `您当前处于防灌水冷却中，请在 ${formatCooldownDurationCn(remainingTtl)} 后再试`
+      );
+    }
+  } catch (err) {
+    if (err instanceof DiscussionError) {
+      throw err;
+    }
+    console.warn("[discussion] anti-flood Redis cooldown check degraded:", err);
+  }
+
+  const storedAntiFloodRaw = deps.antiFloodPolicy
+    ? deps.antiFloodPolicy
+    : await getSystemConfig<Partial<AntiFloodPolicyConfig>>(
+        deps.db,
+        ANTI_FLOOD_POLICY_CONFIG_KEY
+      ).catch(() => null);
+  const antiFloodPolicy = resolveEffectiveAntiFloodPolicy(storedAntiFloodRaw);
+
+  if (antiFloodPolicy.enabled && antiFloodPolicy.triggerWords.length > 0) {
+    const trustExempt =
+      antiFloodPolicy.exemptMinTrustLevel !== null &&
+      input.authorTrustLevel >= antiFloodPolicy.exemptMinTrustLevel;
+
+    if (!trustExempt) {
+      const matchedWord = matchAntiFloodTriggerWord(
+        bodyMarkdown,
+        antiFloodPolicy.triggerWords
+      );
+      if (matchedWord) {
+        const previewRows = await deps.db
+          .select({ nodeId: topics.nodeId })
+          .from(topics)
+          .where(eq(topics.publicId, input.topicPublicId))
+          .limit(1);
+        const previewNodeId = previewRows[0]?.nodeId;
+        let nodeExempt = false;
+        if (previewNodeId !== undefined && antiFloodPolicy.exemptNodeSlugs.length > 0) {
+          const previewNodes = await listNodesByIds(deps.db, [previewNodeId]).catch(() => []);
+          const nodeSlug = previewNodes[0]?.slug;
+          if (nodeSlug && antiFloodPolicy.exemptNodeSlugs.includes(nodeSlug)) {
+            nodeExempt = true;
+          }
+        }
+
+        if (!nodeExempt) {
+          const strikesKey = `discussion:anti_flood:strikes:${input.authorAccountId}`;
+          let strikes = 1;
+          try {
+            strikes = await deps.redis.incr(strikesKey);
+            await deps.redis.expire(strikesKey, 86_400);
+          } catch (err) {
+            console.warn("[discussion] anti-flood Redis strikes degraded:", err);
+          }
+          const cooldownSeconds = computeAntiFloodCooldownSeconds(strikes, antiFloodPolicy);
+          try {
+            await deps.redis.set(cooldownKey, "1", "EX", cooldownSeconds);
+          } catch (err) {
+            console.warn("[discussion] anti-flood Redis cooldown write degraded:", err);
+          }
+          throw new DiscussionError(
+            "ANTI_FLOOD_TRIGGERED",
+            429,
+            `检测到低信息量灌水回复（「${matchedWord}」），请补充具体观点；本次已触发回复冷却 ${formatCooldownDurationCn(cooldownSeconds)}`
+          );
+        }
+      }
+    }
   }
 
   const rendered = renderSafeMarkdown(bodyMarkdown, {

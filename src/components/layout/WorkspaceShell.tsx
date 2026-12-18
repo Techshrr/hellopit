@@ -117,31 +117,42 @@ export async function WorkspaceShell({
                 <p className="mt-0.5 text-xs text-[var(--hp-text-muted)]">{subtitle}</p>
               ) : null}
             </div>
-            <nav
-              aria-label={title}
-              className="flex gap-1.5 overflow-x-auto pb-1"
-            >
-              {navItems.map((item) => {
-                const active = item.key === activeKey;
-                return (
-                  <Link
-                    key={item.key}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium no-underline transition-colors",
-                      active
-                        ? "border-[var(--hp-accent)] bg-[var(--hp-accent-soft)] text-[var(--hp-accent-fg)]"
-                        : item.danger
-                          ? "border-[var(--hp-error-border)] bg-[var(--hp-surface)] text-[var(--hp-error-fg)]"
-                          : "border-[var(--hp-border)] bg-[var(--hp-surface)] text-[var(--hp-text-secondary)]"
-                    )}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
+            <div className="relative">
+              <nav
+                aria-label={title}
+                className="flex gap-1.5 overflow-x-auto pb-1 pr-6"
+              >
+                {navItems.map((item) => {
+                  const active = item.key === activeKey;
+                  return (
+                    <Link
+                      key={item.key}
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium no-underline transition-colors",
+                        active
+                          ? "border-[var(--hp-accent)] bg-[var(--hp-accent-soft)] text-[var(--hp-accent-fg)]"
+                          : item.danger
+                            ? "border-[var(--hp-error-border)] bg-[var(--hp-surface)] text-[var(--hp-error-fg)]"
+                            : "border-[var(--hp-border)] bg-[var(--hp-surface)] text-[var(--hp-text-secondary)]"
+                      )}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--hp-bg)] to-transparent"
+              />
+            </div>
+            {navFooter ? (
+              <div className="pt-0.5 text-xs text-[var(--hp-text-muted)]">
+                {navFooter}
+              </div>
+            ) : null}
           </div>
 
           {/* 右侧宽阔工作区 */}

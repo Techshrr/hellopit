@@ -12,13 +12,13 @@ import { UserMenu } from "./UserMenu";
 
 export interface DocsShellProps {
   viewer?: PublicSessionUser | null;
-  section?: "legal" | "help" | "about";
+  section?: "legal" | "help" | "about" | "ruling";
   children: ReactNode;
 }
 
 /**
  * 独立文档站布局（DocsShell）：
- * 专为 /legal/*、/help、/about 设计——无社区搜索框与论坛分类横条，
+ * 专为 /legal/*、/help、/about、/ruling 设计——无社区搜索框与论坛分类横条，
  * 顶栏、主内容与页脚严格统一 max-w-6xl 等宽对齐。
  */
 export async function DocsShell({
@@ -31,6 +31,7 @@ export async function DocsShell({
   const navLinks = [
     { key: "help", label: "帮助中心", href: "/help" },
     { key: "legal", label: "法律与规则", href: "/legal" },
+    { key: "ruling", label: "处罚公示", href: "/ruling" },
     { key: "about", label: "关于平台", href: "/about" },
   ] as const;
 

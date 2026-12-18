@@ -44,6 +44,12 @@ HelloPit Design System 2.0 面向「严谨技术讨论 + 轻量交易协作」�
 
 - **触控与标题层级铁律**：移动端导航抽屉按钮、搜索、通知铃铛、主题切换及复选框触控区须保证不低于 `40px–44px` 可点热区；任意列表页 `<h1>` 主标题字号必须严格高于列表子项 `<h2>`，界面禁止 `10px` 正文或微缩徽标。
 - **实时动效克制原则**：使用原生 `@keyframes hp-fade-slide-in` 配合 `cubic-bezier(0.23, 1, 0.32, 1)`，避免使用无效 `animate-in` 或通用 `transition-all`；禁止使用 `router.refresh()` 导致输入草稿丢失。
+- **骨架屏（Skeleton）与加载体验规范**：
+  - **同尺寸原则**：骨架块的行高、间距与卡片高度必须与真实内容保持一致，降低慢网络下的累计布局偏移（CLS）；
+  - **使用边界**：布局可预期的列表、卡片、详情与表格统一使用 Skeleton；`Spinner` 仅用于提交按钮内或无法预测尺寸的瞬时操作反馈；
+  - **统一目录与零新依赖**：复用骨架组件集中存放于 `src/components/skeleton/`（如 `SkeletonLine`、`SkeletonTopicCard`、`SkeletonTopicList`、`SkeletonReplyRow`、`SkeletonTableRow`），基于 Tailwind `animate-pulse` 与既有 `@/components/ui` `Skeleton` 实现，禁止各页面散写或引入第三方骨架库；
+  - **页面内局部 `<Suspense>` 流式边界（HTTP 状态码与 DOM 唯一性红线）**：在 Next.js 16 App Router 中，路由级 `loading.tsx` 会提前 flush HTTP `200`（破坏 `notFound()` 的 `404` 及 `redirect()`/`permanentRedirect()` 的 `307`/`308` 语义），并在流式阶段生成隐藏副本槽位。因此 HelloPit 统一采用「`src/components/skeleton/` 复用组件库 + 服务端存在性/鉴权守卫完成后在页面内局部 `<Suspense>` 挂载骨架」方案（已接入 `/`、`/n/[slug]`、`/t/[publicId]`、`/merchants/[slug]`、`/u/[username]`；`/admin` 保持同步守卫与数据直出，`SkeletonAdminWorkbench` / `SkeletonTableRow` 供异步/客户端表格复用）；
+  - **楼层号兼容性（ADR-0005）**：`SkeletonReplyRow` 仅占据视觉空间，严禁渲染伪造的真实楼层号（如 `#1`、`#2`），以免与软删除占位编号语义冲突。
 
 ---
 

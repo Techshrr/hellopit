@@ -21,6 +21,7 @@ import {
   type PublicNode,
 } from "@/modules/taxonomy";
 import { systemClock, type Clock } from "@/shared/clock";
+import type { AntiFloodPolicyConfig } from "@/shared/config/anti-flood";
 import { getValidatedV1Defaults } from "@/shared/config/v1-defaults";
 import type { Database } from "@/shared/db";
 import { getEnv } from "@/shared/env";
@@ -69,6 +70,7 @@ export interface DiscussionDeps {
   merchantOperatorTopicLimitPerWindow?: number;
   replySelfBumpCooldownMinutes?: number;
   replyPageSize?: number;
+  antiFloodPolicy?: Partial<AntiFloodPolicyConfig>;
 }
 
 export type PinScope = "global" | "node";

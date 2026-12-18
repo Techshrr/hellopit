@@ -46,6 +46,12 @@ import {
 } from "@/modules/taxonomy";
 import { systemClock, type Clock } from "@/shared/clock";
 import {
+  ANTI_FLOOD_POLICY_CONFIG_KEY,
+  antiFloodPolicySchema,
+  DEFAULT_ANTI_FLOOD_POLICY,
+  type AntiFloodPolicyConfig,
+} from "@/shared/config/anti-flood";
+import {
   getSystemConfig,
   upsertSystemConfig,
 } from "@/shared/config/system-config-store";
@@ -75,7 +81,8 @@ export type AllowedAdminConfigKey =
   | typeof REGISTRATION_POLICY_CONFIG_KEY
   | typeof CREDIT_POLICY_CONFIG_KEY
   | typeof TRUST_LEVEL_POLICY_CONFIG_KEY
-  | typeof V1_FEATURE_DEFAULTS_CONFIG_KEY;
+  | typeof V1_FEATURE_DEFAULTS_CONFIG_KEY
+  | typeof ANTI_FLOOD_POLICY_CONFIG_KEY;
 
 export interface AdminModeratorBindingItem {
   accountPublicId: string;
@@ -772,11 +779,12 @@ export async function adminGetEditableConfigs(
   actor: ModerationActor
 ): Promise<AdminEditableConfigItem[]> {
   assertAdminRole(actor);
-  const [regPolicy, creditPolicy, tlPolicy, featureDefaults] = await Promise.all([
+  const [regPolicy, creditPolicy, tlPolicy, featureDefaults, antiFloodPolicy] = await Promise.all([
     getSystemConfig<unknown>(db, REGISTRATION_POLICY_CONFIG_KEY),
     getSystemConfig<unknown>(db, CREDIT_POLICY_CONFIG_KEY),
     getSystemConfig<unknown>(db, TRUST_LEVEL_POLICY_CONFIG_KEY),
     getSystemConfig<unknown>(db, V1_FEATURE_DEFAULTS_CONFIG_KEY),
+    getSystemConfig<AntiFloodPolicyConfig>(db, ANTI_FLOOD_POLICY_CONFIG_KEY),
   ]);
 
   return [
@@ -799,6 +807,11 @@ export async function adminGetEditableConfigs(
       key: V1_FEATURE_DEFAULTS_CONFIG_KEY,
       description: "已批准 V1 默认参数覆盖（如 editWindowMinutes、appendMaxCount、tradeAutoExpireDays 等）",
       value: featureDefaults,
+    },
+    {
+      key: ANTI_FLOOD_POLICY_CONFIG_KEY,
+      description: "词级防灌水策略（开关、触发词表、基础冷却秒数、递增倍数、上限及豁免版块/等级）",
+      value: antiFloodPolicy ?? DEFAULT_ANTI_FLOOD_POLICY,
     },
   ];
 }
@@ -860,6 +873,17 @@ export async function adminUpdateSystemConfig(
     }
     validatedValue = parsed.data;
     description = "已批准 V1 默认运行参数配置";
+  } else if (key === ANTI_FLOOD_POLICY_CONFIG_KEY) {
+    const parsed = antiFloodPolicySchema.safeParse(input.value);
+    if (!parsed.success) {
+      throw new ModerationError(
+        "INVALID_CONFIG_VALUE",
+        400,
+        `防灌水策略参数校验失败：${parsed.error.issues[0]?.message ?? "格式错误"}`
+      );
+    }
+    validatedValue = parsed.data;
+    description = "词级防灌水开关、触发词表、冷却与豁免配置";
   } else {
     throw new ModerationError(
       "CONFIG_KEY_NOT_ALLOWED",

@@ -102,6 +102,14 @@ export function SiteFooter({
               </li>
               <li>
                 <Link
+                  href="/ruling"
+                  className="hover:text-[var(--hp-text-primary)] hover:underline"
+                >
+                  处罚公示
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/legal/content-reporting-policy"
                   className="hover:text-[var(--hp-text-primary)] hover:underline"
                 >

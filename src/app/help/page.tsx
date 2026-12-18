@@ -4,6 +4,7 @@ import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
 import { DocsShell } from "@/components/layout/DocsShell";
 import { buttonVariants, Card, CardContent, CardDescription, CardHeader, CardTitle, InlineCode } from "@/components/ui";
 import { cn } from "@/design-system";
+import { DEFAULT_ANTI_FLOOD_POLICY, formatCooldownDurationCn } from "@/shared/config/anti-flood";
 import { zhCN } from "@/shared/copy/zh-CN";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,9 @@ export default async function HelpPage() {
               </a>
               <a href="#trading" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
                 商家与交易协作
+              </a>
+              <a href="#anti-flood" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                防灌水与 AI 标注
               </a>
               <a href="#contact" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
                 举报与隐私支持
@@ -102,12 +106,37 @@ export default async function HelpPage() {
               </p>
             </CardContent>
 
+            <CardContent id="anti-flood" className="space-y-3 px-6 py-5 text-sm leading-7 text-[var(--hp-text-secondary)]">
+              <h2 className="text-base font-semibold text-[var(--hp-text-primary)]">5. 防灌水规则与 AI 生成内容标注</h2>
+              <p>
+                为保持讨论区的高信息密度，若整条回复仅包含无实质信息的短词（去除空白与标点后完全匹配），系统将即时拒绝提交并触发回复冷却：
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {DEFAULT_ANTI_FLOOD_POLICY.triggerWords.map((word) => (
+                  <InlineCode key={word}>{word}</InlineCode>
+                ))}
+              </div>
+              <p>
+                默认首次触发冷却 <strong className="text-[var(--hp-text-primary)]">{formatCooldownDurationCn(DEFAULT_ANTI_FLOOD_POLICY.baseCooldownSeconds)}</strong>，24 小时内重复触发将按 <strong className="text-[var(--hp-text-primary)]">{DEFAULT_ANTI_FLOOD_POLICY.escalationMultiplier} 倍</strong> 递增（最高 {formatCooldownDurationCn(DEFAULT_ANTI_FLOOD_POLICY.maxCooldownSeconds)}）。平台管理员可根据版块性质在后台调整词表或为特定版块豁免。
+              </p>
+              <p>
+                <strong className="text-[var(--hp-text-primary)]">AI 生成内容说明：</strong>发布主要由生成式人工智能（AI）撰写的帖子或回复时，请在正文开头显式标注「本文由 AI 辅助生成 / AI 生成」。未标注且被识别的低质 AI 内容，将依据社区治理规则处置并记录至公开
+                <Link href="/ruling" className="mx-1 text-[var(--hp-accent)] hover:underline">
+                  处罚公示
+                </Link>
+                。
+              </p>
+            </CardContent>
+
             <CardContent id="contact" className="space-y-3 px-6 py-5 text-sm leading-7 text-[var(--hp-text-secondary)]">
-              <h2 className="text-base font-semibold text-[var(--hp-text-primary)]">5. 联系我们、内容举报与隐私权利</h2>
+              <h2 className="text-base font-semibold text-[var(--hp-text-primary)]">6. 联系我们、内容举报与隐私权利</h2>
               <p>
                 如发现违规内容、欺诈线索或需要行使个人数据查阅、更正、导出及删除权利，请通过以下站内通道提交可追溯请求：
               </p>
               <div className="flex flex-wrap gap-2.5 pt-1">
+                <Link href="/ruling" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                  查看处罚公示
+                </Link>
                 <Link href="/moderation/my-reports" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
                   查看我的举报进度
                 </Link>

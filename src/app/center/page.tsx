@@ -137,18 +137,13 @@ export default async function PersonalCenterPage({
     >
       {activeTab === "overview" ? (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-xl font-semibold text-[var(--hp-text-primary)]">
-                欢迎回来，{access.auth.user.username}
-              </h1>
-              <p className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
-                当前社区信任等级 {access.auth.user.trustLevel} 级 · 一目了然处理您的个人事务
-              </p>
-            </div>
-            <Link href="/new" className={cn(buttonVariants({ variant: "primary", size: "sm" }))}>
-              发布新帖
-            </Link>
+          <div>
+            <h1 className="text-xl font-semibold text-[var(--hp-text-primary)]">
+              欢迎回来，{access.auth.user.username}
+            </h1>
+            <p className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
+              当前社区信任等级 {access.auth.user.trustLevel} 级 · 一目了然处理您的个人事务
+            </p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

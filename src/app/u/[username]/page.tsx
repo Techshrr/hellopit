@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
+import { Suspense } from "react";
 import { Calendar, Edit3, LayoutDashboard } from "lucide-react";
 import { getVerifiedPublicViewer } from "@/app/_lib/viewer";
 import { TrustLevelBadge, UserRoleBadge } from "@/components/business";
 import { ProfileShell } from "@/components/layout/ProfileShell";
 import { PublicProfileTabs, type PublicProfileTabKey } from "@/components/profile/PublicProfileTabs";
+import { SkeletonTopicList } from "@/components/skeleton";
 import { Avatar, Badge, buttonVariants, Card, CardContent } from "@/components/ui";
 import { cn } from "@/design-system";
 import { listPublicRepliesByAuthor, listTopics } from "@/modules/discussion";
@@ -112,17 +114,6 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
 
   const isOwnProfile = Boolean(viewer && viewer.publicId === resolution.profile.publicId);
 
-  const [topicsResult, publicReplies, verifiedMerchants] = await Promise.all([
-    listTopics(db, {
-      sort: "latest",
-      authorAccountId: resolution.accountId,
-      page: 1,
-      pageSize: 30,
-    }),
-    listPublicRepliesByAuthor(db, resolution.accountId, 25),
-    listPublicVerifiedMerchantsByAccountId(db, resolution.accountId),
-  ]);
-
   return (
     <ProfileShell viewer={viewer}>
       <div className="space-y-6">
@@ -159,11 +150,6 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
                       <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{normalizeJoinDate(resolution.profile.createdAt)}</span>
                     </span>
-                    <span>发帖 {topicsResult.items.length}</span>
-                    <span>回复 {publicReplies.length}</span>
-                    {verifiedMerchants.length > 0 ? (
-                      <span>认证商家 {verifiedMerchants.length}</span>
-                    ) : null}
                   </div>
                 </div>
               </div>
@@ -190,16 +176,51 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
           </CardContent>
         </Card>
 
-        {/* 社区公开活动内容区 */}
-        <PublicProfileTabs
-          username={resolution.profile.username}
-          isOwnProfile={isOwnProfile}
-          initialTab={initialTab}
-          topics={topicsResult.items}
-          replies={publicReplies}
-          merchants={verifiedMerchants}
-        />
+        {/* 社区公开活动内容区（守卫与 308/404 判断完成后流式加载） */}
+        <Suspense fallback={<SkeletonTopicList count={4} />}>
+          <UserPublicActivitySection
+            accountId={resolution.accountId}
+            username={resolution.profile.username}
+            isOwnProfile={isOwnProfile}
+            initialTab={initialTab}
+          />
+        </Suspense>
       </div>
     </ProfileShell>
+  );
+}
+
+async function UserPublicActivitySection({
+  accountId,
+  username,
+  isOwnProfile,
+  initialTab,
+}: {
+  accountId: number;
+  username: string;
+  isOwnProfile: boolean;
+  initialTab: PublicProfileTabKey;
+}) {
+  const db = getDb();
+  const [topicsResult, publicReplies, verifiedMerchants] = await Promise.all([
+    listTopics(db, {
+      sort: "latest",
+      authorAccountId: accountId,
+      page: 1,
+      pageSize: 30,
+    }),
+    listPublicRepliesByAuthor(db, accountId, 25),
+    listPublicVerifiedMerchantsByAccountId(db, accountId),
+  ]);
+
+  return (
+    <PublicProfileTabs
+      username={username}
+      isOwnProfile={isOwnProfile}
+      initialTab={initialTab}
+      topics={topicsResult.items}
+      replies={publicReplies}
+      merchants={verifiedMerchants}
+    />
   );
 }

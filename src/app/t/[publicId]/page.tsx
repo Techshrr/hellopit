@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { TopicHeader, UserIdentity } from "@/components/business";
 import { CopyLinkButton } from "@/components/discussion/CopyLinkButton";
@@ -15,6 +16,7 @@ import { TopicPreferenceBar } from "@/components/engagement/TopicPreferenceBar";
 import { UpvoteButton } from "@/components/engagement/UpvoteButton";
 import { ReadingShell } from "@/components/layout/ReadingShell";
 import { ReportButton } from "@/components/moderation/ReportButton";
+import { SkeletonReplyRow } from "@/components/skeleton";
 import { Breadcrumb, buttonVariants, Card, SidebarSection } from "@/components/ui";
 import { cn } from "@/design-system";
 import {
@@ -114,28 +116,11 @@ export default async function TopicDetailPage({
     notFound();
   }
 
-  const replyPage =
-    topic.status === "hidden"
-      ? {
-          items: [],
-          page: 1,
-          pageSize,
-          totalFloors: 0,
-          totalPages: 1,
-        }
-      : await listTopicReplies(db, {
-          topicPublicId: topic.publicId,
-          page: targetPage,
-          pageSize,
-        });
-
   const [viewerUpvotes, viewerPrefs, eligibleMerchants] = viewerAccountId
     ? await Promise.all([
         listViewerUpvotedTargets(db, viewerAccountId, {
           topicPublicId: topic.publicId,
-          replyPublicIds: replyPage.items
-            .filter((item) => item.status === "active")
-            .map((item) => item.publicId),
+          replyPublicIds: [],
         }),
         getViewerTopicPreferences(db, viewerAccountId, topic.publicId),
         topic.trade && topic.trade.tradeKind !== "deal" && topic.trade.tradeStatus === "Active"
@@ -259,20 +244,101 @@ export default async function TopicDetailPage({
         </article>
       </Card>
 
-      <TopicThreadClient
-        key={`${topic.publicId}-p${replyPage.page}`}
-        topicPublicId={topic.publicId}
-        topicAuthorUsername={topic.author.username}
-        viewerPublicId={viewer?.publicId ?? null}
-        topicIsLocked={topic.isLocked}
-        canReply={Boolean(viewer)}
-        initialReplies={replyPage.items}
-        upvotedReplyPublicIds={viewerUpvotes.upvotedReplyPublicIds}
-        page={replyPage.page}
-        pageSize={replyPage.pageSize}
-        totalFloors={replyPage.totalFloors}
-        totalPages={replyPage.totalPages}
-      />
+      <Suspense
+        fallback={
+          <div
+            role="status"
+            aria-busy="true"
+            aria-label="回复列表加载中"
+            className="divide-y divide-[var(--hp-divider)] rounded-[var(--hp-radius-lg)] border border-[var(--hp-border)] bg-[var(--hp-surface)]"
+          >
+            <SkeletonReplyRow />
+            <SkeletonReplyRow />
+            <SkeletonReplyRow />
+          </div>
+        }
+      >
+        <TopicRepliesSection
+          topicPublicId={topic.publicId}
+          topicStatus={topic.status}
+          topicAuthorUsername={topic.author.username}
+          topicIsLocked={topic.isLocked}
+          viewerPublicId={viewer?.publicId ?? null}
+          viewerAccountId={viewerAccountId}
+          canReply={Boolean(viewer)}
+          targetPage={targetPage}
+          pageSize={pageSize}
+        />
+      </Suspense>
     </ReadingShell>
+  );
+}
+
+async function TopicRepliesSection({
+  topicPublicId,
+  topicStatus,
+  topicAuthorUsername,
+  topicIsLocked,
+  viewerPublicId,
+  viewerAccountId,
+  canReply,
+  targetPage,
+  pageSize,
+}: {
+  topicPublicId: string;
+  topicStatus: string;
+  topicAuthorUsername: string | null;
+  topicIsLocked: boolean;
+  viewerPublicId: string | null;
+  viewerAccountId: number | null;
+  canReply: boolean;
+  targetPage: number;
+  pageSize: number;
+}) {
+  const db = getDb();
+  const replyPage =
+    topicStatus === "hidden"
+      ? {
+          items: [],
+          page: 1,
+          pageSize,
+          totalFloors: 0,
+          totalPages: 1,
+        }
+      : await listTopicReplies(db, {
+          topicPublicId,
+          page: targetPage,
+          pageSize,
+        });
+
+  const replyPublicIds = replyPage.items
+    .filter((item) => item.status === "active")
+    .map((item) => item.publicId);
+
+  const upvotedReplyPublicIds =
+    viewerAccountId && replyPublicIds.length > 0
+      ? (
+          await listViewerUpvotedTargets(db, viewerAccountId, {
+            topicPublicId,
+            replyPublicIds,
+          })
+        ).upvotedReplyPublicIds
+      : [];
+
+  return (
+    <TopicThreadClient
+      key={`${topicPublicId}-p${replyPage.page}`}
+      topicPublicId={topicPublicId}
+      topicAuthorUsername={topicAuthorUsername}
+      viewerPublicId={viewerPublicId}
+      topicIsLocked={topicIsLocked}
+      canReply={canReply}
+      initialReplies={replyPage.items}
+      upvotedReplyPublicIds={upvotedReplyPublicIds}
+      page={replyPage.page}
+      pageSize={replyPage.pageSize}
+      totalFloors={replyPage.totalFloors}
+      totalPages={replyPage.totalPages}
+    />
   );
 }

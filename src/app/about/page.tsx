@@ -59,6 +59,9 @@ export default async function AboutPage() {
               <Link href="/merchants/new" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
                 了解商家入驻
               </Link>
+              <Link href="/ruling" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+                查看处罚公示
+              </Link>
               <Link href="/legal" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
                 法律与规则中心
               </Link>

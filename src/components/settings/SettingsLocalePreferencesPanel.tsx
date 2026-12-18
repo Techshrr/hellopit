@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
+import { Info } from "lucide-react";
 import { Alert, Button, Card, Combobox, FormField, toast } from "@/components/ui";
 import { CHINESE_COUNTRY_OPTIONS, CHINESE_TIMEZONE_OPTIONS } from "@/shared/copy/locale-selectors";
 import { t, type LanguageCode } from "@/shared/i18n";
@@ -131,9 +132,10 @@ export function SettingsLocalePreferencesPanel({
           </FormField>
         </div>
 
-        <div className="rounded-[var(--hp-radius-md)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-3.5 py-2.5 text-xs text-[var(--hp-text-muted)]">
-          当前社区界面统一使用简体中文，确保所有讨论、交易与规则描述保持一致体验。
-        </div>
+        <p className="flex items-center gap-1.5 text-xs text-[var(--hp-text-muted)]">
+          <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>当前社区界面统一使用简体中文，确保所有讨论、交易与规则描述保持一致体验。</span>
+        </p>
 
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" size="md" loading={saving} data-testid="preferences-save-button">

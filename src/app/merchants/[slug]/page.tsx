@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { MerchantStatusBadge, TradeTypeBadge } from "@/components/business";
 import { ProfileShell } from "@/components/layout/ProfileShell";
+import { SkeletonTopicList } from "@/components/skeleton";
 import {
   Alert,
   Badge,
@@ -58,13 +60,7 @@ export default async function PublicMerchantProfilePage({
     throw err;
   }
 
-  const [topics, reputationSummary, publicReviews] = await Promise.all([
-    listTopics(db, {
-      sort: "latest",
-      merchantPublicIdOrSlug: profile.publicId,
-      page: 1,
-      pageSize: 30,
-    }),
+  const [reputationSummary, publicReviews] = await Promise.all([
     getMerchantReputationPublicSummary(db, merchantRow.id),
     listMerchantPublicReviews(db, merchantRow.id, 20),
   ]);
@@ -191,44 +187,66 @@ export default async function PublicMerchantProfilePage({
           </CardContent>
         </Card>
 
-        <Card className="min-w-0 overflow-hidden">
-          <CardHeader>
-            <CardTitle>{`名下公开交易与讨论帖子（${topics.items.length}）`}</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            {topics.items.length === 0 ? (
-              <div className="p-4">
-                <EmptyState compact title="暂无公开帖子" description="该商家暂未发布公开帖子。" />
-              </div>
-            ) : (
-              <List>
-                {topics.items.map((item) => (
-                  <ListItem key={item.publicId} className="flex items-center justify-between gap-3 text-xs">
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {item.trade ? <TradeTypeBadge kind={item.trade.tradeKind} /> : null}
-                        <Link
-                          href={`/t/${item.publicId}`}
-                          className="font-medium text-sm text-[var(--hp-text-primary)] hover:text-[var(--hp-accent)] no-underline"
-                        >
-                          {item.title}
-                        </Link>
-                      </div>
-                      <div className="text-xs text-[var(--hp-text-muted)]">
-                        版块：{item.node.name} · 发布者：@{item.author.username ?? "匿名"}
-                        {item.trade ? ` · ${formatTradeTopicStatus(item.trade.tradeStatus)}` : ""}
-                      </div>
-                    </div>
-                    <Badge variant="subtle" className="shrink-0 tabular-nums">
-                      回复 {item.replyCount}
-                    </Badge>
-                  </ListItem>
-                ))}
-              </List>
-            )}
-          </CardContent>
-        </Card>
+        <Suspense fallback={<SkeletonTopicList count={4} />}>
+          <MerchantPublicTopicsSection merchantPublicId={profile.publicId} />
+        </Suspense>
       </div>
     </ProfileShell>
+  );
+}
+
+async function MerchantPublicTopicsSection({
+  merchantPublicId,
+}: {
+  merchantPublicId: string;
+}) {
+  const topics = await listTopics(getDb(), {
+    sort: "latest",
+    merchantPublicIdOrSlug: merchantPublicId,
+    page: 1,
+    pageSize: 30,
+  });
+
+  return (
+    <Card className="min-w-0 overflow-hidden">
+      <CardHeader>
+        <CardTitle>{`名下公开交易与讨论帖子（${topics.items.length}）`}</CardTitle>
+      </CardHeader>
+      <CardContent className="p-0">
+        {topics.items.length === 0 ? (
+          <div className="p-4">
+            <EmptyState compact title="暂无公开帖子" description="该商家暂未发布公开帖子。" />
+          </div>
+        ) : (
+          <ul className="divide-y divide-[var(--hp-divider)] border-t border-[var(--hp-divider)]">
+            {topics.items.map((item) => (
+              <li
+                key={item.publicId}
+                className="flex items-center justify-between gap-3 px-5 py-3.5 text-xs transition-colors hover:bg-[var(--hp-surface-hover)]/50"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {item.trade ? <TradeTypeBadge kind={item.trade.tradeKind} /> : null}
+                    <Link
+                      href={`/t/${item.publicId}`}
+                      className="font-medium text-sm text-[var(--hp-text-primary)] hover:text-[var(--hp-accent)] no-underline"
+                    >
+                      {item.title}
+                    </Link>
+                  </div>
+                  <div className="text-xs text-[var(--hp-text-muted)]">
+                    版块：{item.node.name} · 发布者：@{item.author.username ?? "匿名"}
+                    {item.trade ? ` · ${formatTradeTopicStatus(item.trade.tradeStatus)}` : ""}
+                  </div>
+                </div>
+                <Badge variant="subtle" className="shrink-0 tabular-nums">
+                  回复 {item.replyCount}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }

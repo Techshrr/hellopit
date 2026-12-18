@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { TopicListLiveClient } from "@/components/discussion/TopicListLiveClient";
 import { TopicSortBar } from "@/components/discussion/TopicListRows";
 import { CommunityShell } from "@/components/layout/CommunityShell";
+import { SkeletonTopicList } from "@/components/skeleton";
 import { Badge, Breadcrumb, Button, buttonVariants, Card, NativeSelect } from "@/components/ui";
 import { cn } from "@/design-system";
 import {
@@ -98,18 +100,7 @@ export default async function NodePage({ params, searchParams }: NodePageProps) 
       ? await listIgnoredTopicIds(db, access.auth.accountId)
       : undefined;
 
-  const [allNodes, pinnedTopics, topicFeed] = await Promise.all([
-    listActiveNodes(db),
-    listPinnedTopics(db, { nodeSlug: node.slug, excludeTopicIds }),
-    listTopics(db, {
-      sort,
-      nodeSlug: node.slug,
-      tradeKind: node.isTradeEnabled ? tradeKind : undefined,
-      tradeStatus: node.isTradeEnabled ? tradeStatus : undefined,
-      excludeTopicIds,
-      excludePinned: true,
-    }),
-  ]);
+  const allNodes = await listActiveNodes(db);
 
   const filterParams = new URLSearchParams();
   if (node.isTradeEnabled && tradeKind) filterParams.set("tradeKind", tradeKind);
@@ -194,18 +185,63 @@ export default async function NodePage({ params, searchParams }: NodePageProps) 
           ) : null}
         </header>
 
-        <TopicListLiveClient
-          key={`${node.slug}:${sort}:${tradeKind ?? ""}:${tradeStatus ?? ""}`}
-          initialPinnedTopics={pinnedTopics}
-          initialTopics={topicFeed.items}
-          tabSlug={node.tabSlug}
-          nodeSlug={node.slug}
-          sort={sort}
-          tradeKind={node.isTradeEnabled ? tradeKind : undefined}
-          tradeStatus={node.isTradeEnabled ? tradeStatus : undefined}
-          showNodeBadge={false}
-        />
+        <Suspense fallback={<SkeletonTopicList count={6} className="border-0 rounded-none" />}>
+          <NodeTopicFeedSection
+            nodeSlug={node.slug}
+            tabSlug={node.tabSlug}
+            isTradeEnabled={node.isTradeEnabled}
+            sort={sort}
+            tradeKind={node.isTradeEnabled ? tradeKind : undefined}
+            tradeStatus={node.isTradeEnabled ? tradeStatus : undefined}
+            excludeTopicIds={excludeTopicIds}
+          />
+        </Suspense>
       </Card>
     </CommunityShell>
+  );
+}
+
+async function NodeTopicFeedSection({
+  nodeSlug,
+  tabSlug,
+  isTradeEnabled,
+  sort,
+  tradeKind,
+  tradeStatus,
+  excludeTopicIds,
+}: {
+  nodeSlug: string;
+  tabSlug: string;
+  isTradeEnabled: boolean;
+  sort: TopicSortMode;
+  tradeKind?: TradeKind;
+  tradeStatus?: TradeStatus;
+  excludeTopicIds?: number[];
+}) {
+  const db = getDb();
+  const [pinnedTopics, topicFeed] = await Promise.all([
+    listPinnedTopics(db, { nodeSlug, excludeTopicIds }),
+    listTopics(db, {
+      sort,
+      nodeSlug,
+      tradeKind: isTradeEnabled ? tradeKind : undefined,
+      tradeStatus: isTradeEnabled ? tradeStatus : undefined,
+      excludeTopicIds,
+      excludePinned: true,
+    }),
+  ]);
+
+  return (
+    <TopicListLiveClient
+      key={`${nodeSlug}:${sort}:${tradeKind ?? ""}:${tradeStatus ?? ""}`}
+      initialPinnedTopics={pinnedTopics}
+      initialTopics={topicFeed.items}
+      tabSlug={tabSlug}
+      nodeSlug={nodeSlug}
+      sort={sort}
+      tradeKind={isTradeEnabled ? tradeKind : undefined}
+      tradeStatus={isTradeEnabled ? tradeStatus : undefined}
+      showNodeBadge={false}
+    />
   );
 }
