@@ -18,6 +18,7 @@ import {
   Card,
   ConfirmDialog,
   EmptyState,
+  RelativeTime,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -239,7 +240,9 @@ export function TradeIntentsWorkspace({
                     <div>
                       <TradePartyIdentity party={item.seller} roleLabel="卖方" />
                     </div>
-                    <div className="tabular-nums">{`发起时间：${formatDateTimeCn(item.createdAt)}`}</div>
+                    <div>
+                      发起时间：<RelativeTime value={item.createdAt} />
+                    </div>
                     <div className="tabular-nums">{`有效截止：${formatDateTimeCn(item.expiresAt)}`}</div>
                   </div>
 
@@ -295,11 +298,10 @@ export function TradeIntentsWorkspace({
                       <Link
                         href={`/transactions/${encodeURIComponent(item.transactionPublicId)}`}
                         className={cn(
-                          buttonVariants({ variant: "secondary", size: "xs" }),
-                          "font-mono text-[11px]"
+                          buttonVariants({ variant: "secondary", size: "xs" })
                         )}
                       >
-                        {`进入交易工作台：${item.transactionPublicId}`}
+                        进入交易工作台
                       </Link>
                     ) : null}
                   </div>

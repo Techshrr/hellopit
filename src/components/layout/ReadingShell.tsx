@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { MobileNavigation, Sidebar } from "@/components/ui";
+import { MobileNavigation, Sidebar, TimeZoneProvider } from "@/components/ui";
 import type { PublicSessionUser } from "@/modules/identity";
 import { safeGetPublicSiteConfig } from "@/shared/branding";
 import { AppHeader } from "./AppHeader";
@@ -29,6 +29,7 @@ export async function ReadingShell({
   ];
 
   return (
+    <TimeZoneProvider timeZone={viewer?.timeZone}>
     <div className="flex min-h-screen flex-col bg-[var(--hp-bg)] text-[var(--hp-text-primary)]">
       <AppHeader
         viewer={viewer}
@@ -45,7 +46,8 @@ export async function ReadingShell({
         ) : null}
       </div>
 
-      <SiteFooter branding={branding} settings={settings} maxWidthClass="max-w-6xl" />
+      <SiteFooter variant="compact" branding={branding} settings={settings} maxWidthClass="max-w-6xl" />
     </div>
+    </TimeZoneProvider>
   );
 }

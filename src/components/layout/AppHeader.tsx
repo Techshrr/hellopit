@@ -109,6 +109,7 @@ export function AppHeader({
                 username={viewer.username}
                 trustLevel={viewer.trustLevel}
                 role={viewer.role}
+                avatarUrl={viewer.avatarUrl}
               />
             </>
           ) : (

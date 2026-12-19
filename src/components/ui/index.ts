@@ -25,6 +25,7 @@ export * from "./pagination";
 export * from "./password-input";
 export * from "./popover";
 export * from "./radio-group";
+export * from "./relative-time";
 export * from "./select";
 export * from "./separator";
 export * from "./sheet";

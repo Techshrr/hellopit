@@ -23,10 +23,10 @@ export const SheetOverlay = React.forwardRef<
 SheetOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 const SHEET_SIDES = {
-  left: "inset-y-0 left-0 h-full w-72 border-r",
-  right: "inset-y-0 right-0 h-full w-80 max-w-[85vw] border-l",
-  top: "inset-x-0 top-0 border-b",
-  bottom: "inset-x-0 bottom-0 border-t",
+  left: "inset-y-0 left-0 h-full w-72 border-r data-[state=open]:animate-[hp-sheet-in-left_220ms_var(--hp-ease-drawer)]",
+  right: "inset-y-0 right-0 h-full w-80 max-w-[85vw] border-l data-[state=open]:animate-[hp-sheet-in-right_220ms_var(--hp-ease-drawer)]",
+  top: "inset-x-0 top-0 border-b data-[state=open]:animate-[hp-sheet-in-top_220ms_var(--hp-ease-drawer)]",
+  bottom: "inset-x-0 bottom-0 border-t data-[state=open]:animate-[hp-sheet-in-bottom_220ms_var(--hp-ease-drawer)]",
 } as const;
 
 export interface SheetContentProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {

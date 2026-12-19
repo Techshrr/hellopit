@@ -148,7 +148,7 @@ export function SettingsSessionsPanel({
                   }
                   className="shrink-0 text-[var(--hp-error-fg)] hover:text-[var(--hp-error-fg)]"
                 >
-                  {session.isCurrent ? "退出当前设备" : "强制下线"}
+                  {session.isCurrent ? "退出当前设备" : "退出此设备"}
                 </Button>
               </ListItem>
             );

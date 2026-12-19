@@ -18,7 +18,7 @@ export default function NotFoundPage() {
             未找到您访问的页面或内容
           </h1>
           <p className="text-xs leading-relaxed text-[var(--hp-text-muted)]">
-            该主题可能已被作者撤回、管理员隐藏，或者访问地址已变更。
+            该页面或帖子可能已被作者撤回、管理员隐藏，或者访问地址已变更。
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">

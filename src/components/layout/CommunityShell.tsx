@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Compass, HelpCircle, LayoutGrid, Store } from "lucide-react";
 import { DailyCheckinCard } from "@/components/engagement/DailyCheckinCard";
-import { Badge, buttonVariants, MobileNavigation, Sidebar, SidebarSection } from "@/components/ui";
+import { Badge, buttonVariants, MobileNavigation, Sidebar, SidebarSection, TimeZoneProvider } from "@/components/ui";
 import { cn } from "@/design-system";
 import { listTopics } from "@/modules/discussion";
 import { listIgnoredTopicIds } from "@/modules/engagement";
@@ -52,12 +52,15 @@ export async function CommunityShell({
           tabSlug: activeTabSlug,
           excludeTopicIds,
           page: 1,
-          pageSize: 6,
+          pageSize: 12,
         }).catch(() => ({ items: [] }))
       : Promise.resolve({ items: [] }),
     safeGetPublicSiteConfig(),
   ]);
-  const hotTopics = hotTopicsResult.items;
+  // 仅保留具备真实互动（有回复或有赞同）的帖子进入「今日热议」，避免机械重复新帖列表
+  const hotTopics = hotTopicsResult.items
+    .filter((topic) => topic.replyCount > 0 || topic.upvoteCount > 0)
+    .slice(0, 5);
 
   const firstTradeTab = tabs.find((tab) => tab.slug === "trade" || tab.name.includes("交易"));
   const firstTradeNode = nodes.find((node) => node.isTradeEnabled);
@@ -86,6 +89,7 @@ export async function CommunityShell({
   ];
 
   return (
+    <TimeZoneProvider timeZone={viewer?.timeZone}>
     <div className="flex min-h-screen flex-col bg-[var(--hp-bg)] text-[var(--hp-text-primary)]">
       <AppHeader
         viewer={viewer}
@@ -247,22 +251,42 @@ export async function CommunityShell({
               }
             >
               {hotTopics.length === 0 ? (
-                <p className="text-xs text-[var(--hp-text-muted)]">暂无热门讨论</p>
+                <p className="text-xs leading-relaxed text-[var(--hp-text-muted)]">
+                  暂无热门讨论，欢迎前往任意话题率先回复。
+                </p>
               ) : (
                 <ul className="divide-y divide-[var(--hp-divider)]">
-                  {hotTopics.map((topic) => (
-                    <li key={topic.publicId} className="py-2 first:pt-0 last:pb-0">
-                      <Link
-                        href={`/t/${encodeURIComponent(topic.publicId)}`}
-                        className="block truncate text-xs font-medium text-[var(--hp-text-secondary)] hover:text-[var(--hp-accent-fg)] hover:underline"
-                        title={topic.title}
+                  {hotTopics.map((topic, index) => (
+                    <li key={topic.publicId} className="flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0">
+                      <span
+                        className={cn(
+                          "mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[var(--hp-radius-sm)] text-[11px] font-semibold tabular-nums",
+                          index < 3
+                            ? "bg-[var(--hp-accent-soft)] text-[var(--hp-accent-fg)]"
+                            : "bg-[var(--hp-surface-sunken)] text-[var(--hp-text-muted)]"
+                        )}
                       >
-                        {topic.title}
-                      </Link>
-                      <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--hp-text-muted)]">
-                        <span>{topic.node.name}</span>
-                        <span>·</span>
-                        <span className="tabular-nums">{topic.replyCount} 回复</span>
+                        {index + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          href={`/t/${encodeURIComponent(topic.publicId)}`}
+                          className="line-clamp-2 text-xs font-medium leading-snug text-[var(--hp-text-secondary)] hover:text-[var(--hp-accent-fg)] hover:underline"
+                          title={topic.title}
+                        >
+                          {topic.title}
+                        </Link>
+                        <div className="mt-1 flex items-center gap-2 text-xs text-[var(--hp-text-muted)]">
+                          <span className="truncate">{topic.node.name}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="shrink-0 tabular-nums">{topic.replyCount} 回复</span>
+                          {topic.upvoteCount > 0 ? (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="shrink-0 tabular-nums">{topic.upvoteCount} 赞</span>
+                            </>
+                          ) : null}
+                        </div>
                       </div>
                     </li>
                   ))}
@@ -275,5 +299,6 @@ export async function CommunityShell({
 
       <SiteFooter tradeHref={tradeHref} branding={branding} settings={settings} maxWidthClass="max-w-7xl" />
     </div>
+    </TimeZoneProvider>
   );
 }

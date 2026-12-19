@@ -12,6 +12,7 @@ export interface SiteFooterProps {
   branding?: PublicSiteBranding | null;
   settings?: SiteBasicSettings | null;
   maxWidthClass?: string;
+  variant?: "full" | "compact";
 }
 
 export function SiteFooter({
@@ -19,10 +20,47 @@ export function SiteFooter({
   branding,
   settings,
   maxWidthClass = "max-w-6xl",
+  variant = "full",
 }: SiteFooterProps) {
   const effectiveSettings = settings ?? DEFAULT_SITE_BASIC_SETTINGS;
   const contactHref = effectiveSettings.contactUrl || "/help#contact";
   const isExternalContact = /^https?:\/\//i.test(contactHref);
+
+  if (variant === "compact") {
+    return (
+      <footer className="mt-8 border-t border-[var(--hp-border)] bg-[var(--hp-surface)] text-xs text-[var(--hp-text-muted)]">
+        <div
+          className={cn(
+            "mx-auto flex flex-col gap-2 px-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6",
+            maxWidthClass
+          )}
+        >
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{effectiveSettings.copyright}</span>
+            <span className="hidden text-[var(--hp-border-strong)] sm:inline" aria-hidden="true">|</span>
+            <span className="text-[var(--hp-text-muted)]">仅提供讨论与交易记录协作，无资金托管</span>
+          </div>
+          <nav aria-label="页脚快捷链接" className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Link href="/help" className="hover:text-[var(--hp-text-primary)] hover:underline">
+              帮助中心
+            </Link>
+            <Link href="/ruling" className="hover:text-[var(--hp-text-primary)] hover:underline">
+              处罚公示
+            </Link>
+            <Link href="/legal/terms-of-service" className="hover:text-[var(--hp-text-primary)] hover:underline">
+              服务条款
+            </Link>
+            <Link href="/legal/privacy-policy" className="hover:text-[var(--hp-text-primary)] hover:underline">
+              隐私政策
+            </Link>
+            <Link href="/legal" className="hover:text-[var(--hp-text-primary)] hover:underline">
+              法律与规则
+            </Link>
+          </nav>
+        </div>
+      </footer>
+    );
+  }
 
   return (
     <footer className="mt-10 border-t border-[var(--hp-border)] bg-[var(--hp-surface)] text-xs text-[var(--hp-text-muted)]">

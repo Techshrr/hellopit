@@ -28,6 +28,7 @@ import {
   List,
   ListItem,
   NativeSelect,
+  RelativeTime,
   Textarea,
   toast,
 } from "@/components/ui";
@@ -267,7 +268,9 @@ export function TransactionDetailClient({
                 : "未固定金额"
             }${tx.isNegotiableSnapshot ? "（可议价）" : ""}`}
           </div>
-          <div className="tabular-nums">{`最近有效活动：${formatDateTimeCn(tx.lastMeaningfulActivityAt)}`}</div>
+          <div>
+            最近有效活动：<RelativeTime value={tx.lastMeaningfulActivityAt} />
+          </div>
         </div>
 
         {tx.merchantSuspensionNotice ? (
@@ -327,7 +330,7 @@ export function TransactionDetailClient({
                 )
               }
             >
-              声明交易已完成
+              确认交易完成
             </Button>
           </CardContent>
         </Card>
@@ -410,7 +413,7 @@ export function TransactionDetailClient({
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle>{`联系方式交换（${tx.contactDisclosures.length}）`}</CardTitle>
+            <CardTitle>{`联系方式（${tx.contactDisclosures.length}）`}</CardTitle>
             <CardDescription>
               仅对本笔交易双方可见，不进入公开搜索或邮件正文；撤回后或交易结束后将自动停止展示。
             </CardDescription>

@@ -122,7 +122,11 @@ export default async function UserProfilePage({ params, searchParams }: UserProf
           <CardContent className="p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex min-w-0 items-start gap-4">
-                <Avatar name={resolution.profile.username} size="lg" />
+                <Avatar
+                  name={resolution.profile.username}
+                  src={resolution.profile.avatarUrl}
+                  size="lg"
+                />
                 <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-xl font-semibold tracking-tight text-[var(--hp-text-primary)]">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { MobileNavigation } from "@/components/ui";
+import { MobileNavigation, TimeZoneProvider } from "@/components/ui";
 import { cn } from "@/design-system";
 import type { PublicSessionUser } from "@/modules/identity";
 import { safeGetPublicSiteConfig } from "@/shared/branding";
@@ -52,6 +52,7 @@ export async function WorkspaceShell({
   ];
 
   return (
+    <TimeZoneProvider timeZone={viewer?.timeZone}>
     <div className="flex min-h-screen flex-col bg-[var(--hp-bg)] text-[var(--hp-text-primary)]">
       <AppHeader
         viewer={viewer}
@@ -145,7 +146,7 @@ export async function WorkspaceShell({
               </nav>
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--hp-bg)] to-transparent"
+                className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-[var(--hp-bg)] via-[var(--hp-bg)]/80 to-transparent"
               />
             </div>
             {navFooter ? (
@@ -160,7 +161,8 @@ export async function WorkspaceShell({
         </div>
       </div>
 
-      <SiteFooter branding={branding} settings={settings} maxWidthClass="max-w-6xl" />
+      <SiteFooter variant="compact" branding={branding} settings={settings} maxWidthClass="max-w-6xl" />
     </div>
+    </TimeZoneProvider>
   );
 }

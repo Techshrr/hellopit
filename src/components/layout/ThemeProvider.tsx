@@ -47,6 +47,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setThemeState(initial);
     setMounted(true);
+
+    // 监听根节点 class 变动，确保外部/脚本切换主题时按钮图标与文案始终同步
+    const root = document.documentElement;
+    const observer = new MutationObserver(() => {
+      const next: ThemeMode = root.classList.contains("dark") ? "dark" : "light";
+      setThemeState((prev) => (prev === next ? prev : next));
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
   }, []);
 
   const setTheme = useCallback((next: ThemeMode) => {

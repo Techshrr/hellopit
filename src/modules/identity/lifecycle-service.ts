@@ -16,7 +16,7 @@ import {
 } from "./email-helper";
 import { IdentityError } from "./errors";
 import { isSessionReauthenticated } from "./oauth-service";
-import { accounts, authTokens, oauthIdentities, usernameAliases } from "./schema";
+import { accountAvatars, accounts, authTokens, oauthIdentities, usernameAliases } from "./schema";
 import type { IdentityDeps } from "./service";
 import { revokeAllSessionsForAccount } from "./session-store";
 import { isUsernameReserved } from "./username-guard";
@@ -30,6 +30,7 @@ export type PublicProfileResolution =
         publicId: string;
         username: string;
         bio: string | null;
+        avatarUrl: string | null;
         role: string;
         trustLevel: number;
         status: string;
@@ -61,6 +62,7 @@ export interface PublicAuthorSummary {
   publicId: string;
   username: string | null;
   displayName: string;
+  avatarUrl?: string | null;
   trustLevel: number;
   deleted: boolean;
   banned: boolean;
@@ -86,6 +88,7 @@ export async function getPublicAuthorsByIds(
       id: accounts.id,
       publicId: accounts.publicId,
       username: accounts.username,
+      avatarUrl: accounts.avatarUrl,
       trustLevel: accounts.trustLevel,
       manualTrustLevelOverride: accounts.manualTrustLevelOverride,
       status: accounts.status,
@@ -102,6 +105,7 @@ export async function getPublicAuthorsByIds(
       publicId: row.publicId,
       username: deleted ? null : row.username,
       displayName: deleted ? "已注销用户" : row.username,
+      avatarUrl: deleted ? null : (row.avatarUrl ?? null),
       trustLevel: row.manualTrustLevelOverride ?? row.trustLevel,
       deleted,
       banned,
@@ -556,6 +560,7 @@ export async function resolvePublicProfileByUsername(
       publicId: accounts.publicId,
       username: accounts.username,
       bio: accounts.bio,
+      avatarUrl: accounts.avatarUrl,
       role: accounts.role,
       trustLevel: accounts.trustLevel,
       manualTrustLevelOverride: accounts.manualTrustLevelOverride,
@@ -587,6 +592,7 @@ export async function resolvePublicProfileByUsername(
         publicId: direct.publicId,
         username: direct.username,
         bio: direct.bio ?? null,
+        avatarUrl: direct.avatarUrl ?? null,
         role: direct.role,
         trustLevel: direct.manualTrustLevelOverride ?? direct.trustLevel,
         status: direct.status,
@@ -766,12 +772,14 @@ export async function deleteAccount(
         pendingEmail: null,
         passwordHash: null,
         emailVerifiedAt: null,
+        avatarUrl: null,
         status: "deleted",
         deletedAt: now,
         updatedAt: now,
       })
       .where(eq(accounts.id, account.id));
 
+    await tx.delete(accountAvatars).where(eq(accountAvatars.accountId, account.id));
     await tx.delete(oauthIdentities).where(eq(oauthIdentities.accountId, account.id));
 
     await tx
@@ -887,12 +895,14 @@ export async function anonymizeAccountByPrivacyRequest(
         pendingEmail: null,
         passwordHash: null,
         emailVerifiedAt: null,
+        avatarUrl: null,
         status: "deleted",
         deletedAt: now,
         updatedAt: now,
       })
       .where(eq(accounts.id, account.id));
 
+    await tx.delete(accountAvatars).where(eq(accountAvatars.accountId, account.id));
     await tx.delete(oauthIdentities).where(eq(oauthIdentities.accountId, account.id));
 
     await tx

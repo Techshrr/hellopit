@@ -27,6 +27,7 @@ export const accounts = pgTable(
     role: varchar("role", { length: 16 }).notNull().default("member"),
     isBootstrapAdmin: boolean("is_bootstrap_admin").notNull().default(false),
     bio: varchar("bio", { length: 280 }),
+    avatarUrl: varchar("avatar_url", { length: 512 }),
     locale: varchar("locale", { length: 16 }).notNull().default("zh-CN"),
     timeZone: varchar("time_zone", { length: 64 }).notNull().default("UTC"),
     residenceCountryCode: varchar("residence_country_code", { length: 2 }),
@@ -212,7 +213,21 @@ export const setupBootstrapTokens = pgTable(
   (table) => [index("setup_bootstrap_tokens_expires_idx").on(table.expiresAt)]
 );
 
+export const accountAvatars = pgTable("account_avatars", {
+  accountId: integer("account_id")
+    .primaryKey()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  version: varchar("version", { length: 16 }).notNull(),
+  contentType: varchar("content_type", { length: 32 }).notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  dataBase64: text("data_base64").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type AccountRow = typeof accounts.$inferSelect;
+export type AccountAvatarRow = typeof accountAvatars.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 export type AuthTokenRow = typeof authTokens.$inferSelect;
 export type OAuthIdentityRow = typeof oauthIdentities.$inferSelect;

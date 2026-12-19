@@ -42,7 +42,7 @@ export function MobileNavigation({
           variant="ghost"
           size="sm"
           aria-label={triggerLabel}
-          className={cn("h-10 w-10 md:hidden", className)}
+          className={cn("h-10 w-10 lg:hidden", className)}
         >
           <Menu className="h-5 w-5" />
         </IconButton>

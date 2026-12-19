@@ -1,6 +1,15 @@
 export const IDENTITY_MODULE = "identity" as const;
 
 export { IdentityError } from "./errors";
+export {
+  AVATAR_MAX_BYTES,
+  AVATAR_OUTPUT_SIZE,
+  deleteAccountAvatar,
+  getAccountAvatarUrl,
+  getPublicAccountAvatarBinary,
+  uploadAccountAvatar,
+  type PublicAvatarBinary,
+} from "./avatar-service";
 export { getIdentityDeps } from "./runtime";
 export {
   addEmailDomainAllowlistEntry,

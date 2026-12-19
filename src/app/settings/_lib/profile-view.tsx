@@ -1,6 +1,6 @@
 import { SettingsPageShell } from "@/components/settings/SettingsPageShell";
 import { SettingsProfileForm } from "@/components/settings/SettingsProfileForm";
-import { getAccountBio, getAccountTrustLevelOverview } from "@/modules/identity";
+import { getAccountAvatarUrl, getAccountBio, getAccountTrustLevelOverview } from "@/modules/identity";
 import { getValidatedV1Defaults } from "@/shared/config/v1-defaults";
 import { getDb } from "@/shared/db";
 import { requireSettingsViewer } from "./require-settings-viewer";
@@ -11,8 +11,9 @@ import { requireSettingsViewer } from "./require-settings-viewer";
 export async function SettingsProfileView() {
   const viewer = await requireSettingsViewer();
   const db = getDb();
-  const [bio, tlOverview] = await Promise.all([
+  const [bio, avatarUrl, tlOverview] = await Promise.all([
     getAccountBio(db, viewer.accountId),
+    getAccountAvatarUrl(db, viewer.accountId),
     getAccountTrustLevelOverview(db, viewer.accountId),
   ]);
 
@@ -21,11 +22,12 @@ export async function SettingsProfileView() {
       viewer={viewer.user}
       activeKey="profile"
       title="个人资料"
-      description="设置展示在公开个人主页上的用户名、个人简介与社区等级说明。"
+      description="设置展示在公开个人主页上的头像、用户名、个人简介与社区等级说明。"
     >
       <SettingsProfileForm
         currentUsername={viewer.user.username}
         initialBio={bio}
+        initialAvatarUrl={avatarUrl}
         cooldownDays={getValidatedV1Defaults().usernameChangeCooldownDays}
         trustLevel={viewer.user.trustLevel}
         manualOverride={Boolean(tlOverview?.manualOverride)}

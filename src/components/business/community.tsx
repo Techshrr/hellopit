@@ -1,12 +1,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { ShieldAlert, ShieldCheck, Store } from "lucide-react";
-import { Avatar, Badge, Card, MarkdownRenderer } from "@/components/ui";
+import { Avatar, Badge, Card, MarkdownRenderer, RelativeTime } from "@/components/ui";
 import { cn } from "@/design-system";
 import type { PublicReplyItem, TopicDetail, TopicListItem } from "@/modules/discussion";
 import type { PublicAuthorSummary } from "@/modules/identity";
 import { formatAccountRole, formatDateTimeCn, formatTradeKind, formatTradeTopicStatus, formatTrustLevelBadge } from "@/shared/copy/labels";
-import { formatRelativeTimeCn } from "@/shared/copy/time";
 
 export function TrustLevelBadge({
   trustLevel,
@@ -49,7 +48,7 @@ export function UserIdentity({
   size = "sm",
   className,
 }: {
-  author: Pick<PublicAuthorSummary, "username" | "displayName" | "trustLevel" | "deleted" | "banned">;
+  author: Pick<PublicAuthorSummary, "username" | "displayName" | "trustLevel" | "deleted" | "banned"> & { avatarUrl?: string | null };
   role?: string;
   showTrustLevel?: boolean;
   showAvatar?: boolean;
@@ -61,7 +60,13 @@ export function UserIdentity({
 
   return (
     <span className={cn("inline-flex items-center gap-1.5 flex-wrap", className)}>
-      {showAvatar ? <Avatar name={displayName} size={size === "xs" ? "xs" : "sm"} /> : null}
+      {showAvatar ? (
+        <Avatar
+          name={displayName}
+          src={author.deleted ? null : author.avatarUrl}
+          size={size === "xs" ? "xs" : "sm"}
+        />
+      ) : null}
       {href ? (
         <Link
           href={href}
@@ -82,6 +87,7 @@ export function UserIdentity({
 export function UserProfile({
   username,
   displayName,
+  avatarUrl,
   trustLevel,
   role,
   creditTotal,
@@ -93,6 +99,7 @@ export function UserProfile({
 }: {
   username: string;
   displayName?: string;
+  avatarUrl?: string | null;
   trustLevel: number;
   role: string;
   creditTotal?: number;
@@ -106,7 +113,7 @@ export function UserProfile({
     <Card className={cn("p-5", className)}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          <Avatar name={displayName || username} size="xl" />
+          <Avatar name={displayName || username} src={avatarUrl} size="xl" />
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-lg font-semibold text-[var(--hp-text-primary)]">
@@ -154,15 +161,17 @@ export function TopicItem({
       )}
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
-        <Avatar name={authorName} size="md" className="mt-0.5 hidden sm:inline-flex" />
+        <Avatar
+          name={authorName}
+          src={item.author.deleted ? null : item.author.avatarUrl}
+          size="md"
+          className="mt-0.5 hidden sm:inline-flex"
+        />
 
         <div className="min-w-0 flex-1 space-y-1.5">
           <h2 className="flex flex-wrap items-center gap-1.5 text-[15px] font-medium leading-snug text-[var(--hp-text-primary)]">
             {item.isPinned && (!showNodeBadge || item.pinScope === "global") ? (
               <Badge variant="info">置顶</Badge>
-            ) : null}
-            {item.trade ? (
-              <Badge variant="trade">{formatTradeKind(item.trade.tradeKind)}</Badge>
             ) : null}
             <Link
               href={`/t/${item.publicId}`}
@@ -179,6 +188,9 @@ export function TopicItem({
           </h2>
 
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--hp-text-muted)]">
+            {item.trade ? (
+              <Badge variant="trade">{formatTradeKind(item.trade.tradeKind)}</Badge>
+            ) : null}
             {showNodeBadge ? (
               <Link
                 href={`/n/${item.node.slug}`}
@@ -211,13 +223,7 @@ export function TopicItem({
             ) : null}
 
             <span aria-hidden="true">·</span>
-            <time
-              dateTime={item.lastActiveAt}
-              title={formatDateTimeCn(item.lastActiveAt)}
-              className="tabular-nums"
-            >
-              {formatRelativeTimeCn(item.lastActiveAt)}
-            </time>
+            <RelativeTime value={item.lastActiveAt} />
 
             {item.upvoteCount > 0 ? (
               <>
@@ -309,7 +315,7 @@ export function TopicHeader({
           </Link>
         ) : null}
         <UserIdentity author={topic.author} showAvatar size="xs" />
-        <span className="tabular-nums">发布于 {formatDateTimeCn(topic.createdAt)}</span>
+        <RelativeTime value={topic.createdAt} prefix="发布于 " />
         <span className="tabular-nums">回复 {topic.replyCount}</span>
       </div>
     </header>
@@ -355,7 +361,7 @@ export function ReplyItem({
           </a>
           <UserIdentity author={reply.author} showAvatar size="xs" />
           {isOp ? <Badge variant="info">楼主</Badge> : null}
-          <span className="tabular-nums">{formatDateTimeCn(reply.createdAt)}</span>
+          <RelativeTime value={reply.createdAt} />
           {reply.editedAt ? <span className="text-xs">(已编辑)</span> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-1.5">{actions}</div> : null}

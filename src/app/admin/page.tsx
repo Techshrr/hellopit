@@ -144,7 +144,7 @@ export default async function AdminPage({
       <div className="flex flex-wrap items-start justify-between gap-3 rounded-[var(--hp-radius-lg)] border border-[var(--hp-border)] bg-[var(--hp-surface)] px-5 py-4">
         <div>
           <h1 className="text-base font-semibold text-[var(--hp-text-primary)]">
-            {currentSectionMeta.label} — {siteSettings.siteName} 管理后台
+            {currentSectionMeta.label}
           </h1>
           <p className="mt-1 text-xs text-[var(--hp-text-muted)]">
             {currentSectionMeta.description}；所有高敏操作强制执行身份验证并留痕。

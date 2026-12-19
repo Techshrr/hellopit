@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
+  RelativeTime,
 } from "@/components/ui";
 import { cn } from "@/design-system";
 import {
@@ -21,7 +22,6 @@ import {
   PUBLIC_RULING_ACTION_LABELS,
   PUBLIC_RULING_ACTIONS,
 } from "@/modules/moderation";
-import { formatExactTimeTitleCn, formatRelativeTimeCn } from "@/shared/copy/time";
 import { zhCN } from "@/shared/copy/zh-CN";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ const QUICK_FILTER_ACTIONS = [
   { value: "topic_sink", label: PUBLIC_RULING_ACTION_LABELS.topic_sink },
   { value: "topic_hide", label: PUBLIC_RULING_ACTION_LABELS.topic_hide },
   { value: "reply_hide", label: PUBLIC_RULING_ACTION_LABELS.reply_hide },
-  { value: "account_mute", label: PUBLIC_RULING_ACTION_LABELS.account_mute },
+  { value: "account_mute", label: "限制发言" },
   { value: "account_ban_permanent", label: PUBLIC_RULING_ACTION_LABELS.account_ban_permanent },
   { value: "trade_dispute_freeze", label: PUBLIC_RULING_ACTION_LABELS.trade_dispute_freeze },
 ] as const;
@@ -106,7 +106,7 @@ export default async function RulingPage(props: {
                         variant: active ? "primary" : "secondary",
                         size: "sm",
                       }),
-                      "h-7 px-2.5 text-xs"
+                      "h-7 whitespace-nowrap px-2.5 text-xs"
                     )}
                   >
                     {filter.label}
@@ -171,13 +171,10 @@ export default async function RulingPage(props: {
                           <Badge variant="outline">{item.nodeName}</Badge>
                         ) : null}
                       </div>
-                      <time
-                        dateTime={item.createdAt}
-                        title={formatExactTimeTitleCn(item.createdAt)}
-                        className="text-xs text-[var(--hp-text-muted)] tabular-nums"
-                      >
-                        {formatRelativeTimeCn(item.createdAt)}
-                      </time>
+                      <RelativeTime
+                        value={item.createdAt}
+                        className="text-xs text-[var(--hp-text-muted)]"
+                      />
                     </div>
 
                     <p className="text-sm leading-6 text-[var(--hp-text-primary)]">
@@ -230,7 +227,7 @@ export default async function RulingPage(props: {
         </Card>
 
         <Card className="px-6 py-4 text-xs leading-relaxed text-[var(--hp-text-muted)]">
-          当前公示覆盖 {PUBLIC_RULING_ACTIONS.length} 类直接影响社区秩序与账号权限的治理动作。更多规则详见
+          当前公示覆盖 {PUBLIC_RULING_ACTIONS.length} 类直接影响社区秩序与账号权限的治理动作（上方提供高频 6 类快捷筛选，全部记录中均完整可见）。更多规则详见
           <Link href="/help#anti-flood" className="mx-1 text-[var(--hp-accent)] hover:underline">
             防灌水与 AI 内容规范
           </Link>

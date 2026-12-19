@@ -7,10 +7,9 @@ import {
   useRealtimeStream,
   type IncomingStreamEvent,
 } from "@/components/realtime/useRealtimeStream";
-import { Badge, Button, EmptyState, List, ListItem, toast } from "@/components/ui";
+import { Badge, Button, EmptyState, List, ListItem, RelativeTime, toast } from "@/components/ui";
 import { cn } from "@/design-system";
 import type { PublicNotificationItem } from "@/modules/notification";
-import { formatDateTimeCn } from "@/shared/copy/labels";
 
 const TYPE_LABELS: Record<string, string> = {
   reply: "帖子回复",
@@ -166,7 +165,7 @@ export function NotificationCenterClient({
                 className={cn("flex items-start justify-between gap-3 text-xs", item.readAt && "opacity-75")}
               >
                 <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--hp-text-muted)]">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--hp-text-muted)]">
                     {!item.readAt ? (
                       <span className="h-1.5 w-1.5 rounded-full bg-[var(--hp-error-fg)]" aria-hidden="true" />
                     ) : null}
@@ -177,9 +176,7 @@ export function NotificationCenterClient({
                     {item.aggregateCount > 1 ? (
                       <Badge variant="success">{`聚合 ×${item.aggregateCount}`}</Badge>
                     ) : null}
-                    <time dateTime={item.updatedAt} className="tabular-nums">
-                      {formatDateTimeCn(item.updatedAt)}
-                    </time>
+                    <RelativeTime value={item.updatedAt} />
                   </div>
 
                   <Link

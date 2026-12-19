@@ -72,7 +72,7 @@ export function SettingsSessionsPanel({
 
       <div className="flex items-center justify-between">
         <h2 className="text-xs font-semibold tracking-wide text-[var(--hp-text-secondary)] tabular-nums">
-          活跃登录会话（{sessions.length}）
+          登录设备（{sessions.length}）
         </h2>
         <Button
           type="button"

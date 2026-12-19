@@ -4,12 +4,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { MessageSquare, Store, FileText } from "lucide-react";
 import { MerchantStatusBadge, TradeTypeBadge } from "@/components/business";
-import { Badge, Card, EmptyState, List, ListItem } from "@/components/ui";
+import { Badge, Card, EmptyState, List, ListItem, RelativeTime } from "@/components/ui";
 import { cn } from "@/design-system";
 import type { AuthorPublicReplySummary, TopicListItem } from "@/modules/discussion";
 import type { MerchantOperatingStatus, MerchantType, PublicMerchantBadgeSummary } from "@/modules/merchant";
-import { formatDateTimeCn, formatMerchantType, formatTradeTopicStatus } from "@/shared/copy/labels";
-import { formatRelativeTimeCn } from "@/shared/copy/time";
+import { formatMerchantType, formatTradeTopicStatus } from "@/shared/copy/labels";
 
 export type PublicProfileTabKey = "topics" | "replies" | "merchants";
 
@@ -111,9 +110,7 @@ export function PublicProfileTabs({
                       </Link>
                       {item.trade ? <span>· {formatTradeTopicStatus(item.trade.tradeStatus)}</span> : null}
                       <span>·</span>
-                      <time dateTime={item.createdAt} title={formatDateTimeCn(item.createdAt)}>
-                        {formatRelativeTimeCn(item.createdAt)}
-                      </time>
+                      <RelativeTime value={item.createdAt} />
                     </div>
                   </div>
                   <Badge variant="subtle" className="shrink-0 tabular-nums">
@@ -153,13 +150,7 @@ export function PublicProfileTabs({
                       </Link>
                       <span className="ml-1.5">#{reply.floor}</span>
                     </div>
-                    <time
-                      dateTime={reply.createdAt}
-                      title={formatDateTimeCn(reply.createdAt)}
-                      className="shrink-0 tabular-nums"
-                    >
-                      {formatRelativeTimeCn(reply.createdAt)}
-                    </time>
+                    <RelativeTime value={reply.createdAt} className="shrink-0" />
                   </div>
                   <p className="line-clamp-2 leading-relaxed text-[var(--hp-text-secondary)]">
                     {reply.excerpt || "（图片或富文本回复）"}

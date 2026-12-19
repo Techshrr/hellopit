@@ -31,7 +31,7 @@ export const zhCNMessages = {
   "taxonomy.allNodesInTab": "当前分类版块",
   "taxonomy.backHome": "返回首页",
   "auth.settingsTitle": "个人中心",
-  "auth.settingsDesc": "管理个人资料、信任等级、安全凭据、积分明细与活跃登录会话。",
+  "auth.settingsDesc": "管理个人资料、信任等级、登录方式、积分明细与登录设备。",
   "auth.logoutButton": "退出登录",
   "preferences.title": "时区与地区偏好",
   "preferences.desc": "系统界面统一采用简体中文展示，时间将按您设置的 IANA 时区格式化显示。",

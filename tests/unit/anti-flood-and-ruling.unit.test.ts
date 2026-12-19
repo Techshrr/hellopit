@@ -28,6 +28,16 @@ describe("词级防灌水（Anti Flood）归一化与冷却计算单元测试", 
     expect(
       matchAntiFloodTriggerWord("我前排补充一个 Nginx 调优参数经验", DEFAULT_ANTI_FLOOD_POLICY.triggerWords)
     ).toBeNull();
+    // 简短但有实际交流价值的回复不应被误伤
+    expect(
+      matchAntiFloodTriggerWord("已复现，感谢", DEFAULT_ANTI_FLOOD_POLICY.triggerWords)
+    ).toBeNull();
+    expect(
+      matchAntiFloodTriggerWord("PR #42 已修", DEFAULT_ANTI_FLOOD_POLICY.triggerWords)
+    ).toBeNull();
+    expect(
+      matchAntiFloodTriggerWord("顶楼方案可行", DEFAULT_ANTI_FLOOD_POLICY.triggerWords)
+    ).toBeNull();
   });
 
   it("24 小时内累犯冷却时间按倍数递增并受上限约束", () => {

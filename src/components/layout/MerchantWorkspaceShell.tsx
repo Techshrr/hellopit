@@ -22,7 +22,7 @@ export async function MerchantWorkspaceShell({
   children,
 }: MerchantWorkspaceShellProps) {
   const navItems: WorkspaceNavItem[] = [
-    { key: "new", label: "商家入驻创建", href: "/merchants/new" },
+    { key: "new", label: "商家入驻", href: "/merchants/new" },
     ...(merchantSlug
       ? [
           {
@@ -32,7 +32,7 @@ export async function MerchantWorkspaceShell({
           },
         ]
       : []),
-    { key: "trades", label: "交易意向工作台", href: "/trade-intents" },
+    { key: "trades", label: "我的交易意向", href: "/trade-intents" },
     { key: "transactions", label: "我的交易记录", href: "/transactions" },
   ];
 

@@ -289,8 +289,8 @@ test.describe.serial("Phase 4–5 多置顶聚合轮播与全站双浏览器实�
       );
 
       // 进入对应版块页后，同时聚合 1 条全站 + 1 条版块置顶 -> 触发多置顶轮播模式
-      await visitorPage.goto(`${server.baseUrl}/n/e2e-rt-trade`, { waitUntil: "domcontentloaded" });
-      const carousel = visitorPage.getByTestId("pinned-carousel");
+      await visitorPage.goto(`${server.baseUrl}/n/e2e-rt-trade`, { waitUntil: "load" });
+      const carousel = visitorPage.getByRole("main").getByTestId("pinned-carousel");
       await expect(carousel).toBeVisible();
       await expect(carousel).toHaveAttribute("data-pinned-mode", "carousel");
       await expect(visitorPage.getByTestId("pinned-carousel-counter")).toHaveText("1/2");

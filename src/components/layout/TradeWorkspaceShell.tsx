@@ -26,7 +26,7 @@ export interface TradeWorkspaceShellProps {
 export async function TradeWorkspaceShell({
   viewer,
   activeKey,
-  title = "交易协作台",
+  title = "我的交易",
   subtitle = "管理我参与或有权负责的交易意向、记录进度与举报申诉。",
   children,
 }: TradeWorkspaceShellProps) {

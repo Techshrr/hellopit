@@ -20,6 +20,7 @@ export interface PublicSessionUser {
   status: string;
   locale?: string;
   timeZone?: string;
+  avatarUrl?: string | null;
 }
 
 export interface SessionInfo {
@@ -67,6 +68,7 @@ function toPublicUser(row: {
   status: string;
   locale?: string;
   timeZone?: string;
+  avatarUrl?: string | null;
 }): PublicSessionUser {
   return {
     publicId: row.publicId,
@@ -78,6 +80,7 @@ function toPublicUser(row: {
     status: row.status,
     locale: row.locale ?? "zh-CN",
     timeZone: row.timeZone ?? "UTC",
+    avatarUrl: row.avatarUrl ?? null,
   };
 }
 
@@ -228,6 +231,7 @@ export async function authenticateSessionToken(
       isBootstrapAdmin: accounts.isBootstrapAdmin,
       locale: accounts.locale,
       timeZone: accounts.timeZone,
+      avatarUrl: accounts.avatarUrl,
       trustLevel: accounts.trustLevel,
       manualTrustLevelOverride: accounts.manualTrustLevelOverride,
       emailVerifiedAt: accounts.emailVerifiedAt,

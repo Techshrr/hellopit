@@ -67,7 +67,7 @@ export const zhCN = {
     resendVerifyButton: "重新发送验证邮件",
     logoutButton: "退出登录",
     settingsTitle: "个人中心",
-    settingsDesc: "管理个人资料、信任等级、安全凭据、积分明细与活跃登录会话。",
+    settingsDesc: "管理个人资料、信任等级、登录方式、积分明细与登录设备。",
     githubLoginButton: "使用 GitHub 登录",
     googleLoginButton: "使用 Google 登录",
   },

@@ -213,18 +213,18 @@ test.describe("UI/UX 全站整改专项 Playwright E2E 验收", () => {
     await page.getByRole("button", { name: "登录管理后台" }).click();
     await expect(page).toHaveURL(/\/admin(\?|$)/, { timeout: 15_000 });
 
-    await expect(page.getByRole("heading", { name: "运营概览 — HelloPit 管理后台" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "运营概览" })).toBeVisible();
     await expect(page.getByRole("link", { name: "返回前台社区" })).toBeVisible();
     await expect(page.getByText("启用邮箱白名单域名")).toBeVisible();
     await expect(page.getByText("暂无热门帖子")).toHaveCount(0);
 
     await page.getByRole("link", { name: "会员管理" }).first().click();
     await expect(page).toHaveURL(/\/admin\?section=users/);
-    await expect(page.getByRole("heading", { name: "会员管理 — HelloPit 管理后台" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "会员管理" })).toBeVisible();
 
     await page.getByRole("link", { name: "法律与合规" }).first().click();
     await expect(page).toHaveURL(/\/admin\?section=compliance/);
-    await expect(page.getByRole("heading", { name: "法律与合规 — HelloPit 管理后台" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "法律与合规" })).toBeVisible();
 
     await page.goto(`${server.baseUrl}/admin/updates`);
     await expect(page.getByRole("heading", { name: "HelloPit 在线更新与维护中心" })).toBeVisible();

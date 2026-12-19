@@ -33,9 +33,10 @@ export interface UserMenuProps {
   username: string;
   trustLevel: number;
   role: string;
+  avatarUrl?: string | null;
 }
 
-export function UserMenu({ username, trustLevel, role }: UserMenuProps) {
+export function UserMenu({ username, trustLevel, role, avatarUrl }: UserMenuProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -67,7 +68,7 @@ export function UserMenu({ username, trustLevel, role }: UserMenuProps) {
           data-testid="user-menu-trigger"
           className="shrink-0 px-1.5 sm:max-w-[170px] sm:px-2.5 lg:max-w-[200px]"
         >
-          <Avatar name={username} size="xs" />
+          <Avatar name={username} src={avatarUrl} size="xs" />
           <span className="hidden truncate font-medium sm:inline">{username}</span>
           <Badge variant="subtle" className="hidden sm:inline-flex tabular-nums">
             {formatTrustLevelBadge(trustLevel)}

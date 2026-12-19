@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { MobileNavigation } from "@/components/ui";
+import { MobileNavigation, TimeZoneProvider } from "@/components/ui";
 import type { PublicSessionUser } from "@/modules/identity";
 import { safeGetPublicSiteConfig } from "@/shared/branding";
 import { AppHeader } from "./AppHeader";
@@ -24,6 +24,7 @@ export async function ProfileShell({ viewer = null, children }: ProfileShellProp
   ];
 
   return (
+    <TimeZoneProvider timeZone={viewer?.timeZone}>
     <div className="flex min-h-screen flex-col bg-[var(--hp-bg)] text-[var(--hp-text-primary)]">
       <AppHeader
         viewer={viewer}
@@ -35,7 +36,8 @@ export async function ProfileShell({ viewer = null, children }: ProfileShellProp
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-3 py-6 sm:px-6">{children}</main>
 
-      <SiteFooter branding={branding} settings={settings} maxWidthClass="max-w-5xl" />
+      <SiteFooter variant="compact" branding={branding} settings={settings} maxWidthClass="max-w-5xl" />
     </div>
+    </TimeZoneProvider>
   );
 }

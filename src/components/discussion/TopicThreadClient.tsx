@@ -17,12 +17,12 @@ import {
   buttonVariants,
   Card,
   ConfirmDialog,
+  RelativeTime,
   Textarea,
   toast,
 } from "@/components/ui";
 import { cn } from "@/design-system";
 import type { PublicReplyItem } from "@/modules/discussion";
-import { formatDateTimeCn } from "@/shared/copy/labels";
 import { MarkdownContent } from "./MarkdownContent";
 import { AppendTimeline } from "./TopicAuthorControls";
 
@@ -609,15 +609,13 @@ export function TopicThreadClient({
                       {isTopicAuthor ? <Badge variant="accent">楼主</Badge> : null}
                       {reply.author.banned ? <Badge variant="danger">已封禁</Badge> : null}
                       <span>·</span>
-                      <time dateTime={reply.createdAt} className="tabular-nums">
-                        {formatDateTimeCn(reply.createdAt)}
-                      </time>
+                      <RelativeTime value={reply.createdAt} />
                     </div>
 
                     <a
                       href={`#reply-${reply.floor}`}
                       onClick={() => setHighlightFloor(reply.floor)}
-                      className="rounded-[var(--hp-radius-sm)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--hp-text-secondary)] tabular-nums no-underline hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text-primary)]"
+                      className="rounded-[var(--hp-radius-sm)] border border-[var(--hp-border)] bg-[var(--hp-surface-sunken)] px-2 py-0.5 font-mono text-xs font-medium text-[var(--hp-text-secondary)] tabular-nums no-underline hover:bg-[var(--hp-surface-hover)] hover:text-[var(--hp-text-primary)]"
                     >
                       #{reply.floor}
                     </a>

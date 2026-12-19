@@ -279,7 +279,7 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
 
       await page.goto(`${server.baseUrl}/trade-intents`);
       await page.getByRole("button", { name: "接受并建单" }).first().click();
-      const txLink = page.getByRole("link", { name: /进入交易工作台：/ }).first();
+      const txLink = page.getByRole("link", { name: /进入交易工作台/ }).first();
       await expect(txLink).toBeVisible({ timeout: 10_000 });
       await txLink.click();
       await expect(page).toHaveURL(/\/transactions\/[a-z0-9]{12}/);
@@ -300,7 +300,7 @@ test.describe.serial("V2-T19 HelloPit V2 关键路径桌面与移动端真实浏
       await page.getByRole("button", { name: "追加进度" }).click();
       await expect(page.getByText("卖方已备货交付对接中")).toBeVisible({ timeout: 10_000 });
 
-      await page.getByRole("button", { name: "声明交易已完成" }).click();
+      await page.getByRole("button", { name: "确认交易完成" }).click();
       await expect(page.getByText("待确认完成", { exact: true })).toBeVisible({
         timeout: 10_000,
       });

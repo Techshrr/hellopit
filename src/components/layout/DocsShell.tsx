@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
-import { buttonVariants } from "@/components/ui";
+import { buttonVariants, TimeZoneProvider } from "@/components/ui";
 import { cn } from "@/design-system";
 import type { PublicSessionUser } from "@/modules/identity";
 import { safeGetPublicSiteConfig } from "@/shared/branding";
@@ -36,6 +36,7 @@ export async function DocsShell({
   ] as const;
 
   return (
+    <TimeZoneProvider timeZone={viewer?.timeZone}>
     <div className="flex min-h-screen flex-col bg-[var(--hp-bg)] text-[var(--hp-text-primary)]">
       <header className="sticky top-0 z-30 border-b border-[var(--hp-border)] bg-[var(--hp-surface)]/95 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-3 sm:px-6">
@@ -89,6 +90,7 @@ export async function DocsShell({
                 username={viewer.username}
                 trustLevel={viewer.trustLevel}
                 role={viewer.role}
+                avatarUrl={viewer.avatarUrl}
               />
             ) : null}
           </div>
@@ -97,7 +99,8 @@ export async function DocsShell({
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-6 sm:px-6">{children}</main>
 
-      <SiteFooter branding={branding} settings={settings} maxWidthClass="max-w-6xl" />
+      <SiteFooter variant="compact" branding={branding} settings={settings} maxWidthClass="max-w-6xl" />
     </div>
+    </TimeZoneProvider>
   );
 }

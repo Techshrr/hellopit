@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Bell, Coins, Handshake, ReceiptText, Settings, Store, User } from "lucide-react";
+import { Bell, Coins, FileText, Handshake, ReceiptText, Settings, Store, User } from "lucide-react";
 import { getServerViewerAccess } from "@/app/_lib/viewer";
 import { DailyCheckinCard } from "@/components/engagement/DailyCheckinCard";
 import { SettingsPreferencesPanel } from "@/components/engagement/SettingsPreferencesPanel";
@@ -12,12 +12,12 @@ import {
   buttonVariants,
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
   EmptyState,
   List,
   ListItem,
+  RelativeTime,
   Table,
   TableBody,
   TableCell,
@@ -35,8 +35,7 @@ import {
 import { listMyTradeIntents, listMyTradeTransactions } from "@/modules/marketplace";
 import { listMyMerchants } from "@/modules/merchant";
 import { getUnreadNotificationCount, listNotifications } from "@/modules/notification";
-import { formatCreditReason, formatCreditSource, formatDateTimeCn, formatTradeIntentStatus } from "@/shared/copy/labels";
-import { formatRelativeTimeCn } from "@/shared/copy/time";
+import { formatCreditReason, formatCreditSource, formatTradeIntentStatus } from "@/shared/copy/labels";
 import { zhCN } from "@/shared/copy/zh-CN";
 import { getDb } from "@/shared/db";
 
@@ -50,7 +49,7 @@ export const metadata: Metadata = {
 type CenterTabKey = "overview" | "posts" | "bookmarks" | "credits" | "notifications" | "trades";
 
 const CENTER_NAV: WorkspaceNavItem[] = [
-  { key: "overview", label: "事务概览", href: "/center" },
+  { key: "overview", label: "我的概览", href: "/center" },
   { key: "posts", label: "我的帖子与回复", href: "/center?tab=posts" },
   { key: "bookmarks", label: "我的收藏与屏蔽", href: "/center?tab=bookmarks" },
   { key: "credits", label: "我的积分", href: "/center?tab=credits" },
@@ -142,72 +141,74 @@ export default async function PersonalCenterPage({
               欢迎回来，{access.auth.user.username}
             </h1>
             <p className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
-              当前社区信任等级 {access.auth.user.trustLevel} 级 · 一目了然处理您的个人事务
+              当前社区信任等级 {access.auth.user.trustLevel} 级 · 管理您的社区动态与个人数据
             </p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Card className="p-4">
+          <Card className="grid grid-cols-2 divide-y divide-[var(--hp-divider)] overflow-hidden sm:divide-y-0 sm:divide-x lg:grid-cols-4">
+            <div className="p-4">
               <div className="flex items-center justify-between text-xs text-[var(--hp-text-muted)]">
                 <span>我的积分</span>
-                <Coins className="h-4 w-4 text-[var(--hp-accent)]" aria-hidden="true" />
+                <Coins className="h-3.5 w-3.5 text-[var(--hp-accent)]" aria-hidden="true" />
               </div>
               <div className="mt-1.5 text-2xl font-semibold text-[var(--hp-text-primary)] tabular-nums">
                 {creditSummary.totalCredit}
               </div>
-              <Link href="/center?tab=credits" className="mt-2 inline-block text-xs text-[var(--hp-accent-fg)] hover:underline">
+              <Link href="/center?tab=credits" className="mt-1.5 inline-block text-xs text-[var(--hp-accent-fg)] hover:underline">
                 查看明细 →
               </Link>
-            </Card>
+            </div>
 
-            <Card className="p-4">
+            <div className="p-4">
               <div className="flex items-center justify-between text-xs text-[var(--hp-text-muted)]">
                 <span>未读通知</span>
-                <Bell className="h-4 w-4 text-[var(--hp-accent)]" aria-hidden="true" />
+                <Bell className="h-3.5 w-3.5 text-[var(--hp-accent)]" aria-hidden="true" />
               </div>
               <div className="mt-1.5 text-2xl font-semibold text-[var(--hp-text-primary)] tabular-nums">
                 {unreadCount}
               </div>
-              <Link href="/notifications" className="mt-2 inline-block text-xs text-[var(--hp-accent-fg)] hover:underline">
+              <Link href="/notifications" className="mt-1.5 inline-block text-xs text-[var(--hp-accent-fg)] hover:underline">
                 进入通知中心 →
               </Link>
-            </Card>
+            </div>
 
-            <Card className="p-4">
+            <div className="p-4">
               <div className="flex items-center justify-between text-xs text-[var(--hp-text-muted)]">
                 <span>发帖 / 收藏</span>
-                <User className="h-4 w-4 text-[var(--hp-accent)]" aria-hidden="true" />
+                <FileText className="h-3.5 w-3.5 text-[var(--hp-accent)]" aria-hidden="true" />
               </div>
               <div className="mt-1.5 text-2xl font-semibold text-[var(--hp-text-primary)] tabular-nums">
                 {myTopicsRes.items.length} / {bookmarkedTopics.length}
               </div>
-              <Link href="/center?tab=posts" className="mt-2 inline-block text-xs text-[var(--hp-accent-fg)] hover:underline">
+              <Link href="/center?tab=posts" className="mt-1.5 inline-block text-xs text-[var(--hp-accent-fg)] hover:underline">
                 管理内容 →
               </Link>
-            </Card>
+            </div>
 
-            <Card className="p-4">
+            <div className="p-4">
               <div className="flex items-center justify-between text-xs text-[var(--hp-text-muted)]">
                 <span>交易意向 / 记录</span>
-                <Handshake className="h-4 w-4 text-[var(--hp-accent)]" aria-hidden="true" />
+                <Handshake className="h-3.5 w-3.5 text-[var(--hp-accent)]" aria-hidden="true" />
               </div>
               <div className="mt-1.5 text-2xl font-semibold text-[var(--hp-text-primary)] tabular-nums">
                 {myIntents.length} / {myTransactions.length}
               </div>
-              <Link href="/transactions" className="mt-2 inline-block text-xs text-[var(--hp-accent-fg)] hover:underline">
+              <Link href="/transactions" className="mt-1.5 inline-block text-xs text-[var(--hp-accent-fg)] hover:underline">
                 查看交易 →
               </Link>
-            </Card>
-          </div>
+            </div>
+          </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">每日签到</CardTitle>
-              <CardDescription>每天签到领取积分奖励，积累社区活跃度。</CardDescription>
-            </CardHeader>
-            <CardContent>
+          <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--hp-text-primary)]">每日签到</h2>
+              <p className="mt-0.5 text-xs text-[var(--hp-text-muted)]">
+                每天签到领取积分奖励，持续积累社区活跃度。
+              </p>
+            </div>
+            <div className="shrink-0">
               <DailyCheckinCard />
-            </CardContent>
+            </div>
           </Card>
 
           <div className="grid gap-4 lg:grid-cols-2">
@@ -221,7 +222,16 @@ export default async function PersonalCenterPage({
               <CardContent className="p-0">
                 {myTopicsRes.items.length === 0 ? (
                   <div className="p-4">
-                    <EmptyState compact title="暂无发帖" description="发布您的第一篇技术分享或交易信息。" />
+                    <EmptyState
+                      compact
+                      title="暂无发帖"
+                      description="发布您的第一篇技术分享或交易信息。"
+                      action={
+                        <Link href="/new" className={cn(buttonVariants({ variant: "primary", size: "xs" }))}>
+                          发布第一篇帖子
+                        </Link>
+                      }
+                    />
                   </div>
                 ) : (
                   <List>
@@ -253,7 +263,16 @@ export default async function PersonalCenterPage({
               <CardContent className="p-0">
                 {myTransactions.length === 0 && myMerchants.length === 0 ? (
                   <div className="p-4">
-                    <EmptyState compact title="暂无进行中交易" description="您可以在交易区响应意向或入驻成为商家。" />
+                    <EmptyState
+                      compact
+                      title="暂无进行中交易"
+                      description="您可以在交易区响应意向或入驻成为商家。"
+                      action={
+                        <Link href="/trade-intents" className={cn(buttonVariants({ variant: "secondary", size: "xs" }))}>
+                          前往交易专区
+                        </Link>
+                      }
+                    />
                   </div>
                 ) : (
                   <List>
@@ -321,10 +340,7 @@ export default async function PersonalCenterPage({
                           </Link>
                         </div>
                         <div className="text-[var(--hp-text-muted)]">
-                          {item.node.name} ·{" "}
-                          <time dateTime={item.createdAt} title={formatDateTimeCn(item.createdAt)}>
-                            {formatRelativeTimeCn(item.createdAt)}
-                          </time>
+                          {item.node.name} · <RelativeTime value={item.createdAt} />
                         </div>
                       </div>
                       <Badge variant="subtle" className="tabular-nums">
@@ -357,9 +373,7 @@ export default async function PersonalCenterPage({
                         >
                           {r.topic.title} · #{r.floor}
                         </Link>
-                        <time dateTime={r.createdAt} title={formatDateTimeCn(r.createdAt)} className="shrink-0">
-                          {formatRelativeTimeCn(r.createdAt)}
-                        </time>
+                        <RelativeTime value={r.createdAt} className="shrink-0" />
                       </div>
                       <p className="line-clamp-2 text-[var(--hp-text-secondary)]">{r.excerpt}</p>
                     </ListItem>
@@ -436,8 +450,8 @@ export default async function PersonalCenterPage({
                         >
                           {entry.delta > 0 ? `+${entry.delta}` : `${entry.delta}`}
                         </TableCell>
-                        <TableCell className="text-[var(--hp-text-muted)] tabular-nums" title={formatDateTimeCn(entry.createdAt)}>
-                          {formatRelativeTimeCn(entry.createdAt)}
+                        <TableCell className="text-[var(--hp-text-muted)] tabular-nums">
+                          <RelativeTime value={entry.createdAt} />
                         </TableCell>
                       </TableRow>
                     ))}
@@ -477,9 +491,7 @@ export default async function PersonalCenterPage({
                         </div>
                         {n.excerpt ? <p className="truncate text-[var(--hp-text-muted)]">{n.excerpt}</p> : null}
                       </div>
-                      <time dateTime={n.createdAt} title={formatDateTimeCn(n.createdAt)} className="shrink-0 text-[var(--hp-text-muted)]">
-                        {formatRelativeTimeCn(n.createdAt)}
-                      </time>
+                      <RelativeTime value={n.createdAt} className="shrink-0 text-[var(--hp-text-muted)]" />
                     </ListItem>
                   ))}
                 </List>
