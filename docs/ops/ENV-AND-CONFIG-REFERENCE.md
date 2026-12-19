@@ -36,6 +36,13 @@
 | `GITHUB_CLIENT_SECRET` | 字符串 (**Secret**) | 无 | 当 mode=`github` 必填 | GitHub OAuth Secret |
 | `GITHUB_OAUTH_BASE_URL` | URL | `https://github.com` | 否 | GitHub OAuth 授权地址 |
 | `GITHUB_API_BASE_URL` | URL | `https://api.github.com` | 否 | GitHub API 端点 |
+| `GOOGLE_OAUTH_MODE` | `fake \| google` | `fake` | 若启用 Google 登录必填 `google` | Google OAuth 2.0 / OIDC 适配器模式 |
+| `GOOGLE_CLIENT_ID` | 字符串 | 无 | 当 mode=`google` 必填 | Google OAuth Client ID |
+| `GOOGLE_CLIENT_SECRET` | 字符串 (**Secret**) | 无 | 当 mode=`google` 必填 | Google OAuth Client Secret（严禁泄露） |
+| `GOOGLE_OAUTH_AUTH_URL` | URL | `https://accounts.google.com/o/oauth2/v2/auth` | 否 | Google OIDC 授权地址 |
+| `GOOGLE_OAUTH_TOKEN_URL` | URL | `https://oauth2.googleapis.com/token` | 否 | Google OAuth Token 交换端点 |
+| `GOOGLE_OAUTH_USERINFO_URL` | URL | `https://openidconnect.googleapis.com/v1/userinfo` | 否 | Google OIDC UserInfo 端点 |
+| `GOOGLE_OAUTH_JWKS_URL` | URL | `https://www.googleapis.com/oauth2/v3/certs` | 否 | Google OIDC ID Token JWKS 验签地址 |
 
 ---
 

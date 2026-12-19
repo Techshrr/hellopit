@@ -1,6 +1,5 @@
 import crypto from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
-import sharp from "sharp";
 import { systemClock } from "@/shared/clock";
 import type { Database } from "@/shared/db";
 import { consumeRateLimit } from "@/shared/security";
@@ -122,6 +121,8 @@ export async function uploadAccountAvatar(
 
   let outputBuffer: Buffer;
   try {
+    const sharpModule = await import("sharp");
+    const sharp = sharpModule.default;
     outputBuffer = await sharp(input.buffer, {
       limitInputPixels: 16_000_000,
       failOn: "error",

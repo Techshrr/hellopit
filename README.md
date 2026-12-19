@@ -12,7 +12,7 @@ HelloPit（当前版本 `2.0.0-rc.1`）面向技术社区成员与轻量交易�
 | :--- | :--- | :--- |
 | 前端框架 | Next.js 16（App Router Standalone）+ React 19 | 服务端渲染、守卫后局部 `<Suspense>` 骨架屏流式渲染 |
 | 语言与校验 | TypeScript 5.8 + Zod 3 | 端到端强类型与运行时入参校验 |
-| 数据库与 ORM | PostgreSQL 17 + Drizzle ORM | 两阶段咨询锁迁移（`0000`–`0036`）、GIN 全文索引 |
+| 数据库与 ORM | PostgreSQL 17 + Drizzle ORM | 两阶段咨询锁迁移（`0000`–`0037`）、GIN 全文索引 |
 | 缓存与队列 | Redis 7（AOF）+ BullMQ 6 | 会话缓存、限流、防灌水冷却、SSE Pub/Sub 与异步任务 |
 | 样式与组件 | Tailwind CSS 4 + Radix UI + Lucide React | 纯净中性设计系统 2.0、6 套独立布局壳层 |
 | 测试体系 | Vitest 3 + Playwright 1.66 | 单元、真实 PG/Redis 集成、HTTP 契约与浏览器 E2E |
@@ -85,7 +85,7 @@ pnpm worker
 | `pnpm i18n:check` | 校验简体中文基础词条完整性 |
 | `pnpm build` | 构建 Next.js Standalone 产物与 `dist/*.cjs` 运维脚本 |
 | `pnpm db:generate` | 根据 Drizzle Schema 生成新的 SQL 迁移文件 |
-| `pnpm db:migrate` | 执行两阶段数据库迁移（`0000`–`0036`） |
+| `pnpm db:migrate` | 执行两阶段数据库迁移（`0000`–`0037`） |
 
 ---
 
@@ -109,7 +109,7 @@ pnpm worker
   - `web`：启动时先执行 `node dist/migrate.cjs`（PostgreSQL 咨询锁保护），再运行 `node server.js` 提供 SSR 与 API（含 `/api/health` 健康检查）；
   - `worker`：同样等待数据库健康并完成迁移后启动 `node dist/worker.cjs` 处理邮件、过期回收与定时任务。
 - **当前版本能力基线**：
-  - 数据库迁移覆盖 `0000`–`0036`（含公开简介 `accounts.bio` 与置顶元数据）；
+  - 数据库迁移覆盖 `0000`–`0037`（含公开简介 `accounts.bio`、置顶元数据与头像存储 `account_avatars`）；
   - 集中式邮件模板共 **64 套唯一模板**（覆盖 65 项业务场景，含 Google/GitHub OAuth 绑定与解绑通知及 RFC 8058 一键退订）；
   - 支持 Google OAuth 2.0/OIDC、GitHub OAuth 与 Cloudflare Turnstile 真实人机校验（默认 `fake` 便于本地运行）。
   - 可选独立特权守护进程 `hellopit-updater`（`dist/updater.cjs`）协同 `/admin/updates` 执行 Ed25519 验签升级与回滚。

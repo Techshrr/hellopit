@@ -103,7 +103,28 @@ describe("用户头像上传、更换、删除、SVG 拦截与安全分发 HTTP 
       publicId,
     ]);
 
-    // 1. 伪装 SVG 上传被拦截（400）
+    // 0. 未登录与 CSRF 权限控制校验
+    const unauthPost = await fetch(`${server.baseUrl}/api/v1/auth/avatar`, {
+      method: "POST",
+      headers: { Origin: server.baseUrl },
+      body: new FormData(),
+    });
+    expect(unauthPost.status).toBe(401);
+
+    const unauthDel = await fetch(`${server.baseUrl}/api/v1/auth/avatar`, {
+      method: "DELETE",
+      headers: { Origin: server.baseUrl },
+    });
+    expect(unauthDel.status).toBe(401);
+
+    const badOriginPost = await fetch(`${server.baseUrl}/api/v1/auth/avatar`, {
+      method: "POST",
+      headers: { Origin: "https://evil.example.org", Cookie: cookie },
+      body: new FormData(),
+    });
+    expect(badOriginPost.status).toBe(403);
+
+    // 1. 伪装 SVG、HTML 与超限（>2MB）上传被拦截（400）
     const svgForm = new FormData();
     svgForm.append(
       "file",
@@ -117,6 +138,32 @@ describe("用户头像上传、更换、删除、SVG 拦截与安全分发 HTTP 
       body: svgForm,
     });
     expect(svgRes.status).toBe(400);
+
+    const htmlForm = new FormData();
+    htmlForm.append(
+      "file",
+      new File(["<!DOCTYPE html><html><body>xss</body></html>"], "evil.jpg", {
+        type: "image/jpeg",
+      })
+    );
+    const htmlRes = await fetch(`${server.baseUrl}/api/v1/auth/avatar`, {
+      method: "POST",
+      headers: { Origin: server.baseUrl, Cookie: cookie },
+      body: htmlForm,
+    });
+    expect(htmlRes.status).toBe(400);
+
+    const oversizeBytes = new Uint8Array(2 * 1024 * 1024 + 16);
+    oversizeBytes[0] = 0x89;
+    oversizeBytes[1] = 0x50;
+    const bigForm = new FormData();
+    bigForm.append("file", new File([oversizeBytes], "big.png", { type: "image/png" }));
+    const bigRes = await fetch(`${server.baseUrl}/api/v1/auth/avatar`, {
+      method: "POST",
+      headers: { Origin: server.baseUrl, Cookie: cookie },
+      body: bigForm,
+    });
+    expect(bigRes.status).toBe(400);
 
     // 2. 合法 PNG 上传自动重编码为 256×256 WebP
     const png1 = await sharp({
@@ -177,12 +224,24 @@ describe("用户头像上传、更换、删除、SVG 拦截与安全分发 HTTP 
     const up2Json = (await up2.json()) as { version: string };
     expect(up2Json.version).not.toBe(up1Json.version);
 
-    // 6. 删除头像恢复默认：公开头像接口返回 404
+    // 确认单行覆盖更新无历史垃圾行残留
+    const rowCnt = await pool.query<{ cnt: string }>(
+      `SELECT COUNT(*)::text AS cnt FROM account_avatars`
+    );
+    expect(rowCnt.rows[0]?.cnt).toBe("1");
+
+    // 6. 删除头像恢复默认：公开头像接口返回 404 且 accounts.avatar_url 置空
     const delRes = await fetch(`${server.baseUrl}/api/v1/auth/avatar`, {
       method: "DELETE",
       headers: { Origin: server.baseUrl, Cookie: cookie },
     });
     expect(delRes.status).toBe(200);
+
+    const accAfterDel = await pool.query<{ avatar_url: string | null }>(
+      `SELECT avatar_url FROM accounts WHERE public_id = $1`,
+      [publicId]
+    );
+    expect(accAfterDel.rows[0]?.avatar_url).toBeNull();
 
     const afterDelRes = await fetch(`${server.baseUrl}/api/v1/users/avatar/${publicId}`);
     expect(afterDelRes.status).toBe(404);

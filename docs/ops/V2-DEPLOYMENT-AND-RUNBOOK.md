@@ -26,15 +26,13 @@
 
 ### 1.1 反向代理、SSE 与 `.env` Shell 兼容要点
 - **包含尖括号的 `MAIL_FROM` 务必加双引号**：如 `MAIL_FROM="HelloPit <noreply@example.com>"`，防止 bash / systemd 读取或 `source .env` 时把 `<...>` 误解析为输入重定向。
-- **反代 SSE 禁缓冲与安全头**：经实机验证，Next.js 全局响应默认未在框架层下发全部反代级安全响应头，Caddy 生产配置建议统一设置 `flush_interval -1` 与基础安全头：
+- **反代 SSE 禁缓冲与安全头**：应用层 `next.config.ts` 已全局下发 `X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy` 与 `Permissions-Policy`（并禁用 `X-Powered-By`）；Caddy 生产配置统一补充 `flush_interval -1`（SSE 禁缓冲）与 `Strict-Transport-Security`：
   ```caddyfile
   community.example.com {
     encode zstd gzip
     header {
-      X-Content-Type-Options "nosniff"
-      X-Frame-Options "DENY"
-      Referrer-Policy "strict-origin-when-cross-origin"
       Strict-Transport-Security "max-age=31536000; includeSubDomains"
+      -Server
     }
     reverse_proxy 127.0.0.1:3000 {
       flush_interval -1
@@ -89,7 +87,7 @@
 1. **防死锁全局咨询锁（`MIGRATION_ADVISORY_LOCK_ID = 88420191`）**
    - 通过非阻塞 `SELECT pg_try_advisory_lock(88420191)` 在 Node 侧退避轮询抢锁；等待方不开启空闲 PostgreSQL 事务，从而避免阻塞阶段 B 的 `CREATE INDEX CONCURRENTLY`。
 2. **阶段 A（Drizzle 事务段）**
-   - 在单事务内先执行 `SET LOCAL lock_timeout = '<MIGRATION_LOCK_TIMEOUT_MS>ms'`，按序应用 `drizzle/0000`–`0035`；若锁等待超时或 SQL 报错，事务完整回滚且 `migrate.cjs` 以非零退出码退出，**阻止应用在损坏结构上启动**。
+   - 在单事务内先执行 `SET LOCAL lock_timeout = '<MIGRATION_LOCK_TIMEOUT_MS>ms'`，按序应用 `drizzle/0000`–`0037`（含 `0037_account_avatar.sql` 头像二进制表及 `accounts.avatar_url`）；若锁等待超时或 SQL 报错，事务完整回滚且 `migrate.cjs` 以非零退出码退出，**阻止应用在损坏结构上启动**。
 3. **阶段 B（非事务在线维护段）**
    - 阶段 A 提交后，在 autocommit 连接上执行在线操作（例如 `CREATE INDEX CONCURRENTLY topics_merchant_created_idx` 与 `ALTER TABLE topics VALIDATE CONSTRAINT topics_author_party_consistency_chk`）。
    - 若历史阶段 B 曾中断并留下 `indisvalid = false` 的无效索引，下一次启动 `runMigrationsWithLock` 会自动检测、`DROP INDEX CONCURRENTLY IF EXISTS` 清理并重新完成创建与校验，确保零人工干预自愈。
@@ -102,7 +100,7 @@
 
 ### 4.1 首次上线标准操作顺序
 1. **接入层隔离**：在反向代理 / 负载均衡保持维护状态，暂不放行公网流量。
-2. **执行迁移与服务就绪**：启动 `postgres`、`redis`、`web`、`worker`，确认双方日志均输出 `Database migrations (Stage A + Stage B) completed successfully`（包含 `0000`–`0035`）。
+2. **执行迁移与服务就绪**：启动 `postgres`、`redis`、`web`、`worker`，确认双方日志均输出 `Database migrations (Stage A + Stage B) completed successfully`（包含 `0000`–`0037`）。
 3. **验证探针初始态**：请求内部健康探针：
    ```bash
    curl -s http://127.0.0.1:3000/api/health
@@ -140,6 +138,7 @@
 ```bash
 docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-hellopit}" -Fc "${POSTGRES_DB:-hellopit}" > "hellopit_pre_upgrade_$(date +%Y%m%d_%H%M%S).dump"
 ```
+- `pg_dump -Fc` 备份同时完整包含用户自定义头像（`account_avatars` 256×256 WebP）与网站基础信息/品牌配置（`system_configs`），恢复后自动字节级一致。
 - `purge_tombstones` 表记录了依法物理清除对象的定位墓碑与备份重放策略。若发生故障需从历史备份恢复快照，恢复库后必须立即回放未过期的 `purge_tombstones` 清除规则，防止已法定删除的数据在恢复后重现。
 
 ### 5.2 应用版本安全回滚策略

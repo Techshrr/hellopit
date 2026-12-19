@@ -1,0 +1,11 @@
+.github export-ignore
+.impeccable export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
+AGENTS.md export-ignore
+docs/rc export-ignore
+tests export-ignore
+docker-compose.test.yml export-ignore
+playwright.config.ts export-ignore
+vitest.config.ts export-ignore
+vitest.unit.config.ts export-ignore

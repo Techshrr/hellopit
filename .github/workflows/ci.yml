@@ -41,3 +41,58 @@ jobs:
 
       - name: 运行纯单元测试
         run: pnpm test:unit
+
+  docker-build-audit:
+    name: Docker 生产镜像构建与纯净性审计
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 构建生产 Docker 镜像
+        run: docker build -t hellopit:ci-audit .
+
+      - name: 审计镜像必需产物与纯净性边界
+        run: |
+          docker run --rm --entrypoint sh hellopit:ci-audit -eu -c '
+            for req in \
+              /app/server.js \
+              /app/.next/static \
+              /app/public/icon.svg \
+              /app/dist/worker.cjs \
+              /app/dist/updater.cjs \
+              /app/dist/migrate.cjs \
+              /app/dist/init-setup-token.cjs \
+              /app/dist/bootstrap-allowlist.cjs \
+              /app/drizzle/0037_account_avatar.sql; do
+              test -e "$req" || { echo "MISSING REQUIRED: $req"; exit 1; }
+            done
+            for forbid in \
+              /app/.env \
+              /app/tests \
+              /app/docs \
+              /app/test-results \
+              /app/playwright-report \
+              /app/.impeccable \
+              /app/docker-compose.test.yml; do
+              test ! -e "$forbid" || { echo "FORBIDDEN PATH FOUND: $forbid"; exit 1; }
+            done
+            BAD_FILES=$(find /app -maxdepth 3 \( -name "*.dump" -o -name "*.sql.gz" -o -name "*.env" -o -name "*.pem" \) ! -path "/app/node_modules/*")
+            if [ -n "$BAD_FILES" ]; then
+              echo "FORBIDDEN FILES FOUND:"
+              echo "$BAD_FILES"
+              exit 1
+            fi
+            ROOT_PNG=$(find /app -maxdepth 2 -name "*.png" ! -path "/app/node_modules/*")
+            if [ -n "$ROOT_PNG" ]; then
+              echo "UNEXPECTED SCREENSHOT/PNG IN APP ROOT:"
+              echo "$ROOT_PNG"
+              exit 1
+            fi
+            node -c /app/dist/migrate.cjs
+            node -c /app/dist/worker.cjs
+            node -c /app/dist/updater.cjs
+            node -c /app/dist/init-setup-token.cjs
+            node -c /app/dist/bootstrap-allowlist.cjs
+            echo "Docker image purity audit PASSED"
+          '

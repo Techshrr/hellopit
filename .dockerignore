@@ -13,3 +13,16 @@ tmp
 tests
 docs
 .vscode
+test-results
+playwright-report
+.impeccable
+tsconfig.tsbuildinfo
+docker-compose.test.yml
+playwright.config.ts
+vitest.config.ts
+vitest.unit.config.ts
+.release-keys
+*.dump
+*.sql.gz
+*.tar.gz
+final_shots*

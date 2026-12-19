@@ -264,8 +264,8 @@ export async function listPublicLegalDocuments(
   } = {}
 ): Promise<PublishedLegalDocumentView[]> {
   const clock = options.clock ?? systemClock;
-  const now = clock.now();
   await ensureLegalCatalogSeeded(db, clock);
+  const now = clock.now();
 
   const requestedLocale = resolveLocaleOrDefault(options.locale);
   const docs = await db.select().from(legalDocuments);
@@ -413,8 +413,8 @@ export async function publishLegalDocumentVersion(
   effectiveAt: string;
 }> {
   const clock = deps.clock ?? systemClock;
-  const now = clock.now();
   await ensureLegalCatalogSeeded(deps.db, clock);
+  const now = clock.now();
 
   const spec = CATALOG_BY_SLUG.get(input.slug);
   if (!spec) {
@@ -552,8 +552,8 @@ export async function recordLegalAcceptances(
   }
 ): Promise<{ acceptedCount: number }> {
   const clock = deps.clock ?? systemClock;
-  const now = clock.now();
   await ensureLegalCatalogSeeded(deps.db, clock);
+  const now = clock.now();
 
   if (input.items.length === 0) {
     throw new LegalError("INVALID_ACCEPTANCE_ITEMS", 400, "请提供至少一项要确认的法律文档版本");

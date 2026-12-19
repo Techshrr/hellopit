@@ -152,4 +152,33 @@ describe("V2-T04 不可变法律文档版本、SQL 防篡改触发器与 409 重
       await pool.end();
     }
   });
+
+  it("单调递增时钟下冷启动播种 listPublicLegalDocuments 绝不返回 activeVersion: null", async () => {
+    const { pool, db } = await createScratchDb("clock");
+    try {
+      let ticks = 0;
+      const baseMs = Date.UTC(2026, 11, 19, 4, 0, 0);
+      const monotonicClock = {
+        now: () => {
+          ticks += 1;
+          return new Date(baseMs + ticks * 5);
+        },
+        nowMs: () => {
+          ticks += 1;
+          return baseMs + ticks * 5;
+        },
+      };
+      const docs = await listPublicLegalDocuments(db, {
+        locale: "zh-CN",
+        clock: monotonicClock,
+      });
+      expect(docs).toHaveLength(8);
+      for (const doc of docs) {
+        expect(doc.activeVersion).not.toBeNull();
+        expect(doc.activeVersion!.effectiveLocale).toBe("zh-CN");
+      }
+    } finally {
+      await pool.end();
+    }
+  });
 });
